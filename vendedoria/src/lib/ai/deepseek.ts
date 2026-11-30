@@ -17,9 +17,9 @@ export const DEEPSEEK_MODELO = process.env.DEEPSEEK_MODEL ?? "deepseek-chat";
 
 // Disjuntor de saldo (23/11): sem saldo, a DeepSeek responde 402 em toda chamada; cada atendimento perdia segundos
 // tentando antes de cair na OpenAI e partes que só usam a DeepSeek (extração, follow-up) falhavam. Depois de um 402 ela
-// sai da fila por 20 min (por instância) e tudo vai direto para a OpenAI; depois tenta de novo sozinha.
+// sai da fila por 2 min (por instância; eram 20 — quem paga o saldo não pode esperar tanto) e tudo vai direto para a OpenAI; depois tenta de novo sozinha.
 const G = globalThis as typeof globalThis & { __deepseekSemSaldoAte?: number };
-export function marcarDeepseekSemSaldo(agora: number = Date.now(), ms: number = 20 * 60_000): void { G.__deepseekSemSaldoAte = agora + ms; }
+export function marcarDeepseekSemSaldo(agora: number = Date.now(), ms: number = 2 * 60_000): void { G.__deepseekSemSaldoAte = agora + ms; }
 export function deepseekSemSaldo(agora: number = Date.now()): boolean { return agora < (G.__deepseekSemSaldoAte ?? 0); }
 
 export function deepseekAtivo(): boolean {
