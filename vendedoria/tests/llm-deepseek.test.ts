@@ -179,14 +179,14 @@ test("SDR: resposta em texto puro vira balões (não deixa o lead sem resposta);
   assert.equal(parseSdrResponse('{"messages":[{"text":"oi","delay":0}],"action":"continue"}')?.messages[0].text, "oi");
 });
 
-test("sem saldo (402): a DeepSeek sai da fila por 20 min e tudo vai direto para a OpenAI; depois volta sozinha", async () => {
+test("sem saldo (402): a DeepSeek sai da fila por 2 min e tudo vai direto para a OpenAI; depois volta sozinha", async () => {
   process.env.DEEPSEEK_API_KEY = "chave-de-teste";
   const D = await import("@/lib/ai/deepseek");
   const agora = Date.now();
   D.marcarDeepseekSemSaldo(agora);
   assert.equal(D.deepseekSemSaldo(agora + 60_000), true);
   assert.equal(D.deepseekAtivo(), false);
-  assert.equal(D.deepseekSemSaldo(agora + 21 * 60_000), false);
+  assert.equal(D.deepseekSemSaldo(agora + 3 * 60_000), false, "depois de pagar, volta em 2 min");
   D.marcarDeepseekSemSaldo(0, 0);   // limpa para os outros testes
   assert.equal(D.deepseekAtivo(), true);
 });

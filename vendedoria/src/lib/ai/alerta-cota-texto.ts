@@ -5,7 +5,7 @@ const ONDE_RECARREGAR: Record<string, string> = {
   Anthropic: "Anthropic: console.anthropic.com → Billing",
 };
 /**
- * Texto do alerta. Se o provedor sem saldo é a DeepSeek e há OpenAI de reserva (o sistema pula a DeepSeek por 20 min e
+ * Texto do alerta. Se o provedor sem saldo é a DeepSeek e há OpenAI de reserva (o sistema pula a DeepSeek por 2 min e
  * atende pela OpenAI), os leads NÃO estão parados: o aviso diz isso e só pede a recarga para voltar ao custo baixo.
  */
 export function textoAlertaCota(provedor: string, detalhe: string, temReserva: boolean): { titulo: string; corpo: string } {

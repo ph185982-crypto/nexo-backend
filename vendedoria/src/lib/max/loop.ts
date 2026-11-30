@@ -6,6 +6,9 @@ import { executeMaxTool } from "./tools/executors";
 import { MAX_CHAT_MODEL, MAX_TOOL_ITERATIONS, MAX_OWNER_NUMBER } from "./config";
 import { deepseekAtivo } from "@/lib/ai/deepseek";
 import { imagensParaTexto } from "./media";
+import {
+  AVISO_NAO_GRAVOU, FERRAMENTAS_QUE_GRAVAM, NUDGE_SEM_FERRAMENTA, limparDataCopiada, pareceLancamento, respostaAfirmaRegistro,
+} from "./lancamento";
 
 export async function runMaxAgent(
   conteudoRecebido: string | Array<{ type: string; [k: string]: unknown }>,
@@ -45,50 +48,72 @@ export async function runMaxAgent(
     data: { numero: MAX_OWNER_NUMBER, role: "user", content: userText },
   });
 
-  let finalResponse = "";
+  const executadas: string[] = [];
 
-  for (let i = 0; i < MAX_TOOL_ITERATIONS; i++) {
-    const result = await chatCompletion({
-      model: MAX_CHAT_MODEL,
-      messages,
-      tools: MAX_TOOLS,
-    });
-
-    const choice = result.choices[0]?.message;
-    if (!choice) break;
-
-    // If model returns text content (no tool calls), we're done
-    if (!choice.tool_calls?.length) {
-      finalResponse = choice.content ?? "";
-      break;
-    }
-
-    // Model wants to call tools
-    messages.push({
-      role: "assistant",
-      content: choice.content,
-      ...({ tool_calls: choice.tool_calls } as Record<string, unknown>),
-    });
-
-    // Execute each tool call
-    for (const tc of choice.tool_calls) {
-      let args: Record<string, unknown> = {};
-      try {
-        args = JSON.parse(tc.function.arguments);
-      } catch { /* empty args */ }
-
-      console.log(`[Max] Tool call: ${tc.function.name}(${JSON.stringify(args).slice(0, 200)})`);
-      const toolResult = await executeMaxTool(tc.function.name, args);
-
-      messages.push({
-        role: "tool",
-        content: toolResult,
-        ...({ tool_call_id: tc.id } as Record<string, unknown>),
+  // Uma rodada: o modelo chama ferramentas até devolver o texto final.
+  async function rodar(toolChoiceInicial?: string): Promise<string> {
+    let resposta = "";
+    for (let i = 0; i < MAX_TOOL_ITERATIONS; i++) {
+      const result = await chatCompletion({
+        model: MAX_CHAT_MODEL,
+        messages,
+        tools: MAX_TOOLS,
+        ...(i === 0 && toolChoiceInicial ? { tool_choice: toolChoiceInicial } : {}),
       });
-    }
 
-    // If content was provided alongside tool_calls, capture it
-    if (choice.content) finalResponse = choice.content;
+      const choice = result.choices[0]?.message;
+      if (!choice) break;
+
+      // If model returns text content (no tool calls), we're done
+      if (!choice.tool_calls?.length) {
+        resposta = choice.content ?? "";
+        break;
+      }
+
+      // Model wants to call tools
+      messages.push({
+        role: "assistant",
+        content: choice.content,
+        ...({ tool_calls: choice.tool_calls } as Record<string, unknown>),
+      });
+
+      // Execute each tool call
+      for (const tc of choice.tool_calls) {
+        let args: Record<string, unknown> = {};
+        try {
+          args = JSON.parse(tc.function.arguments);
+        } catch { /* empty args */ }
+        // Data copiada de mensagens antigas (o histórico não guarda as ferramentas): vale hoje.
+        args = limparDataCopiada(tc.function.name, args, userText);
+
+        console.log(`[Max] Tool call: ${tc.function.name}(${JSON.stringify(args).slice(0, 200)})`);
+        const toolResult = await executeMaxTool(tc.function.name, args);
+        executadas.push(tc.function.name);
+
+        messages.push({
+          role: "tool",
+          content: toolResult,
+          ...({ tool_call_id: tc.id } as Record<string, unknown>),
+        });
+      }
+
+      // If content was provided alongside tool_calls, capture it
+      if (choice.content) resposta = choice.content;
+    }
+    return resposta;
+  }
+
+  let finalResponse = await rodar();
+
+  // Confirmação sem gravação: o modelo escreveu "✓ registrado" sem chamar nenhuma ferramenta que grava.
+  // Obriga a chamar (tool_choice=required); se ainda assim nada for gravado, diz a verdade ao dono.
+  const gravou = () => executadas.some((n) => FERRAMENTAS_QUE_GRAVAM.has(n));
+  if (!gravou() && pareceLancamento(userText) && respostaAfirmaRegistro(finalResponse)) {
+    console.error(`[Max] Confirmação sem gravação detectada — forçando ferramenta | msg="${userText.slice(0, 80)}"`);
+    messages.push({ role: "assistant", content: finalResponse });
+    messages.push({ role: "user", content: NUDGE_SEM_FERRAMENTA });
+    finalResponse = await rodar("required");
+    if (!gravou()) finalResponse = AVISO_NAO_GRAVOU;
   }
 
   // If we exhausted iterations without a final text response, do one more call without tools
