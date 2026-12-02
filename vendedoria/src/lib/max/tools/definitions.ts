@@ -265,7 +265,7 @@ export const MAX_TOOLS: Array<{
     function: {
       name: "gerenciar_receita_prevista",
       description:
-        "Gerencia receitas previstas (a receber): criar, listar ou confirmar recebimento.",
+        "Gerencia receitas previstas (a receber): criar, listar ou confirmar recebimento. Se a mensagem do Pedro casar com mais de uma parcela/receita parecida, a ferramenta devolve as opcoes: pergunte qual e antes de confirmar.",
       parameters: {
         type: "object",
         properties: {
@@ -277,6 +277,20 @@ export const MAX_TOOLS: Array<{
           id: {
             type: "string",
             description: "ID da receita prevista (para confirmar)",
+          },
+          referencia: {
+            type: "string",
+            description:
+              "OBRIGATORIO para confirmar: as palavras do Pedro que identificam o item, copiadas da mensagem dele (ex.: \"Assessoria Shopee — parcela 2/12\"). O sistema compara com TODAS as pendencias e, se houver mais de uma parecida, devolve a lista para voce perguntar qual e.",
+          },
+          valor_citado: {
+            type: "number",
+            description: "Valor que o Pedro citou na mensagem, se citou (ajuda a diferenciar itens parecidos)",
+          },
+          escolha_confirmada: {
+            type: "boolean",
+            description:
+              "true SOMENTE depois que o Pedro respondeu qual das opcoes listadas e. Nunca marque true na primeira tentativa.",
           },
           descricao: {
             type: "string",
@@ -438,7 +452,7 @@ export const MAX_TOOLS: Array<{
     function: {
       name: "gerenciar_conta_pagar",
       description:
-        "Gerencia contas a pagar: criar, listar pendentes, pagar ou cancelar.",
+        "Gerencia contas a pagar: criar, listar pendentes, pagar ou cancelar. Se a mensagem do Pedro casar com mais de uma conta parecida, a ferramenta devolve as opcoes: pergunte qual e antes de pagar.",
       parameters: {
         type: "object",
         properties: {
@@ -450,6 +464,20 @@ export const MAX_TOOLS: Array<{
           id: {
             type: "string",
             description: "ID da conta (para pagar/cancelar)",
+          },
+          referencia: {
+            type: "string",
+            description:
+              "OBRIGATORIO para pagar e cancelar: as palavras do Pedro que identificam o item, copiadas da mensagem dele (ex.: \"Assessoria Shopee — parcela 2/12\"). O sistema compara com TODAS as pendencias e, se houver mais de uma parecida, devolve a lista para voce perguntar qual e.",
+          },
+          valor_citado: {
+            type: "number",
+            description: "Valor que o Pedro citou na mensagem, se citou (ajuda a diferenciar itens parecidos)",
+          },
+          escolha_confirmada: {
+            type: "boolean",
+            description:
+              "true SOMENTE depois que o Pedro respondeu qual das opcoes listadas e. Nunca marque true na primeira tentativa.",
           },
           descricao: { type: "string", description: "Descricao da conta" },
           valor: { type: "number", description: "Valor da conta" },

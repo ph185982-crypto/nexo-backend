@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma/client";
 import { getBrasiliaNow, getBrasiliaDateOnly, formatMesUTC } from "../config";
+import { avaliarBaixa, type Pendencia } from "../casar-pendencia";
 
 const BRL = new Intl.NumberFormat("pt-BR", {
   style: "currency",
@@ -14,6 +15,19 @@ function fmtDate(d: Date): string {
 function parseDate(s: string): Date {
   const [y, m, d] = s.split("-").map(Number);
   return new Date(Date.UTC(y, m - 1, d));
+}
+
+const isoDia = (d: Date) => d.toISOString().slice(0, 10);
+
+// Trava de ambiguidade: "recebi/paguei X" que casa com mais de uma pendência aberta vira pergunta,
+// não escolha do modelo (24/11/2026: "Assessoria Shopee — parcela 2/12" baixou a Maria LADIES em vez da Vulk).
+async function receitasEmAberto(): Promise<Pendencia[]> {
+  const rs = await prisma.receitaPrevistaMax.findMany({ where: { status: { in: ["pendente", "atrasada"] } }, orderBy: { data_prevista: "asc" } });
+  return rs.map((r) => ({ id: r.id, descricao: r.descricao, cliente: r.cliente, valor: r.valor, data: isoDia(r.data_prevista), parcela_numero: r.parcela_numero, parcelas_total: r.parcelas_total }));
+}
+async function contasEmAberto(): Promise<Pendencia[]> {
+  const cs = await prisma.contaPagarMax.findMany({ where: { status: "pendente" }, orderBy: { data_vencimento: "asc" } });
+  return cs.map((c) => ({ id: c.id, descricao: c.descricao, cliente: null, valor: c.valor, data: isoDia(c.data_vencimento), parcela_numero: c.parcela_numero, parcelas_total: c.parcelas_total }));
 }
 
 // ===========================================================================
@@ -195,6 +209,12 @@ export async function gerenciarReceitaPrevista(args: Record<string, unknown>): P
       if (receita.status === "recebida") return `Receita "${receita.descricao}" ja foi confirmada antes — nao lancei de novo.`;
       if (receita.status === "perdida") return `Receita "${receita.descricao}" esta marcada como perdida — desfaca a perda antes de confirmar.`;
 
+      const decisao = avaliarBaixa(
+        { referencia: args.referencia, valor: args.valor_citado, idEscolhido: id, escolhaConfirmada: args.escolha_confirmada === true, verbo: "confirme" },
+        await receitasEmAberto(),
+      );
+      if (!decisao.ok) return decisao.mensagem;
+
       const now = getBrasiliaNow();
 
       // Criar transacao de receita
@@ -304,6 +324,12 @@ export async function gerenciarContaPagar(args: Record<string, unknown>): Promis
       if (conta.status === "paga") return `Conta "${conta.descricao}" ja esta paga — nao lancei de novo.`;
       if (conta.status === "cancelada") return `Conta "${conta.descricao}" foi cancelada — nao da para pagar.`;
 
+      const decisao = avaliarBaixa(
+        { referencia: args.referencia, valor: args.valor_citado, idEscolhido: id, escolhaConfirmada: args.escolha_confirmada === true, verbo: "pague" },
+        await contasEmAberto(),
+      );
+      if (!decisao.ok) return decisao.mensagem;
+
       const now = getBrasiliaNow();
 
       // Criar transacao de despesa
@@ -360,6 +386,12 @@ export async function gerenciarContaPagar(args: Record<string, unknown>): Promis
 
       const conta = await prisma.contaPagarMax.findUnique({ where: { id } });
       if (!conta) return `Conta com ID "${id}" nao encontrada.`;
+
+      const decisao = avaliarBaixa(
+        { referencia: args.referencia, valor: args.valor_citado, idEscolhido: id, escolhaConfirmada: args.escolha_confirmada === true, verbo: "cancele" },
+        await contasEmAberto(),
+      );
+      if (!decisao.ok) return decisao.mensagem;
 
       await prisma.contaPagarMax.update({
         where: { id },
