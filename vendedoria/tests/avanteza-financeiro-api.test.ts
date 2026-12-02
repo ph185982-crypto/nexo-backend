@@ -181,8 +181,8 @@ test("banco (despesas): sem data o lançamento cai no dia de Brasília; Max não
 
     const rp = await prisma.receitaPrevistaMax.create({ data: { descricao: `${marca} prevista`, valor: 40, data_prevista: new Date("2032-06-01T00:00:00Z") } });
     ids.rp.push(rp.id);
-    await gerenciarReceitaPrevista({ acao: "confirmar", id: rp.id });
-    const msg = await gerenciarReceitaPrevista({ acao: "confirmar", id: rp.id });
+    await gerenciarReceitaPrevista({ acao: "confirmar", id: rp.id, referencia: `${marca} prevista` });
+    const msg = await gerenciarReceitaPrevista({ acao: "confirmar", id: rp.id, referencia: `${marca} prevista` });
     assert.match(msg, /ja foi confirmada/);
     const txs = await prisma.transacao.findMany({ where: { descricao: `${marca} prevista` } });
     assert.equal(txs.length, 1, "uma entrada só, não em dobro");
@@ -191,8 +191,8 @@ test("banco (despesas): sem data o lançamento cai no dia de Brasília; Max não
 
     const cp = await prisma.contaPagarMax.create({ data: { descricao: `${marca} conta`, valor: 25, data_vencimento: new Date("2032-06-02T00:00:00Z"), tipo_negocio: "nexo" } });
     ids.cp.push(cp.id);
-    await gerenciarContaPagar({ acao: "pagar", id: cp.id });
-    assert.match(await gerenciarContaPagar({ acao: "pagar", id: cp.id }), /ja esta paga/);
+    await gerenciarContaPagar({ acao: "pagar", id: cp.id, referencia: `${marca} conta` });
+    assert.match(await gerenciarContaPagar({ acao: "pagar", id: cp.id, referencia: `${marca} conta` }), /ja esta paga/);
     const txc = await prisma.transacao.findMany({ where: { descricao: `${marca} conta` } });
     assert.equal(txc.length, 1, "uma despesa só, não em dobro");
     ids.tx.push(...txc.map((t) => t.id));

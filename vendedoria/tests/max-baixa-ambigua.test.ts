@@ -116,3 +116,44 @@ test("ferramentas e prompt: referencia/escolha_confirmada existem e as regras es
   assert.match(prompt, /Nunca escolha sozinho entre itens parecidos/);
   assert.match(prompt, /escolha_confirmada:true/);
 });
+
+const temBanco = Boolean(process.env.DATABASE_URL);
+
+test("banco: 'Assessoria … parcela 2/12' com duas parcelas parecidas não baixa nada até o Pedro escolher; conta a pagar idem", { skip: !temBanco, timeout: 60_000 }, async () => {
+  const { prisma } = await import("@/lib/prisma/client");
+  const { gerenciarReceitaPrevista, gerenciarContaPagar } = await import("@/lib/max/tools/gestao");
+  const tag = `amb${Date.now()}`;
+  const D = (s: string) => new Date(`${s}T00:00:00Z`);
+  const mk = (cliente: string, desc: string, valor: number, dia: string) =>
+    prisma.receitaPrevistaMax.create({ data: { descricao: `${desc} ${tag} — parcela 2/12`, valor, data_prevista: D(dia), cliente, tipo_negocio: "nexo", parcela_numero: 2, parcelas_total: 12 } });
+  const maria = await mk("Maria", "Assessoria", 1997, "2032-07-07");
+  const vulk = await mk("Vulk", "Assessoria", 1200, "2032-07-25");
+  const c1 = await prisma.contaPagarMax.create({ data: { descricao: `Energia ${tag}`, valor: 366, data_vencimento: D("2032-07-10"), tipo_negocio: "pessoal" } });
+  const c2 = await prisma.contaPagarMax.create({ data: { descricao: `Energia ${tag} praia`, valor: 180, data_vencimento: D("2032-07-12"), tipo_negocio: "pessoal" } });
+  const txs = () => prisma.transacao.count({ where: { descricao: { contains: tag } } });
+  try {
+    // o modelo escolheu a Maria sozinho: barrado, nada gravado, lista as duas
+    const r1 = await gerenciarReceitaPrevista({ acao: "confirmar", id: maria.id, referencia: `Assessoria ${tag} — parcela 2/12` });
+    assert.match(r1, /MAIS DE UM ITEM/);
+    assert.match(r1, /R\$\s?1\.997,00/);
+    assert.match(r1, /R\$\s?1\.200,00/);
+    assert.equal(await txs(), 0);
+    assert.equal((await prisma.receitaPrevistaMax.findUnique({ where: { id: maria.id } }))?.status, "pendente");
+    // o Pedro respondeu "a da Vulk": a referência identifica sozinha; só a Vulk é baixada
+    const r2 = await gerenciarReceitaPrevista({ acao: "confirmar", id: vulk.id, referencia: `Assessoria ${tag} Vulk`, valor_citado: 1200 });
+    assert.match(r2, /confirmada/);
+    assert.equal((await prisma.receitaPrevistaMax.findUnique({ where: { id: vulk.id } }))?.status, "recebida");
+    assert.equal((await prisma.receitaPrevistaMax.findUnique({ where: { id: maria.id } }))?.status, "pendente");
+    assert.equal(await txs(), 1);
+    // contas: duas "Energia" → pergunta; com escolha confirmada paga só a escolhida
+    assert.match(await gerenciarContaPagar({ acao: "pagar", id: c1.id, referencia: `paguei a Energia ${tag}` }), /MAIS DE UM ITEM/);
+    assert.equal((await prisma.contaPagarMax.findUnique({ where: { id: c1.id } }))?.status, "pendente");
+    assert.match(await gerenciarContaPagar({ acao: "pagar", id: c1.id, referencia: `Energia ${tag}`, escolha_confirmada: true }), /paga/);
+    assert.equal((await prisma.contaPagarMax.findUnique({ where: { id: c1.id } }))?.status, "paga");
+    assert.equal((await prisma.contaPagarMax.findUnique({ where: { id: c2.id } }))?.status, "pendente");
+  } finally {
+    await prisma.transacao.deleteMany({ where: { descricao: { contains: tag } } });
+    await prisma.receitaPrevistaMax.deleteMany({ where: { id: { in: [maria.id, vulk.id] } } });
+    await prisma.contaPagarMax.deleteMany({ where: { id: { in: [c1.id, c2.id] } } });
+  }
+});
