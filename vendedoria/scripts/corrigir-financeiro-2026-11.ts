@@ -5,7 +5,7 @@
 //   npx tsx scripts/corrigir-financeiro-2026-11.ts --apply --grupo=A --banco=<host>/<db>   → grava UM grupo
 //   npx tsx scripts/corrigir-financeiro-2026-11.ts --verificar          → números da fase 4
 //
-// Grupo G (contratos de receita, pedido de 02/12): --nicollet-ciclo=45 (a cada 45 dias em vez de mensal no dia 19) e
+// Grupo G (contratos de receita, pedido de 02/12; H cria o da UFFIR, --uffir-meses=N): --nicollet-ciclo=45 (a cada 45 dias em vez de mensal no dia 19) e
 // --ladies-proxima=AAAA-MM-DD (padrão 2026-12-07).
 // Opções do grupo C/B: --cartao="Nome" --fechamento=N --vencimento=N (sem os dias, o vencimento fica estimado e o grupo C
 // só grava com --estimada). Grupo D: --categoria-cuidados="Nome de categoria existente".
@@ -260,6 +260,7 @@ export function alvosG(): AlvoG[] {
     { id: "cdec490c-b783-4f2f-9da6-f2dbb5d0e195", cliente: /ladies/i, valor: 1997, dia: 7, primeira: ladies, passoDias: null, nota: "todo dia 07" },
     { id: "6e3136f5-70db-49a2-a176-d0c0ca538d3c", cliente: /show ?man/i, valor: 1200, dia: 24, primeira: "2026-12-24", passoDias: null, nota: "todo dia 24" },
     { id: "490b9edb-6cfd-4787-ac2b-00e3193d3fd8", cliente: /vulk/i, valor: 1200, dia: 25, primeira: "2026-12-25", passoDias: null, nota: "todo dia 25" },
+    { id: "deb540b6-b37b-4a81-ab1c-713db00bdf7a", cliente: /arquiplan/i, valor: 1200, dia: 7, primeira: "2026-12-07", passoDias: null, nota: "todo dia 07 (contrato de 3 meses: a 3/3 é a última)" },
   ];
 }
 /** Data da i-ésima parcela em aberto (i = 0 é a primeira ainda não recebida). */
@@ -296,8 +297,23 @@ async function grupoG(apply: boolean) {
     }
     console.log(`    ${apply ? "Gravadas" : "A gravar"}: ${mudou} parcela(s)`);
   }
-  const uffir = await prisma.contratoReceita.findFirst({ where: { cliente: { contains: "uffir", mode: "insensitive" } } });
-  console.log(`\n  UFFIR: ${uffir ? `contrato ${uffir.id} (${uffir.status}) — não alterado por este grupo` : "NÃO há contrato nem parcela da UFFIR no financeiro: nada a corrigir (precisa ser criado, com valor, nº de parcelas e 1º vencimento)"}`);
+}
+
+// ── Grupo H: criar o contrato da UFFIR (R$ 1.200, todo dia 07, a partir de 07/12/2026) ───────────────────────────────
+// Não existia contrato nem parcela da UFFIR no financeiro. Duração: --uffir-meses=N (padrão 12, como a maioria dos contratos).
+// Passa pelo serviço do app (criarContrato), que gera as parcelas e grava o histórico.
+async function grupoH(apply: boolean) {
+  console.log("\n== Grupo H — contrato da UFFIR ==");
+  const meses = Math.max(1, Math.min(36, Number(args.get("uffir-meses")) || 12));
+  const ja = await prisma.contratoReceita.findFirst({ where: { cliente: { contains: "uffir", mode: "insensitive" } } });
+  if (ja) { console.log(`  · já existe contrato da UFFIR (${ja.id}, ${ja.status}): nada a criar`); return; }
+  const datas = Array.from({ length: meses }, (_, i) => vencimentoDaParcela(new Date("2026-12-07T00:00:00Z"), 7, i).toISOString().slice(0, 10));
+  console.log(`  + criar: UFFIR · Assessoria Marketing · ${brl(1200)}/mês · recorrente · ${meses} parcelas · nexo`);
+  console.log(`    vencimentos: ${datas[0].split("-").reverse().join("/")} … ${datas[datas.length - 1].split("-").reverse().join("/")} (todo dia 07)`);
+  if (!apply) return;
+  const { criarContrato } = await import("../src/lib/finance/contratos");
+  const r = await criarContrato({ descricao: "Assessoria Marketing", cliente: "UFFIR", tipo_negocio: "nexo", modo: "recorrente", valor_parcela: 1200, meses, primeiro_vencimento: "2026-12-07", dia_vencimento: 7, observacao: null });
+  console.log(`  Criado: contrato ${r.contrato.id} com ${r.parcelas} parcelas`);
 }
 
 // ── Verificação (fase 4) ───────────────────────────────────────────────────────────────────────────────────────────
@@ -318,9 +334,9 @@ async function main() {
   console.log(`Banco alvo: ${bancoAlvo()}  (produção)`);
   if (args.has("backup")) { await backup(); return; }
   if (args.has("verificar")) { await verificar(); return; }
-  const grupos: Record<string, (a: boolean) => Promise<void>> = { A: grupoA, B: grupoB, C: grupoC, D: grupoD, E: grupoE, G: grupoG };
+  const grupos: Record<string, (a: boolean) => Promise<void>> = { A: grupoA, B: grupoB, C: grupoC, D: grupoD, E: grupoE, G: grupoG, H: grupoH };
   if (APPLY) {
-    if (!grupos[GRUPO]) throw new Error("Use --grupo=A|B|C|D|E|G (um por vez).");
+    if (!grupos[GRUPO]) throw new Error("Use --grupo=A|B|C|D|E|G|H (um por vez).");
     if (args.get("banco") !== bancoAlvo()) throw new Error(`Confirme o banco: --banco=${bancoAlvo()}`);
     if (!(await backupConferido())) throw new Error("Sem backup conferido. Rode --backup primeiro.");
     const antes = await prisma.historicoFinanceiro.count();
