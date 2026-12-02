@@ -31,3 +31,6 @@ Thumbs.db
 # TypeScript
 *.tsbuildinfo
 next-env.d.ts
+
+# backup local do financeiro (scripts/corrigir-financeiro-2026-11.ts): nunca vai para o git
+backup-financeiro-*/
