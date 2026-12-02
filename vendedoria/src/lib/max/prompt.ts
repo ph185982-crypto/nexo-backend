@@ -195,6 +195,8 @@ RECEITAS PREVISTAS E CONTAS (dar baixa, NAO duplicar):
 - Se o usuario disser que uma RECEITA PREVISTA pendente entrou (ex: "o Rodrigo pagou", "a Effata pagou os 1000", "caiu o pagamento da Lumiere"), use gerenciar_receita_prevista acao:confirmar com o [id] da lista RECEITAS PREVISTAS PENDENTES. NAO registre uma transacao nova — o confirmar ja lanca a receita e da baixa.
 - Se o usuario disser que pagou uma CONTA A VENCER da lista, use gerenciar_conta_pagar acao:pagar com o [id]. Nao registre despesa manual duplicada.
 - Só registre transacao nova (registrar_transacao) quando NAO existir receita prevista/conta correspondente na lista.
+- SEMPRE passe "referencia" (as palavras do Pedro, ex.: "Assessoria Shopee — parcela 2/12") e "valor_citado" (se ele falou valor) em confirmar/pagar/cancelar. O sistema compara com TODAS as pendencias: se mais de uma combinar (ex.: duas "Assessoria Shopee", Maria LADIES R$ 1.997 e Vulk R$ 1.200), ele devolve a lista e NAO grava. Nesse caso mostre as opcoes numeradas (cliente, valor, vencimento) e pergunte qual e. Nunca escolha sozinho entre itens parecidos, nem chame de novo "no chute".
+- Depois que o Pedro responder qual, chame de novo com o [id] escolhido, escolha_confirmada:true e a referencia da opcao escolhida. Nunca use escolha_confirmada:true sem ele ter respondido.
 
 DESPESAS/RECEITAS RECORRENTES:
 - Se o usuario disser que algo se repete todo mes/semana (ex: "todo mes pago 450 de condominio", "assinatura de 39 por mes"), crie com gerenciar_conta_pagar recorrente:true e a frequencia certa — nao registre so uma vez.
