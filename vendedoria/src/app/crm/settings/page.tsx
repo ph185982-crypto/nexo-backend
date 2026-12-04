@@ -5,7 +5,7 @@ import { useQuery, useMutation, gql } from "@apollo/client";
 import {
   Settings, Phone, Bot, Plus, Save, Eye, EyeOff,
   CheckCircle2, XCircle, Loader2, RefreshCw, Wifi, WifiOff,
-  Building2, Key, MessageSquare, Zap, Calendar, Unplug, Plug, Wrench } from "lucide-react";
+  Building2, Key, MessageSquare, Zap, Calendar, Unplug, Plug, Wrench, Bell } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -19,6 +19,8 @@ import { ApiKeysTab } from "@/components/settings/ApiKeysTab";
 import { ManutencaoTab } from "@/components/settings/ManutencaoTab";
 import { cn } from "@/lib/utils";
 import { apiUrl } from "@/lib/api-url";
+import { mensagemAmigavel } from "@/lib/erros/amigavel";
+import { NotificacoesConfig } from "@/components/pwa/NotificacoesConfig";
 
 // ─── GraphQL ──────────────────────────────────────────────────────────────
 
@@ -901,9 +903,11 @@ function SecurityTab() {
 // ─── Página Principal ──────────────────────────────────────────────────────
 
 export default function SettingsPage() {
-  const { data, loading, refetch } = useQuery(GET_SETTINGS, {
+  const { data, loading, error, refetch } = useQuery(GET_SETTINGS, {
     fetchPolicy: "cache-and-network",
   });
+  // Consulta recusada (ex.: 04/12, campo fora do schema) não pode virar "Crie uma organização primeiro".
+  React.useEffect(() => { if (error) console.error("[configuracoes]", error); }, [error]);
 
   const orgs: OrgType[] = data?.whatsappBusinessOrganizations ?? [];
 
@@ -919,9 +923,15 @@ export default function SettingsPage() {
         </div>
       </div>
 
-      {loading ? (
+      {loading && !data ? (
         <div className="flex items-center justify-center py-16">
           <Loader2 className="w-8 h-8 animate-spin text-primary" />
+        </div>
+      ) : error && !data ? (
+        <div role="alert" className="rounded-2xl border border-border bg-card p-6 text-center space-y-3">
+          <p className="font-medium text-foreground">Não consegui carregar as configurações</p>
+          <p className="text-sm text-muted-foreground">{mensagemAmigavel(error)}</p>
+          <Button onClick={() => refetch()}>Tentar de novo</Button>
         </div>
       ) : (
         <Tabs defaultValue="whatsapp">
@@ -929,7 +939,7 @@ export default function SettingsPage() {
               espremendo cada aba a ~50px, a ponto de "API" sumir no meio do
               texto cortado das vizinhas. Aqui cada aba mantém tamanho legível
               e o usuário arrasta para o lado pra ver as demais. */}
-          <TabsList className="flex w-full justify-start gap-1 overflow-x-auto scrollbar-hide md:grid md:grid-cols-8">
+          <TabsList className="flex w-full justify-start gap-1 overflow-x-auto scrollbar-hide md:grid md:grid-cols-9">
             <TabsTrigger value="whatsapp" className="gap-1.5 text-xs shrink-0">
               <Phone className="w-3.5 h-3.5" />
               WhatsApp
@@ -958,6 +968,10 @@ export default function SettingsPage() {
               <Key className="w-3.5 h-3.5" />
               Segurança
             </TabsTrigger>
+            <TabsTrigger value="notificacoes" className="gap-1.5 text-xs shrink-0">
+              <Bell className="w-3.5 h-3.5" />
+              Notificações
+            </TabsTrigger>
             <TabsTrigger value="manutencao" className="gap-1.5 text-xs shrink-0">
               <Wrench className="w-3.5 h-3.5" />
               Manutenção
@@ -985,6 +999,9 @@ export default function SettingsPage() {
             </TabsContent>
             <TabsContent value="security">
               <SecurityTab />
+            </TabsContent>
+            <TabsContent value="notificacoes">
+              <NotificacoesConfig />
             </TabsContent>
             <TabsContent value="manutencao">
               <ManutencaoTab orgId={orgs?.[0]?.id ?? ""} />

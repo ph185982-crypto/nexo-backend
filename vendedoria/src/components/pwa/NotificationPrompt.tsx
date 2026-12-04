@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { Bell, X } from "lucide-react";
 import { usePushNotifications } from "@/hooks/usePushNotifications";
 
-const STORAGE_KEY = "nexo-notif-prompt-dismissed";
+import { deveMostrarAviso, registrarAviso } from "@/lib/aviso-notificacoes";
 
 export function NotificationPrompt() {
   const { permissao, suportado, ativar } = usePushNotifications();
@@ -14,15 +14,14 @@ export function NotificationPrompt() {
   useEffect(() => {
     if (!suportado) return;
     if (permissao !== "default") return;
-    if (sessionStorage.getItem(STORAGE_KEY)) return;
-
-    // Show prompt after 4s — gives user time to orient in the CRM
-    const t = setTimeout(() => setVisible(true), 4000);
+    // No máximo uma vez por navegador (antes voltava a cada página/sessão); recusado, só em Configurações.
+    if (!deveMostrarAviso(window.localStorage)) return;
+    const t = setTimeout(() => { registrarAviso(window.localStorage, "mostrado"); setVisible(true); }, 4000);
     return () => clearTimeout(t);
   }, [suportado, permissao]);
 
   function dismiss() {
-    sessionStorage.setItem(STORAGE_KEY, "1");
+    registrarAviso(window.localStorage, "recusado");
     setVisible(false);
   }
 
@@ -30,7 +29,7 @@ export function NotificationPrompt() {
     setLoading(true);
     const result = await ativar();
     setLoading(false);
-    if (result !== "default") setVisible(false);
+    if (result !== "default") { registrarAviso(window.localStorage, result === "granted" ? "ativado" : "recusado"); setVisible(false); }
   }
 
   if (!visible) return null;

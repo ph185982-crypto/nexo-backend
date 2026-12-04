@@ -36,3 +36,24 @@ test("apiUrl: /api no domínio do Vendedor IA, /comercial/api nas páginas do Co
   assert.equal(prefixoDaPagina("/comercial/p/abc"), "/comercial");
   assert.equal(prefixoDaPagina(), "", "fora do navegador: sem prefixo");
 });
+
+// 04/12: a Prospecção, as abas da Configuração da IA e os diálogos do financeiro tinham helpers com fetch(url) cru. Sob
+// app.avanteza.com.br/comercial a chamada caía na API da Central (404). Todo fetch de variável em código de navegador
+// passa pelo apiUrl (que não mexe em URL já resolvida nem em endereço absoluto).
+test("nenhum fetch(variável) sem apiUrl em código de navegador", () => {
+  const achados: string[] = [];
+  for (const arq of arquivos(SRC)) {
+    const rel = path.relative(process.cwd(), arq);
+    if (rel === HELPER || rel.includes(`${path.sep}api${path.sep}`) || rel.includes(`${path.sep}lib${path.sep}`)) continue;
+    const fonte = fs.readFileSync(arq, "utf8");
+    if (!/^\s*["']use client["']/.test(fonte)) continue;
+    for (const m of fonte.matchAll(/\bfetch\(\s*(url|u|endpoint|caminho|rota|path)\b/g)) achados.push(`${rel}:${fonte.slice(0, m.index).split("\n").length}`);
+  }
+  assert.deepEqual(achados, [], "use fetch(apiUrl(url))");
+});
+
+test("apiUrl não mexe em URL já resolvida nem em endereço absoluto", () => {
+  assert.equal(apiUrl("/comercial/api/x", "/comercial/prospeccao"), "/comercial/api/x");
+  assert.equal(apiUrl("https://exemplo.com/api/x", "/comercial"), "https://exemplo.com/api/x");
+  assert.equal(apiUrl("/api/prospeccao/orgs", "/comercial/prospeccao"), "/comercial/api/prospeccao/orgs");
+});

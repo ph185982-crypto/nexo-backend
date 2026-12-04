@@ -71,7 +71,8 @@ export default function DisparosPage() {
   const [leads, setLeads] = useState<Lead[]>([]);
   const [loadingLeads, setLoadingLeads] = useState(false);
   const [search, setSearch] = useState("");
-  const [filterColumn, setFilterColumn] = useState("");
+  // "todas" = sem filtro (o Radix Select não aceita item com valor vazio: derrubava a tela inteira)
+  const [filterColumn, setFilterColumn] = useState("todas");
   const [selectedLeadIds, setSelectedLeadIds] = useState<Set<string>>(new Set());
   const [message, setMessage] = useState("");
   const [sending, setSending] = useState(false);
@@ -121,7 +122,7 @@ export default function DisparosPage() {
 
   const filteredLeads = useMemo(() => {
     return leads.filter((l) => {
-      if (filterColumn && l.kanbanColumn?.id !== filterColumn) return false;
+      if (filterColumn !== "todas" && l.kanbanColumn?.id !== filterColumn) return false;
       if (search) {
         const q = search.toLowerCase();
         return l.profileName?.toLowerCase().includes(q) || l.phoneNumber.includes(q);
@@ -211,7 +212,7 @@ export default function DisparosPage() {
                 <SelectValue placeholder="Coluna" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="">Todas as colunas</SelectItem>
+                <SelectItem value="todas">Todas as colunas</SelectItem>
                 {columns.map((c) => (
                   <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
                 ))}

@@ -1,4 +1,5 @@
 "use client";
+import { apiUrl } from "@/lib/api-url";
 
 // Edição de valores: de uma receita em aberto e de um contrato (propaga para as
 // parcelas em aberto — recebidas e perdidas nunca mudam).
@@ -35,7 +36,7 @@ export const fmtInput = (n: number) => String(n).replace(".", ",");
 
 export async function patch(url: string, corpo: Record<string, unknown>): Promise<{ ok: boolean; erro?: string; dados?: Record<string, unknown> }> {
   try {
-    const res = await fetch(url, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
+    const res = await fetch(apiUrl(url), { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
     const j = await res.json().catch(() => ({}));
     return res.ok ? { ok: true, dados: j } : { ok: false, erro: j.error ?? `Erro ${res.status}` };
   } catch {

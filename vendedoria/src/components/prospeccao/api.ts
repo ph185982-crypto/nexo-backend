@@ -1,3 +1,5 @@
+import { apiUrl } from "@/lib/api-url";
+import { mensagemAmigavel } from "@/lib/erros/amigavel";
 // Cliente das rotas /api/prospeccao — tipos compartilhados e fetch com erro legível.
 
 import type { EtapaId } from "@/lib/prospeccao/status";
@@ -105,7 +107,8 @@ export interface ResultadoPipeline {
 
 export async function api<T>(url: string, init?: RequestInit & { json?: unknown }): Promise<T> {
   const { json, ...rest } = init ?? {};
-  const res = await fetch(url, {
+  // apiUrl: sob app.avanteza.com.br/comercial a chamada precisa ir para /comercial/api/… (sem isso caía na API da Central: 404)
+  const res = await fetch(apiUrl(url), {
     ...rest,
     ...(json !== undefined
       ? { body: JSON.stringify(json), headers: { "Content-Type": "application/json", ...(rest.headers ?? {}) } }
@@ -113,7 +116,9 @@ export async function api<T>(url: string, init?: RequestInit & { json?: unknown 
   });
   const data = await res.json().catch(() => ({})) as T & { error?: string; erro?: string };
   if (!res.ok && res.status !== 202) {
-    throw new Error(data.error ?? data.erro ?? `Erro ${res.status}`);
+    const tecnico = data.error ?? data.erro ?? `Erro ${res.status}`;
+    console.error("[prospeccao]", url, res.status, tecnico);
+    throw new Error(mensagemAmigavel(tecnico));
   }
   return data;
 }

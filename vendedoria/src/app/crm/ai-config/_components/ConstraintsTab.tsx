@@ -63,7 +63,7 @@ export function ConstraintsTab({ onSave, onError }: Props) {
       const body   = editing
         ? { rule: form.rule, reason: form.reason || undefined, isActive: form.isActive }
         : { title: form.title, rule: form.rule, reason: form.reason || undefined, isActive: form.isActive };
-      const r = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      const r = await fetch(apiUrl(url), { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
       if (!r.ok) { const e = await r.json(); throw new Error(e.error ?? "Erro"); }
       await load(); cancel();
       onSave(editing ? "Restrição atualizada!" : "Restrição criada!");

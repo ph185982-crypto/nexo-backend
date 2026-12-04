@@ -18,6 +18,8 @@ export function prefixoDaPagina(pathname?: string): string {
  * Ex.: apiUrl("/api/comercial/quadro?funil=1") → "/comercial/api/comercial/quadro?funil=1" numa página do Comercial.
  */
 export function apiUrl(caminho: string, pathname?: string): string {
+  // Já resolvido (helpers que recebem a URL pronta) ou endereço absoluto: não mexe.
+  if (/^https?:\/\//.test(caminho) || caminho.startsWith(`${PREFIXO_COMERCIAL}/api/`)) return caminho;
   const limpo = caminho.startsWith("/") ? caminho : `/${caminho}`;
   const comApi = limpo === "/api" || limpo.startsWith("/api/") ? limpo : `/api${limpo}`;
   return `${prefixoDaPagina(pathname)}${comApi}`;

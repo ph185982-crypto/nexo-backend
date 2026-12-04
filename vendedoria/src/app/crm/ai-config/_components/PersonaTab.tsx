@@ -76,7 +76,7 @@ export function PersonaTab({ onSave, onError }: Props) {
       const body   = editing
         ? { tone: form.tone, archetype: form.archetype, emoji: form.emoji, isActive: form.isActive }
         : form;
-      const r = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      const r = await fetch(apiUrl(url), { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
       if (!r.ok) { const e = await r.json(); throw new Error(e.error ?? "Erro"); }
       await load(); cancel();
       onSave(editing ? "Persona atualizada!" : "Persona criada!");

@@ -33,6 +33,7 @@ export const typeDefs = `#graphql
     accountName: String!
     displayPhoneNumber: String!
     businessPhoneNumberId: String!
+    wabaId: String
     status: String!
     organizationId: String!
     agent: Agent

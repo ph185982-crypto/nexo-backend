@@ -92,7 +92,7 @@ export function ObjectionsTab({ onSave, onError }: Props) {
       const body   = editing
         ? { objectionType: form.objectionType, responseStrategy: form.responseStrategy, counterArgument: form.counterArgument, isActive: form.isActive }
         : form;
-      const r = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      const r = await fetch(apiUrl(url), { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
       if (!r.ok) { const e = await r.json(); throw new Error(e.error ?? "Erro"); }
       await load(); cancel();
       onSave(editing ? "Regra atualizada!" : "Regra de objeção criada!");
