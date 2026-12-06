@@ -19,7 +19,7 @@ function Indicador({ dias, titulo, avaliar }: { dias: number; titulo: string; av
   );
 }
 
-export function Cartao({ c, selecionado, onAbrir, sobreposto }: { c: CartaoDTO; selecionado?: boolean; onAbrir?: () => void; sobreposto?: boolean }) {
+export function Cartao({ c, selecionado, onAbrir, sobreposto, avisarSemProxima = true }: { c: CartaoDTO; selecionado?: boolean; onAbrir?: () => void; sobreposto?: boolean; /** false antes da qualificação: a coluna mostra um contador em vez do selo. */ avisarSemProxima?: boolean }) {
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: c.id, data: { cartao: c } });
   const aberta = c.status === "EM_ANDAMENTO";
   return (
@@ -37,7 +37,7 @@ export function Cartao({ c, selecionado, onAbrir, sobreposto }: { c: CartaoDTO; 
       )}
       <div className="flex items-start justify-between gap-2">
         <p className="text-[13px] font-semibold leading-tight">{c.nome}</p>
-        {aberta && !c.proximaAtividade && <span title="Nenhuma tarefa aberta nem compromisso futuro" className="flex-none whitespace-nowrap rounded-full bg-laranja px-2 py-1 text-[10px] font-bold leading-none text-marinho">Sem próxima atividade</span>}
+        {aberta && avisarSemProxima && !c.proximaAtividade && <span title="Nenhuma tarefa aberta nem compromisso futuro" className="flex-none whitespace-nowrap rounded-full bg-destructive px-2 py-1 text-[11px] font-bold leading-none text-destructive-foreground">Sem próxima atividade</span>}
       </div>
       <p className="mb-2 mt-0.5 text-[12px] font-semibold text-foreground">{c.contato.nome}</p>
       <p className="text-[11.5px] leading-[1.55] text-muted-foreground">

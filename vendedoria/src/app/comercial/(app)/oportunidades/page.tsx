@@ -7,6 +7,7 @@ import type { CartaoDTO, EtapaDTO, QuadroDTO } from "@/lib/comercial/funil/quadr
 import { tipoMotivoDaEtapa } from "@/lib/comercial/funil/encerramento";
 import { moeda } from "@/lib/comercial/formatar";
 import { Cartao } from "@/components/comercial/cartao";
+import { indiceQualificacao } from "@/lib/comercial/funil/qualificacao";
 import { Painel } from "@/components/comercial/painel";
 import { DialogoMotivo } from "@/components/comercial/dialogo-motivo";
 import { NovaOportunidade } from "@/components/comercial/nova-oportunidade";
@@ -17,8 +18,19 @@ import { apiUrl } from "@/lib/api-url";
 
 interface FunilItem { id: string; nome: string; padrao: boolean }
 
-function Coluna({ etapa, ultima, selecionado, onAbrir }: { etapa: EtapaDTO; ultima: boolean; selecionado: string | null; onAbrir: (c: CartaoDTO) => void }) {
+/** Cartões por vez em cada coluna (etapa 4.6); "Ver mais" traz mais 20. */
+const POR_VEZ = 20;
+
+function VerMais({ total, limite, onMais }: { total: number; limite: number; onMais: () => void }) {
+  if (total <= limite) return null;
+  return <button type="button" onClick={onMais} className="mb-2.5 min-h-10 w-full rounded-full border border-border bg-card px-3 py-2 text-[12px] font-bold hover:border-primary">Ver mais ({total - limite})</button>;
+}
+
+function Coluna({ etapa, ultima, selecionado, onAbrir, avisarSemProxima }: { etapa: EtapaDTO; ultima: boolean; selecionado: string | null; onAbrir: (c: CartaoDTO) => void; avisarSemProxima: boolean }) {
   const { setNodeRef, isOver } = useDroppable({ id: etapa.id });
+  const [limite, setLimite] = useState(POR_VEZ);
+  // Antes da qualificação (leads novos), "sem próxima atividade" é o normal: vira um contador no topo, não um selo em cada cartão.
+  const semProxima = avisarSemProxima ? 0 : etapa.oportunidades.filter((c) => c.status === "EM_ANDAMENTO" && !c.proximaAtividade).length;
   return (
     <section className={`relative w-[292px] flex-none pr-[22px] ${isOver ? "rounded-md ring-2 ring-primary/60" : ""}`} aria-label={etapa.nome}>
       {!ultima && <span aria-hidden className="absolute right-0.5 top-2 text-[22px] leading-none text-border">›</span>}
@@ -29,8 +41,10 @@ function Coluna({ etapa, ultima, selecionado, onAbrir }: { etapa: EtapaDTO; ulti
         </div>
         <span className="grid h-[22px] min-w-[26px] place-items-center rounded-full border border-border bg-card px-1 text-[11px] font-semibold">{etapa.quantidade}</span>
       </header>
+      {semProxima > 0 && <p className="mb-2.5 pr-2.5 text-[12px] font-semibold text-muted-foreground" title="Nenhuma tarefa aberta nem compromisso futuro">{semProxima} sem próxima atividade</p>}
       <div ref={setNodeRef} className="min-h-[120px]">
-        {etapa.oportunidades.map((c) => <Cartao key={c.id} c={c} selecionado={selecionado === c.id} onAbrir={() => onAbrir(c)} />)}
+        {etapa.oportunidades.slice(0, limite).map((c) => <Cartao key={c.id} c={c} selecionado={selecionado === c.id} onAbrir={() => onAbrir(c)} avisarSemProxima={avisarSemProxima} />)}
+        <VerMais total={etapa.oportunidades.length} limite={limite} onMais={() => setLimite((l) => l + POR_VEZ)} />
         {etapa.quantidade === 0 && (
           <>
             {etapa.descricao && (
@@ -81,13 +95,15 @@ function Finalizadas({ quadro, selecionado, onAbrir }: { quadro: QuadroDTO; sele
 
 function Zona({ etapa, selecionado, onAbrir }: { etapa: EtapaDTO; selecionado: string | null; onAbrir: (c: CartaoDTO) => void }) {
   const { setNodeRef, isOver } = useDroppable({ id: etapa.id });
+  const [limite, setLimite] = useState(POR_VEZ);
   return (
     <div ref={setNodeRef} className={`mb-4 min-h-[88px] rounded-md border border-dashed p-2 ${isOver ? "border-primary bg-secondary" : "border-border"}`}>
       <div className="mb-2 flex items-center justify-between px-1">
         <span className="text-[12px] font-bold">{etapa.nome}</span>
         <span className="text-[12px] text-muted-foreground">{etapa.quantidade} · {moeda(etapa.total)}</span>
       </div>
-      {etapa.oportunidades.map((c) => <Cartao key={c.id} c={c} selecionado={selecionado === c.id} onAbrir={() => onAbrir(c)} />)}
+      {etapa.oportunidades.slice(0, limite).map((c) => <Cartao key={c.id} c={c} selecionado={selecionado === c.id} onAbrir={() => onAbrir(c)} />)}
+      <VerMais total={etapa.oportunidades.length} limite={limite} onMais={() => setLimite((l) => l + POR_VEZ)} />
     </div>
   );
 }
@@ -108,6 +124,7 @@ type ColunaLista = "nome" | "etapa" | "responsavel" | "valor" | "finaliza" | "pa
 /** Modo lista: todas as oportunidades do quadro (filtradas) numa tabela ordenável. */
 function Lista({ quadro, selecionado, onAbrir }: { quadro: QuadroDTO; selecionado: string | null; onAbrir: (c: CartaoDTO) => void }) {
   const [ordem, setOrdem] = useState<{ col: ColunaLista; desc: boolean }>({ col: "parada", desc: true });
+  const [limite, setLimite] = useState(50);
   const linhas = useMemo(() => {
     const todas = [...quadro.etapas, ...quadro.finalizadas.etapas].flatMap((e, i) => e.oportunidades.map((c) => ({ c, etapa: e.nome, ordemEtapa: i })));
     const chave = (l: (typeof todas)[number]): string | number => {
@@ -137,7 +154,7 @@ function Lista({ quadro, selecionado, onAbrir }: { quadro: QuadroDTO; selecionad
         </tr></thead>
         <tbody>
           {linhas.length === 0 && <tr><td colSpan={8} className="px-3 py-4 text-muted-foreground">Nenhuma oportunidade com esses filtros.</td></tr>}
-          {linhas.map(({ c, etapa }) => {
+          {linhas.slice(0, limite).map(({ c, etapa }) => {
             const aberta = c.status === "EM_ANDAMENTO";
             const atrasada = aberta && c.finalizaEm && new Date(c.finalizaEm) < new Date();
             const parada = diasDesde(c.ultimaAtividadeEm);
@@ -156,6 +173,7 @@ function Lista({ quadro, selecionado, onAbrir }: { quadro: QuadroDTO; selecionad
           })}
         </tbody>
       </table>
+      {linhas.length > limite && <button type="button" onClick={() => setLimite((l) => l + 50)} className="mt-3 min-h-10 rounded-full border border-border bg-card px-4 py-2 text-[12px] font-bold hover:border-primary">Ver mais ({linhas.length - limite})</button>}
     </div>
   );
 }
@@ -282,7 +300,7 @@ function Oportunidades() {
             <DndContext sensors={sensores} onDragStart={(e: DragStartEvent) => setArrastando((e.active.data.current as { cartao: CartaoDTO }).cartao)} onDragEnd={aoSoltar} onDragCancel={() => setArrastando(null)}>
               <p className="mb-2.5 font-titulo text-[13px] font-bold">Em andamento <small className="font-texto text-[12px] font-normal text-muted-foreground">({totalAndamento}) · {moeda(valorAndamento)}</small></p>
               <div className="flex min-w-max items-start">
-                {visivel.etapas.map((e, i) => <Coluna key={e.id} etapa={e} ultima={i === visivel.etapas.length - 1} selecionado={aberto} onAbrir={(c) => setAberto(c.id)} />)}
+                {visivel.etapas.map((e, i) => <Coluna key={e.id} etapa={e} ultima={i === visivel.etapas.length - 1} selecionado={aberto} onAbrir={(c) => setAberto(c.id)} avisarSemProxima={i >= indiceQualificacao(visivel.etapas)} />)}
                 <Finalizadas quadro={visivel} selecionado={aberto} onAbrir={(c) => setAberto(c.id)} />
               </div>
               <DragOverlay>{arrastando && <Cartao c={arrastando} sobreposto />}</DragOverlay>

@@ -29,6 +29,7 @@ import { getInitials, getAvatarColor, formatPhone } from "@/lib/utils";
 import { LeadDetailModal } from "@/components/crm/LeadDetailModal";
 import { Label } from "@/components/ui/label";
 import { tipoEncerramento } from "@/lib/crm/encerramento";
+import { indiceQualificacao } from "@/lib/comercial/funil/qualificacao";
 
 // Cartão em aberto parado há tanto tempo na mesma etapa muda de cor.
 const PARADO_ATENCAO_DIAS = 7;
@@ -137,12 +138,15 @@ function LeadCard({
   onClick,
   onMove,
   dragging,
+  avisar = true,
 }: {
   lead: Lead;
   columns: Column[];
   onClick: () => void;
   onMove: (leadId: string, columnId: string) => void;
   dragging?: boolean;
+  /** false antes da qualificação (leads novos): sem cor de alerta no cartão; a coluna mostra um contador. */
+  avisar?: boolean;
 }) {
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
     id: lead.id,
@@ -164,8 +168,8 @@ function LeadCard({
   const encerrado = lead.kanbanColumn ? tipoEncerramento(lead.kanbanColumn.type) : null;
   const diasNaEtapa = diasDesde(lead.etapaDesdeEm);
   const diasSemAtividade = diasDesde(lead.lastActivityAt ?? lead.createdAt);
-  const corParado =
-    diasNaEtapa >= PARADO_CRITICO_DIAS ? "text-red-600 dark:text-red-400 font-medium"
+  const corParado = !avisar ? "text-muted-foreground"
+    : diasNaEtapa >= PARADO_CRITICO_DIAS ? "text-red-600 dark:text-red-400 font-medium"
     : diasNaEtapa >= PARADO_ATENCAO_DIAS ? "text-amber-700 dark:text-amber-400 font-medium"
     : "text-muted-foreground";
 
@@ -294,7 +298,7 @@ function LeadCard({
           title={`Na etapa desde ${lead.etapaDesdeEm ? new Date(lead.etapaDesdeEm).toLocaleString("pt-BR") : "—"} · criado há ${diasDesde(lead.createdAt)} dia(s)`}
         >
           ⏱ {diasNaEtapa === 0 ? "hoje" : `${diasNaEtapa}d`} na etapa
-          {diasSemAtividade >= 2 ? ` · ${diasSemAtividade}d sem atividade` : ""}
+          {avisar && diasSemAtividade >= 2 ? ` · ${diasSemAtividade}d sem atividade` : ""}
         </p>
       )}
     </div>
@@ -306,13 +310,22 @@ function KanbanColumn({
   columns,
   onLeadClick,
   onMove,
+  avisar,
+  limite,
+  onVerMais,
 }: {
   column: Column;
   columns: Column[];
   onLeadClick: (lead: Lead) => void;
   onMove: (leadId: string, columnId: string) => void;
+  avisar: boolean;
+  limite: number;
+  onVerMais: () => void;
 }) {
   const { setNodeRef, isOver } = useDroppable({ id: column.id });
+  const parados = avisar ? 0 : column.leads.filter((l) => diasDesde(l.lastActivityAt ?? l.createdAt) >= 2).length;
+  const visiveis = column.leads.slice(0, limite);
+  const temMais = column.leads.length > limite || column.hasMoreLeads;
 
   return (
     <div className={`kanban-column flex-shrink-0 ${isOver ? "ring-2 ring-primary/60 rounded-lg" : ""}`}>
@@ -327,16 +340,23 @@ function KanbanColumn({
         </span>
       </div>
 
+      {parados > 0 && (
+        <p className="px-3 pt-2 text-xs font-semibold text-muted-foreground" title="Leads novos sem atividade há 2 dias ou mais">
+          {parados} sem atividade há 2+ dias
+        </p>
+      )}
+
       {/* Leads */}
       <ScrollArea className="flex-1 max-h-[calc(100vh-280px)]">
         <div ref={setNodeRef} className="p-2 space-y-2 min-h-[120px]">
-          {column.leads.map((lead) => (
+          {visiveis.map((lead) => (
             <LeadCard
               key={lead.id}
               lead={lead}
               columns={columns}
               onClick={() => onLeadClick(lead)}
               onMove={onMove}
+              avisar={avisar}
             />
           ))}
 
@@ -346,8 +366,8 @@ function KanbanColumn({
             </div>
           )}
 
-          {column.hasMoreLeads && (
-            <button className="w-full py-2 text-xs text-muted-foreground hover:text-foreground flex items-center justify-center gap-1">
+          {temMais && (
+            <button type="button" onClick={onVerMais} className="w-full min-h-10 py-2 text-xs font-semibold text-muted-foreground hover:text-foreground flex items-center justify-center gap-1">
               <ChevronDown className="w-3 h-3" />
               Ver mais
             </button>
@@ -405,10 +425,13 @@ export default function KanbanPage() {
 
   const orgId = selectedOrgId || (orgs.find((o) => o.status === "ACTIVE")?.id ?? orgs[0]?.id ?? "");
 
+  // 20 cartões por coluna; "Ver mais" pede mais 20 só daquela coluna (o servidor traz o maior limite pedido).
+  const [limites, setLimites] = useState<Record<string, number>>({});
+  const porColuna = Math.max(20, ...Object.values(limites));
   const { data, loading, refetch } = useQuery(GET_KANBAN, {
     variables: {
       organizationId: orgId,
-      leadsPerColumn: 20,
+      leadsPerColumn: porColuna,
       filters: Object.keys(filters).length > 0 ? filters : undefined,
     },
     skip: !orgId,
@@ -500,13 +523,16 @@ export default function KanbanPage() {
         <DndContext sensors={sensors} onDragStart={onDragStart} onDragEnd={onDragEnd}>
           <div className="flex-1 overflow-x-auto overflow-y-hidden">
             <div className="flex gap-4 p-6 h-full min-w-max">
-              {filteredColumns.map((col) => (
+              {filteredColumns.map((col, i) => (
                 <KanbanColumn
                   key={col.id}
                   column={col}
                   columns={columns}
                   onLeadClick={setSelectedLead}
                   onMove={handleMove}
+                  avisar={i >= indiceQualificacao(filteredColumns.map((c) => ({ nome: c.name })))}
+                  limite={limites[col.id] ?? 20}
+                  onVerMais={() => setLimites((l) => ({ ...l, [col.id]: (l[col.id] ?? 20) + 20 }))}
                 />
               ))}
               {filteredColumns.length === 0 && (
