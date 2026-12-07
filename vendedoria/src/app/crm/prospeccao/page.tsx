@@ -100,7 +100,7 @@ function ProspeccaoHub() {
       <EmptyState
         icon={<Radar className="w-6 h-6" />}
         titulo="Nenhuma organização de prospecção configurada"
-        descricao="Cadastre uma organização do tipo PROSPECÇÃO (seed: npx tsx prisma/seed-nexo.ts) e recarregue a página."
+        descricao="Ainda não há uma organização de prospecção. Peça ao suporte técnico para criá-la e recarregue a página."
       />
     );
   }

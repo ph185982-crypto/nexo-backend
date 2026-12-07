@@ -801,7 +801,7 @@ function KanbanTab({ orgs }: { orgs: OrgType[] }) {
           ))}
           {columns.length === 0 && (
             <p className="text-sm text-muted-foreground text-center py-4">
-              Execute <code className="bg-muted px-1 rounded">npm run db:seed</code> para criar as colunas padrão
+              Nenhuma coluna cadastrada ainda. Peça ao suporte técnico para criar as colunas padrão.
             </p>
           )}
         </CardContent>

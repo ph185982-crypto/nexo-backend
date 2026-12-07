@@ -61,3 +61,12 @@ test("raiz: quem já entrou vai para o sistema (redirect fora do try/catch)", ()
   assert.doesNotMatch(tryBloco, /redirect\(/);
   assert.match(s, /redirect\(logado \? "\/crm" : "\/login"\)/);
 });
+
+test("sem comandos de terminal na tela e Oportunidades com a ação principal", () => {
+  for (const f of ["src/app/crm/settings/page.tsx", "src/app/crm/prospeccao/page.tsx", "src/app/comercial/(app)/oportunidades/page.tsx"]) {
+    assert.doesNotMatch(ler(f), /npm run|npx tsx|db:seed/, f);
+  }
+  const op = ler("src/app/comercial/(app)/oportunidades/page.tsx");
+  assert.match(op, /variant="destaque"[^>]*>.*Nova oportunidade/);
+  assert.doesNotMatch(op, /aria-hidden>\[<\/span>/);
+});
