@@ -42,6 +42,8 @@ interface SidebarProps {
 
 type ItemMenu = { href: string; label: string; icon: React.ComponentType<{ className?: string }>; externo?: boolean };
 
+// Um calendário só (etapa 5): "Calendário" do Comercial mostra os compromissos do Comercial e as reuniões marcadas pelo
+// SDR; a tela antiga /crm/calendar (Google Agenda e horários do SDR) saiu do menu e abre por um link nela.
 // Fora do menu (as rotas continuam existindo): Funil de Entrega antigo (/crm/delivery), Anúncios (/crm/anuncios,
 // vai para o Marketing da Central), Pedidos e Checkout. O Financeiro mora na Central (as rotas daqui seguem para o
 // Max e para a API de serviço).
@@ -54,7 +56,6 @@ export const gruposMenu: Array<{ titulo: string | null; itens: ItemMenu[] }> = [
       { href: "/crm/lead/kanban",     label: "Leads (SDR)",  icon: Kanban },
       { href: "/crm/prospeccao",      label: "Prospecções",  icon: Radar },
       { href: "/crm/disparos",        label: "Disparos",     icon: Send },
-      { href: "/crm/calendar",        label: "Calendário",   icon: Calendar },
       { href: "/crm/configure-agent", label: "Agente",       icon: Bot },
     ],
   },
@@ -64,7 +65,7 @@ export const gruposMenu: Array<{ titulo: string | null; itens: ItemMenu[] }> = [
       { href: "/comercial/oportunidades", label: "Oportunidades", icon: Briefcase },
       { href: "/comercial/contatos",      label: "Contatos",      icon: Users },
       { href: "/comercial/tarefas",       label: "Tarefas",       icon: ListChecks },
-      { href: "/comercial/agenda",        label: "Agenda",        icon: CalendarClock },
+      { href: "/comercial/agenda",        label: "Calendário",    icon: CalendarClock },
       { href: "/comercial/propostas",     label: "Propostas",     icon: FileText },
       { href: "/comercial/contratos",     label: "Contratos",     icon: FileSignature },
     ],

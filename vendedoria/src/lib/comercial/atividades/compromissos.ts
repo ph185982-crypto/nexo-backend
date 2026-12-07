@@ -53,11 +53,13 @@ export async function criarCompromisso(n: {
   return paraCompromisso(e);
 }
 
-/** Compromissos do Comercial no intervalo (os eventos do SDR, sem oportunidade nem contato, ficam de fora). */
-export async function listarCompromissos(de: Date, ate: Date, responsavelId?: string | null) {
+/** Compromissos do Comercial no intervalo. Por padrão os eventos do SDR (sem oportunidade nem contato) ficam de fora;
+ *  com `incluirSdr`, o calendário único mostra também as reuniões que o Vendedor IA marcou com os leads. */
+export async function listarCompromissos(de: Date, ate: Date, responsavelId?: string | null, incluirSdr = false) {
   const eventos = await prisma.calendarEvent.findMany({
     where: {
-      startTime: { gte: de, lt: ate }, status: { not: "CANCELLED" }, OR: [{ oportunidadeId: { not: null } }, { contatoId: { not: null } }, { origem: { not: null } }],
+      startTime: { gte: de, lt: ate }, status: { not: "CANCELLED" },
+      ...(incluirSdr ? {} : { OR: [{ oportunidadeId: { not: null } }, { contatoId: { not: null } }, { origem: { not: null } }] }),
       ...(responsavelId ? { responsavelId } : {}),
     },
     orderBy: { startTime: "asc" }, take: 500,

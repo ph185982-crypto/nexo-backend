@@ -218,7 +218,7 @@ export default function CalendarPage() {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold">Agenda</h1>
+          <h1 className="text-2xl font-bold">Google Agenda e horários do SDR</h1>
           <p className="text-sm text-muted-foreground">Gerencie seus agendamentos</p>
         </div>
         <div className="flex items-center gap-2">

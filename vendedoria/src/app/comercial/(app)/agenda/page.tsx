@@ -4,24 +4,29 @@ import { useCallback, useEffect, useState } from "react";
 import { botaoPrimario, botaoSecundario, campo, Dialogo } from "@/components/comercial/dialogo";
 import { localParaIso } from "@/lib/comercial/formatar-atividades";
 import { apiUrl } from "@/lib/api-url";
+import { hrefNaZona } from "@/lib/zona-comercial";
+
+// Calendário único do Comercial (etapa 5): compromissos do Comercial e, ligado por padrão, as reuniões que o Vendedor IA
+// (SDR) marcou com os leads. A tela antiga do SDR (/crm/calendar: Google Agenda, horários e KPIs) continua por um link.
 
 interface Comp { id: string; assunto: string; tipo: string; inicio: string; fim: string; local: string | null; status: string; contato: { nome: string } | null; oportunidade: { nome: string } | null }
 
 const inicioDaSemana = (d: Date) => { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate() - x.getDay()); return x; };
 const hora = (iso: string) => new Date(iso).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
 
-export default function AgendaPage() {
+export default function CalendarioPage() {
   const [base, setBase] = useState(() => inicioDaSemana(new Date()));
   const [itens, setItens] = useState<Comp[] | null>(null);
   const [escopo, setEscopo] = useState<"eu" | "todos">("eu");
+  const [sdr, setSdr] = useState(true);
   const [novo, setNovo] = useState(false);
   const [aberto, setAberto] = useState<Comp | null>(null);
 
   const carregar = useCallback(async () => {
     const fim = new Date(base); fim.setDate(fim.getDate() + 7);
-    const r = await fetch(apiUrl(`/api/comercial/compromissos?de=${base.toISOString()}&ate=${fim.toISOString()}&responsavel=${escopo}`));
+    const r = await fetch(apiUrl(`/api/comercial/compromissos?de=${base.toISOString()}&ate=${fim.toISOString()}&responsavel=${escopo}${sdr ? "&sdr=1" : ""}`));
     if (r.ok) setItens((await r.json()).compromissos);
-  }, [base, escopo]);
+  }, [base, escopo, sdr]);
   useEffect(() => { setItens(null); void carregar(); }, [carregar]);
 
   const dias = Array.from({ length: 7 }, (_, i) => { const d = new Date(base); d.setDate(d.getDate() + i); return d; });
@@ -31,16 +36,21 @@ export default function AgendaPage() {
 
   return (
     <div className="flex h-full flex-col">
-      <header className="flex items-center gap-3.5 px-6 py-3.5">
+      <header className="flex flex-wrap items-center gap-3.5 px-6 py-3.5">
         <button onClick={() => setNovo(true)} aria-label="Novo compromisso" className="grid h-[34px] w-[34px] place-items-center rounded-md bg-primary text-[20px] font-bold leading-none text-primary-foreground">+</button>
-        <h1 className="text-[22px] font-extrabold leading-none tracking-tight">Agenda</h1>
-        <div className="ml-4 flex items-center gap-2 text-[13px] font-semibold">
+        <h1 className="text-[22px] font-extrabold leading-none tracking-tight">Calendário</h1>
+        <div className="flex items-center gap-2 text-[13px] font-semibold">
           <button onClick={() => mover(-1)} aria-label="Semana anterior" className="rounded-md border border-border bg-card px-2.5 py-1">‹</button>
           <button onClick={() => setBase(inicioDaSemana(new Date()))} className="rounded-md border border-border bg-card px-3 py-1">Hoje</button>
           <button onClick={() => mover(1)} aria-label="Próxima semana" className="rounded-md border border-border bg-card px-2.5 py-1">›</button>
           <span className="ml-2 text-muted-foreground">{titulo}</span>
         </div>
-        <div className="ml-auto flex overflow-hidden rounded-full border border-border bg-card text-[12px] font-semibold">
+        <label className="ml-auto flex items-center gap-2 text-[12px] font-semibold text-muted-foreground">
+          <input type="checkbox" checked={sdr} onChange={(e) => setSdr(e.target.checked)} className="h-4 w-4 accent-[hsl(var(--primary))]" />
+          Reuniões marcadas pelo SDR
+        </label>
+        <a href={hrefNaZona("/crm/calendar")} className="text-[12px] font-semibold text-foreground underline underline-offset-2">Google Agenda e horários do SDR</a>
+        <div className="flex overflow-hidden rounded-full border border-border bg-card text-[12px] font-semibold">
           {(["eu", "todos"] as const).map((e) => <button key={e} onClick={() => setEscopo(e)} aria-pressed={escopo === e} className={`px-4 py-1.5 ${escopo === e ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}>{e === "eu" ? "Meus" : "Todos"}</button>)}
         </div>
       </header>
@@ -55,7 +65,9 @@ export default function AgendaPage() {
                 <button key={c.id} onClick={() => setAberto(c)} className={`mb-1.5 block w-full rounded-md bg-secondary px-2 py-1.5 text-left ${c.status === "REALIZADO" ? "opacity-60" : ""}`}>
                   <span className="block text-[11px] font-bold text-foreground">{hora(c.inicio)}–{hora(c.fim)}</span>
                   <span className={`block text-[12px] font-semibold leading-tight ${c.status === "REALIZADO" ? "line-through" : ""}`}>{c.assunto}</span>
-                  {(c.contato || c.oportunidade) && <span className="block truncate text-[11px] text-muted-foreground">{c.oportunidade?.nome ?? c.contato?.nome}</span>}
+                  {(c.contato || c.oportunidade)
+                    ? <span className="block truncate text-[11px] text-muted-foreground">{c.oportunidade?.nome ?? c.contato?.nome}</span>
+                    : <span className="block truncate text-[11px] text-muted-foreground">Marcada pelo SDR</span>}
                 </button>
               ))}
             </section>

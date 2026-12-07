@@ -263,7 +263,10 @@ function Oportunidades() {
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex items-center gap-3.5 px-6 py-3.5">
           <button onClick={() => setNova(true)} disabled={!funilId} aria-label="Nova oportunidade" className="grid h-[34px] w-[34px] place-items-center rounded-md bg-primary text-[20px] font-bold leading-none text-primary-foreground disabled:opacity-50">+</button>
-          <h1 className="text-[22px] font-extrabold leading-none tracking-tight">Oportunidades</h1>
+          <div>
+            <h1 className="text-[22px] font-extrabold leading-none tracking-tight">Oportunidades</h1>
+            <p className="mt-1.5 text-[13px] text-muted-foreground">Negócios em andamento, com valor e etapa da venda. Nascem de leads qualificados ou são criadas aqui.</p>
+          </div>
         </header>
 
         <div className="mx-6 flex items-center gap-2 rounded-md border border-border bg-card px-3 py-2">

@@ -13,7 +13,7 @@ export async function GET(req: Request) {
     const de = dataObrig(u.get("de"), "de");
     const ate = dataObrig(u.get("ate"), "ate");
     if (ate.getTime() - de.getTime() > 62 * 86_400_000) return Response.json({ erro: "Intervalo máximo de 62 dias" }, { status: 400 });
-    return Response.json({ compromissos: await listarCompromissos(de, ate, u.get("responsavel") === "todos" ? null : uid) });
+    return Response.json({ compromissos: await listarCompromissos(de, ate, u.get("responsavel") === "todos" ? null : uid, u.get("sdr") === "1") });
   });
 }
 

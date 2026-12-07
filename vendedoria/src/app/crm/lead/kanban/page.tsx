@@ -490,7 +490,10 @@ export default function KanbanPage() {
       {/* Header */}
       <div className="px-6 py-4 bg-card border-b border-border">
         <div className="flex items-center justify-between gap-4">
-          <h1 className="text-xl font-semibold">CRM — Funil de Vendas</h1>
+          <div>
+            <h1 className="text-xl font-semibold">Leads (SDR)</h1>
+            <p className="mt-1 text-[13px] text-muted-foreground">Quem chegou pelo WhatsApp e está sendo atendido pelo Vendedor IA. Quando qualifica, vira uma oportunidade.</p>
+          </div>
 
           <div className="flex items-center gap-2">
             <div className="relative">
