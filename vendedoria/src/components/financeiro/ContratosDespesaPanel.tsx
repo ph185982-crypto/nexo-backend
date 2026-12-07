@@ -220,8 +220,8 @@ function LinhaContrato({ c, onEditar, onEncerrar }: { c: Contrato; onEditar: () 
       <div className="min-w-0 space-y-0.5">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
           <span className="font-medium text-foreground">{c.descricao}</span>
-          {c.estimada && <Badge variant="warning" className="text-[10px] py-0">valor aproximado</Badge>}
-          {confirmar && <Badge variant="info" className="text-[10px] py-0" title={c.observacao ?? ""}>confirmar dados</Badge>}
+          {c.estimada && <Badge variant="warning" className="text-[12px] py-0">valor aproximado</Badge>}
+          {confirmar && <Badge variant="info" className="text-[12px] py-0" title={c.observacao ?? ""}>confirmar dados</Badge>}
         </div>
         <p className="text-xs text-muted-foreground">
           {c.estimada ? "~" : ""}{BRL.format(c.valor_parcela)} por mês · dia {c.dia_vencimento} · {c.categoria} · {formatTipoNegocio(c.tipo_negocio)}
@@ -233,7 +233,7 @@ function LinhaContrato({ c, onEditar, onEncerrar }: { c: Contrato; onEditar: () 
             : <>Sem prazo final · {c.pagas} paga(s)</>}
           {c.proxima && <> · próxima <span className={cn(atrasada && "text-red-600 dark:text-red-400")}>{fmtData(c.proxima.vencimento)}</span> {BRL.format(c.proxima.valor)}{c.proxima.numero === 0 ? " (entrada)" : ""}</>}
         </p>
-        {c.saldo_devedor != null && <p className="text-[11px] text-muted-foreground">Saldo devedor informado: {BRL.format(c.saldo_devedor)}</p>}
+        {c.saldo_devedor != null && <p className="text-[12px] text-muted-foreground">Saldo devedor informado: {BRL.format(c.saldo_devedor)}</p>}
       </div>
       <div className="flex items-center gap-1.5 shrink-0">
         <Button variant="outline" size="icon-sm" onClick={onEditar} title="Editar contrato" aria-label={`Editar contrato ${c.descricao}`}><Pencil className="w-3.5 h-3.5" /></Button>

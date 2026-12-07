@@ -135,7 +135,7 @@ function AudioPlayer({ url }: { url: string }) {
         <div className="w-full h-1 bg-black/10 dark:bg-white/10 rounded-full overflow-hidden">
           <div className="h-full bg-primary rounded-full transition-all" style={{ width: `${progress * 100}%` }} />
         </div>
-        <span className="text-[10px] opacity-60">{duration > 0 ? fmt(duration) : "🎙 áudio"}</span>
+        <span className="text-[12px] opacity-60">{duration > 0 ? fmt(duration) : "🎙 áudio"}</span>
       </div>
     </div>
   );
@@ -145,7 +145,7 @@ function AudioPlayer({ url }: { url: string }) {
 
 const STATUS_COLORS: Record<string, string> = {
   OPEN:      "bg-secondary text-primary",
-  ESCALATED: "bg-orange-100 text-orange-700 dark:bg-orange-950 dark:text-orange-400",
+  ESCALATED: "bg-aviso/15 text-aviso-texto",
   BLOCKED:   "bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-400",
   CLOSED:    "bg-muted text-muted-foreground",
 };
@@ -196,7 +196,7 @@ const AVATAR_COLORS = [
   "bg-rose-500 text-white",
   "bg-sky-500 text-white",
   "bg-violet-500 text-white",
-  "bg-orange-500 text-white",
+  "bg-aviso text-marinho",
 ];
 function avatarColor(name: string): string {
   let h = 0;
@@ -274,7 +274,7 @@ function MessageContent({ msg, onImageClick }: { msg: Message; onImageClick?: (u
         <MapPin className="w-5 h-5 shrink-0 text-primary" />
         <div className="flex flex-col">
           <span className="text-xs font-medium">{label ?? "Localização"}</span>
-          <span className="text-[10px] opacity-60 text-blue-600">Abrir no mapa →</span>
+          <span className="text-[12px] opacity-60 text-blue-600">Abrir no mapa →</span>
         </div>
       </a>
     );
@@ -282,7 +282,7 @@ function MessageContent({ msg, onImageClick }: { msg: Message; onImageClick?: (u
   if (msg.content.startsWith("[CONTATO_CARD]")) {
     return <ContactCard content={msg.content} />;
   }
-  return <p className="whitespace-pre-wrap break-words leading-[1.45] text-[15px]">{msg.content}</p>;
+  return <p className="whitespace-pre-wrap break-words leading-[1.45] text-[14px]">{msg.content}</p>;
 }
 
 // ── Avatar Component ─────────────────────────────────────────────────────────
@@ -291,7 +291,7 @@ function Avatar({ conv, size = "md" }: { conv: Conversation; size?: "sm" | "md" 
   const status = conv.lead?.status ?? "OPEN";
   const sizeClass = { sm: "w-8 h-8 text-xs", md: "w-10 h-10 text-sm", lg: "w-12 h-12 text-base" }[size];
   const dotColor = {
-    OPEN: "bg-green-500", ESCALATED: "bg-orange-500",
+    OPEN: "bg-green-500", ESCALATED: "bg-aviso",
     BLOCKED: "bg-red-500", CLOSED: "bg-muted-foreground/40",
   }[status] ?? "bg-muted-foreground/40";
 
@@ -687,7 +687,7 @@ function ConversationsContent() {
         {/* Header */}
         <div className="border-b border-border">
           <div className="px-4 pt-3 pb-2 flex items-center justify-between gap-2">
-            <h2 className="font-bold text-[22px] tracking-tight leading-none">Conversas</h2>
+            <h2 className="font-bold text-[20px] tracking-tight leading-none">Conversas</h2>
             <div className="flex items-center gap-0.5">
               {loading && <Loader2 className="w-4 h-4 animate-spin text-muted-foreground mr-1" />}
               <button
@@ -763,7 +763,7 @@ function ConversationsContent() {
                 key={v}
                 onClick={() => setStatusFilter(v)}
                 className={cn(
-                  "px-3.5 h-8 shrink-0 rounded-full text-[13px] font-medium transition-colors press-scale",
+                  "px-3.5 h-8 shrink-0 rounded-full text-[14px] font-medium transition-colors press-scale",
                   statusFilter === v
                     ? "bg-primary text-primary-foreground"
                     : "bg-muted text-muted-foreground"
@@ -806,7 +806,7 @@ function ConversationsContent() {
                   <div className="flex-1 min-w-0 border-b border-border/70 pb-2.5 -mb-2.5">
                     {/* Nome + horário */}
                     <div className="flex items-baseline gap-2">
-                      <p className="text-[15px] font-semibold truncate flex-1 leading-tight">
+                      <p className="text-[14px] font-semibold truncate flex-1 leading-tight">
                         {getContactName(conv)}
                       </p>
                       <span className="text-[12px] text-muted-foreground shrink-0 tabular-nums">
@@ -816,7 +816,7 @@ function ConversationsContent() {
 
                     {/* Prévia da última mensagem */}
                     {lastMsg && (
-                      <p className="text-[13px] text-muted-foreground truncate mt-0.5 leading-snug">
+                      <p className="text-[14px] text-muted-foreground truncate mt-0.5 leading-snug">
                         {lastMsg.role === "ASSISTANT"
                           ? (conv.humanTakeover ? "👤 " : "🤖 ")
                           : ""}
@@ -833,35 +833,35 @@ function ConversationsContent() {
                       || conv.localizacaoRecebida || conv.etapa === "PEDIDO_CONFIRMADO" || isAiProcessing(conv)) && (
                       <div className="flex items-center gap-1.5 mt-1.5 flex-wrap">
                         {isAiProcessing(conv) && (
-                          <span className="text-[11px] px-2 py-0.5 rounded-full font-medium bg-sky-100 text-sky-700 dark:bg-sky-950 dark:text-sky-300 animate-pulse">
+                          <span className="text-[12px] px-2 py-0.5 rounded-full font-medium bg-sky-100 text-sky-700 dark:bg-sky-950 dark:text-sky-300 animate-pulse">
                             ⏳ IA respondendo…
                           </span>
                         )}
                         {leadStatus !== "OPEN" && (
                           <span className={cn(
-                            "text-[11px] px-2 py-0.5 rounded-full font-medium",
+                            "text-[12px] px-2 py-0.5 rounded-full font-medium",
                             STATUS_COLORS[leadStatus]
                           )}>
                             {STATUS_LABELS[leadStatus] ?? leadStatus}
                           </span>
                         )}
                         {conv.humanTakeover && (
-                          <span className="text-[11px] px-2 py-0.5 rounded-full font-medium bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300">
+                          <span className="text-[12px] px-2 py-0.5 rounded-full font-medium bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300">
                             👤 Você
                           </span>
                         )}
                         {conv.etapa === "PEDIDO_CONFIRMADO" && (
-                          <span className="text-[11px] px-2 py-0.5 rounded-full font-medium bg-purple-100 text-purple-700 dark:bg-purple-950 dark:text-purple-300">
+                          <span className="text-[12px] px-2 py-0.5 rounded-full font-medium bg-purple-100 text-purple-700 dark:bg-purple-950 dark:text-purple-300">
                             ✅ Confirmado
                           </span>
                         )}
                         {conv.followUp?.status === "ACTIVE" && (
-                          <span className="text-[11px] text-amber-700 dark:text-amber-400 flex items-center gap-0.5 font-medium">
+                          <span className="text-[12px] text-amber-700 dark:text-amber-400 flex items-center gap-0.5 font-medium">
                             <Clock className="w-3 h-3" />F{conv.followUp.step}
                           </span>
                         )}
                         {conv.localizacaoRecebida && (
-                          <span className="text-[11px] text-primary flex items-center gap-0.5 font-medium">
+                          <span className="text-[12px] text-primary flex items-center gap-0.5 font-medium">
                             <MapPin className="w-3 h-3" />Loc
                           </span>
                         )}
@@ -909,7 +909,7 @@ function ConversationsContent() {
         ) : (
           <>
             {/* ── Chat Header ─────────────────────────────────────────────────── */}
-            <div className="bg-card/90 backdrop-blur-xl border-b border-border pl-1 pr-2 py-1.5 flex items-center gap-1.5 flex-shrink-0">
+            <div className="bg-card border-b border-border pl-1 pr-2 py-1.5 flex items-center gap-1.5 flex-shrink-0">
               {/* Back button — mobile only */}
               <button
                 onClick={handleBackToList}
@@ -927,11 +927,11 @@ function ConversationsContent() {
               {/* Name + phone */}
               <div className="flex-1 min-w-0 ml-1">
                 <div className="flex items-center gap-1.5">
-                  <p className="text-[15px] font-semibold truncate leading-tight">
+                  <p className="text-[14px] font-semibold truncate leading-tight">
                     {getContactName(selected)}
                   </p>
                   {selected.lead?.status && selected.lead.status !== "OPEN" && (
-                    <Badge className={cn("text-[10px] shrink-0 hidden sm:inline-flex", STATUS_COLORS[selected.lead.status])}>
+                    <Badge className={cn("text-[12px] shrink-0 hidden sm:inline-flex", STATUS_COLORS[selected.lead.status])}>
                       {STATUS_LABELS[selected.lead.status]}
                     </Badge>
                   )}
@@ -953,8 +953,8 @@ function ConversationsContent() {
                     {/* Mobile: dropdown */}
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
-                        <Button variant="outline" size="icon" className="h-9 w-9 md:hidden border-orange-200">
-                          <AlertTriangle className="w-4 h-4 text-orange-700 dark:text-orange-400" />
+                        <Button variant="outline" size="icon" className="h-9 w-9 md:hidden border-aviso/40">
+                          <AlertTriangle className="w-4 h-4 text-aviso-texto" />
                         </Button>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
@@ -970,7 +970,7 @@ function ConversationsContent() {
                     </DropdownMenu>
                     {/* Desktop: full buttons */}
                     <div className="hidden md:flex items-center gap-2">
-                      <div className="flex items-center gap-1.5 px-2.5 py-1.5 bg-orange-50 border border-orange-200 rounded-lg text-xs text-orange-700 font-medium">
+                      <div className="flex items-center gap-1.5 px-2.5 py-1.5 bg-aviso/15 border border-aviso/40 rounded-lg text-xs text-aviso-texto font-medium">
                         <AlertTriangle className="w-3.5 h-3.5" />
                         Escalado
                       </div>
@@ -1070,7 +1070,7 @@ function ConversationsContent() {
 
             {/* ── Diagnóstico passagem ─────────────────────────────────────────── */}
             {diagResult && (
-              <div className="bg-muted text-foreground text-[11px] px-3 py-2.5 flex-shrink-0 relative">
+              <div className="bg-muted text-foreground text-[12px] px-3 py-2.5 flex-shrink-0 relative">
                 <button
                   onClick={() => setDiagResult(null)}
                   aria-label="Fechar diagnóstico"
@@ -1106,7 +1106,7 @@ function ConversationsContent() {
 
             {/* ── Status banners ───────────────────────────────────────────────── */}
             {isEscalated && (
-              <div className="bg-orange-500 text-white text-xs px-3 py-2 flex items-start gap-2 flex-shrink-0">
+              <div className="bg-aviso text-marinho text-xs px-3 py-2 flex items-start gap-2 flex-shrink-0">
                 <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
                 <span>
                   <strong>Escalado para humano.</strong>
@@ -1163,7 +1163,7 @@ function ConversationsContent() {
                     {showTime && (
                       // sticky: a data fica visível no topo enquanto se rola o dia
                       <div className="flex justify-center my-3 sticky top-0 z-10 pointer-events-none">
-                        <span className="text-[11px] font-medium text-muted-foreground bg-card/85 px-3 py-1 rounded-full backdrop-blur-md">
+                        <span className="text-[12px] font-medium text-muted-foreground bg-card px-3 py-1 rounded-full">
                           {new Date(msg.sentAt).toLocaleDateString("pt-BR", {
                             day: "2-digit", month: "short",
                           })} {formatTime(msg.sentAt)}
@@ -1179,7 +1179,7 @@ function ConversationsContent() {
                       )}>
                         <MessageContent msg={msg} onImageClick={setLightboxUrl} />
                         <div className="flex items-center justify-end gap-1 mt-1">
-                          <span className="text-[10px] opacity-60">{formatTime(msg.sentAt)}</span>
+                          <span className="text-[12px] opacity-60">{formatTime(msg.sentAt)}</span>
                           {isMe && (
                             msg.status === "SENDING"
                               ? <Clock className="w-3 h-3 opacity-50" />
@@ -1221,10 +1221,10 @@ function ConversationsContent() {
                   className="w-full px-4 py-2 flex items-center gap-2 border-b border-border/60 active:bg-muted/60 transition-colors text-left"
                 >
                   <Bot className="w-4 h-4 shrink-0 text-primary" />
-                  <span className="text-[13px] text-muted-foreground flex-1 truncate">
+                  <span className="text-[14px] text-muted-foreground flex-1 truncate">
                     IA respondendo automaticamente
                   </span>
-                  <span className="text-[13px] font-semibold text-blue-700 dark:text-blue-200 shrink-0">
+                  <span className="text-[14px] font-semibold text-blue-700 dark:text-blue-200 shrink-0">
                     Assumir
                   </span>
                 </button>
@@ -1326,7 +1326,7 @@ function ConversationsContent() {
                 </button>
               </div>
               {/* Atalhos só fazem sentido com teclado físico */}
-              <p className="hidden md:block text-[10px] text-muted-foreground px-3 pb-2">
+              <p className="hidden md:block text-[12px] text-muted-foreground px-3 pb-2">
                 Enter · enviar &nbsp;·&nbsp; Shift+Enter · nova linha
               </p>
             </div>
@@ -1351,7 +1351,7 @@ function ConversationsContent() {
           {selected.humanTakeover
             ? <UserCheck className="w-4 h-4 text-blue-600 dark:text-blue-400" />
             : selected.lead?.status === "ESCALATED"
-            ? <AlertTriangle className="w-4 h-4 text-orange-700 dark:text-orange-400" />
+            ? <AlertTriangle className="w-4 h-4 text-aviso-texto" />
             : <Bot className="w-4 h-4 text-primary" />
           }
         </div>
@@ -1386,7 +1386,7 @@ function ConversationsContent() {
             )}
             {/* Contact info */}
             <div>
-              <p className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground mb-2">Contato</p>
+              <p className="text-[12px] font-semibold uppercase tracking-widest text-muted-foreground mb-2">Contato</p>
               <div className="space-y-1.5">
                 <div className="flex items-center gap-2">
                   <div className={cn("w-8 h-8 rounded-full font-semibold text-sm flex items-center justify-center flex-shrink-0", avatarColor(getContactName(selected)))}>
@@ -1404,11 +1404,11 @@ function ConversationsContent() {
 
             {/* Lead status */}
             <div>
-              <p className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground mb-2">Status do Lead</p>
+              <p className="text-[12px] font-semibold uppercase tracking-widest text-muted-foreground mb-2">Status do Lead</p>
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
                   <span className="text-xs text-muted-foreground">Status</span>
-                  <span className={cn("text-[11px] px-2 py-0.5 rounded-full font-medium", STATUS_COLORS[selected.lead?.status ?? "OPEN"])}>
+                  <span className={cn("text-[12px] px-2 py-0.5 rounded-full font-medium", STATUS_COLORS[selected.lead?.status ?? "OPEN"])}>
                     {STATUS_LABELS[selected.lead?.status ?? "OPEN"]}
                   </span>
                 </div>
@@ -1427,13 +1427,13 @@ function ConversationsContent() {
 
             {/* AI mode */}
             <div>
-              <p className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground mb-2">Modo de Resposta</p>
+              <p className="text-[12px] font-semibold uppercase tracking-widest text-muted-foreground mb-2">Modo de Resposta</p>
               <div className={cn(
                 "flex items-center gap-2 px-3 py-2.5 rounded-lg border text-sm font-medium",
                 selected.humanTakeover
                   ? "bg-blue-50 border-blue-200 text-blue-700 dark:bg-blue-950 dark:border-blue-800 dark:text-blue-300"
                   : selected.lead?.status === "ESCALATED"
-                  ? "bg-orange-50 border-orange-200 text-orange-700 dark:bg-orange-950 dark:border-orange-800 dark:text-orange-300"
+                  ? "bg-aviso/15 border-aviso/40 text-aviso-texto"
                   : "bg-secondary border-border text-primary"
               )}>
                 {selected.humanTakeover
@@ -1448,7 +1448,7 @@ function ConversationsContent() {
             {/* Follow-up */}
             {selected.followUp && (
               <div>
-                <p className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground mb-2">Follow-up</p>
+                <p className="text-[12px] font-semibold uppercase tracking-widest text-muted-foreground mb-2">Follow-up</p>
                 <div className="flex items-center gap-2 px-3 py-2.5 rounded-lg border border-amber-200 bg-amber-50 dark:border-amber-800 dark:bg-amber-950 text-xs text-amber-700 dark:text-amber-300">
                   <Clock className="w-3.5 h-3.5 flex-shrink-0" />
                   <div>
@@ -1465,24 +1465,24 @@ function ConversationsContent() {
 
             {/* Message count */}
             <div>
-              <p className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground mb-2">Histórico</p>
+              <p className="text-[12px] font-semibold uppercase tracking-widest text-muted-foreground mb-2">Histórico</p>
               <div className="flex items-center gap-3">
                 <div className="flex-1 bg-muted rounded-lg px-3 py-2 text-center">
                   <p className="text-lg font-bold text-foreground tabular-nums">{messages.length}</p>
-                  <p className="text-[10px] text-muted-foreground">mensagens</p>
+                  <p className="text-[12px] text-muted-foreground">mensagens</p>
                 </div>
                 <div className="flex-1 bg-muted rounded-lg px-3 py-2 text-center">
                   <p className="text-lg font-bold text-primary tabular-nums">
                     {messages.filter(m => m.role === "ASSISTANT").length}
                   </p>
-                  <p className="text-[10px] text-muted-foreground">respostas IA</p>
+                  <p className="text-[12px] text-muted-foreground">respostas IA</p>
                 </div>
               </div>
             </div>
 
             {/* Activity */}
             <div>
-              <p className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground mb-2">Última atividade</p>
+              <p className="text-[12px] font-semibold uppercase tracking-widest text-muted-foreground mb-2">Última atividade</p>
               <div className="flex items-center gap-2 text-xs text-muted-foreground">
                 <TrendingUp className="w-3.5 h-3.5 flex-shrink-0 text-primary" />
                 <span>{timeAgo(selected.lastMessageAt)}</span>

@@ -47,7 +47,7 @@ export function NovaTarefa({ oportunidadeId, onFechar, onCriada }: { oportunidad
         </div>
         <label className="block"><span className="mb-1 block text-[12px] font-semibold text-muted-foreground">Checklist (um item por linha)</span>
           <textarea rows={3} value={checklist} onChange={(e) => setChecklist(e.target.value)} className={campo} /></label>
-        {erro && <p role="alert" className="text-[13px] font-semibold text-destructive">{erro}</p>}
+        {erro && <p role="alert" className="text-[14px] font-semibold text-destructive">{erro}</p>}
         <div className="flex justify-end gap-2 pt-1">
           <button type="button" className={botaoSecundario} onClick={onFechar}>Cancelar</button>
           <button type="submit" className={botaoPrimario} disabled={salvando || !titulo.trim()}>{salvando ? "Criando…" : "Criar"}</button>

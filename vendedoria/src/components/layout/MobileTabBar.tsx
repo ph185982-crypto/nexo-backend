@@ -39,11 +39,11 @@ export function MobileTabBar() {
               active ? "text-foreground" : "text-muted-foreground"
             )}
           >
-            <span className={cn("grid h-7 w-11 place-items-center rounded-full transition-colors", active && "bg-laranja text-marinho shadow-brilho")}>
+            <span className={cn("grid h-7 w-11 place-items-center rounded-full transition-colors", active && "bg-laranja text-marinho")}>
               <Icon className={cn("w-[20px] h-[20px] transition-all", active && "stroke-[2.4px]")} />
             </span>
             <span className={cn(
-              "text-[10px] leading-none tracking-tight",
+              "text-[12px] leading-none tracking-tight",
               active ? "font-semibold" : "font-medium"
             )}>
               {t.label}

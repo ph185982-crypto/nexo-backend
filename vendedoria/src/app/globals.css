@@ -2,25 +2,25 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Visual "vidro" da plataforma Avanteza (kit em src/styles/avanteza-tokens.css, cópia de packages/avanteza-kit).
-   Regra do dono (nov/2026): vidro moderno, bordas arredondadas, sombras suaves, transparência, Plus Jakarta Sans,
-   menu lateral recolhível, claro e escuro — igual à Central. tests/marca.test.ts confere tokens e contraste AA no
-   pior caso do fundo (pico da orbe + vidro empilhado) nos dois temas.
+/* Visual plano da plataforma Avanteza (etapa 6, dez/2026; kit em src/styles/avanteza-tokens.css, cópia de
+   packages/avanteza-kit): fundo creme liso, cartões sólidos (brancos no claro, marinho 2 no escuro), sem desfoque nem
+   degradê, Manrope, raios 8/14/pílula, laranja só na ação principal e no item ativo do menu — igual à Central.
+   tests/marca.test.ts confere tokens e contraste AA sobre o fundo e o cartão nos dois temas.
 
    O tema do shadcn/Tailwind é a ponte para o kit: cada variável abaixo é o kit em HSL (o teste confere a igualdade).
-   Superfícies de vidro têm cor + alfa separados (--card + --card-a): `bg-card` vira hsl(var(--card) / var(--card-a))
-   pelo tailwind.config.ts. Fora do Tailwind, use a forma com alfa: hsl(var(--card) / var(--card-a)). */
+   Superfícies têm cor + alfa separados (--card + --card-a; agora o alfa é 1, cartão sólido): `bg-card` vira
+   hsl(var(--card) / var(--card-a)) pelo tailwind.config.ts. Fora do Tailwind, use a forma com alfa. */
 @layer base {
   /* Escuro (também o padrão sem atributo, como no kit). O script do <head> põe data-theme e a classe "dark". */
   :root, :root[data-theme="dark"], .dark {
     --background: 219.1 62.2% 7.3%;     /* campo/superfície afundada = --avz-shade, alfa --background-a */
     --background-a: 0.5;
     --foreground: 40 42.9% 93.1%;       /* --avz-text (creme) */
-    --card: 0 0% 100%;                  /* vidro: --avz-glass-rgb */
-    --card-a: 0.07;
+    --card: 215.8 60% 18.6%;            /* cartão sólido: --avz-glass-rgb (marinho 2) */
+    --card-a: 1;
     --card-foreground: 40 42.9% 93.1%;
-    --popover: 216.5 62.2% 14.5%;       /* --avz-solid-2 (diálogos, menus, dicas: quase opaco) */
-    --popover-a: 0.97;
+    --popover: 215.8 60% 18.6%;         /* --avz-solid-2 (diálogos, menus, dicas: sólido) */
+    --popover-a: 1;
     --popover-foreground: 40 42.9% 93.1%;
     --primary: 40 42.9% 93.1%;          /* botão padrão: creme com texto marinho */
     --primary-foreground: 216 64.5% 12.2%;
@@ -37,6 +37,7 @@
     --destructive-texto: 0 96.3% 89.4%; /* --avz-danger */
     --ok-texto: 155.3 76.4% 75.1%;      /* --avz-ok */
     --aviso-texto: 45.9 96.7% 64.5%;    /* --avz-warn */
+    --aviso: 45.9 96.7% 64.5%;          /* preenchimento de estado "atenção" (amarelo), sempre com texto marinho */
     --border: 217.1 26.2% 25.5%;        /* --avz-glass-border sobre o fundo (sólido, serve em hsl() cru) */
     --input: 217.1 26.2% 25.5%;
     --ring: 20.9 100% 77.5%;            /* foco = --avz-accent-text */
@@ -48,19 +49,19 @@
     --marinho-2: 215.8 60% 18.6%;
     --creme: 40 42.9% 93.1%;
     --areia: 34.5 48.8% 83.9%;
-    --radius: 0.875rem;                 /* 14px = --avz-radius-md */
+    --radius: 0.875rem;                 /* 14px = --avz-radius (cartões) */
   }
 
-  /* Claro: creme com orbes suaves, vidro branco translúcido, texto marinho, laranja só como acento. */
+  /* Claro: creme liso, cartões brancos sólidos, texto marinho, laranja só na ação principal e no menu. */
   :root[data-theme="light"] {
     --background: 40 42.9% 93.1%;       /* creme (com alfa: campo levemente afundado) */
     --background-a: 0.6;
     --foreground: 216 64.5% 12.2%;
     --card: 0 0% 100%;
-    --card-a: 0.66;
+    --card-a: 1;
     --card-foreground: 216 64.5% 12.2%;
-    --popover: 40 100% 98.8%;           /* --avz-solid-2 */
-    --popover-a: 0.97;
+    --popover: 0 0% 100%;               /* --avz-solid-2 */
+    --popover-a: 1;
     --popover-foreground: 216 64.5% 12.2%;
     --primary: 216 64.5% 12.2%;         /* botão padrão marinho com texto creme */
     --primary-foreground: 40 42.9% 93.1%;
@@ -86,7 +87,7 @@
   }
 }
 
-/* Impressão (proposta em PDF pelo navegador): sempre no claro, sem vidro nem orbes, sobre papel branco. */
+/* Impressão (proposta em PDF pelo navegador): sempre no claro, sobre papel branco. */
 @media print {
   html:root[data-theme] {
     --background: 0 0% 100%; --background-a: 1; --foreground: 216 64.5% 12.2%;
@@ -99,7 +100,6 @@
     --avz-glass-border: transparent; --avz-shadow: none; --avz-shadow-sm: none;
     color-scheme: light;
   }
-  .vidro, .vidro-forte { -webkit-backdrop-filter: none; backdrop-filter: none; background-image: none; }
 }
 
 /* Nomes antigos (algumas telas ainda usam var(--texto) etc.): apontam para os tokens do tema. */
@@ -123,28 +123,14 @@
   :root[data-theme="light"] { color-scheme: light; }
   body {
     @apply text-foreground antialiased;
-    background: transparent; /* o fundo fica no <html>; as orbes (z-index -1) aparecem por cima dele */
+    background: transparent; /* o fundo liso fica no <html> */
     font-family: var(--avz-font);
     overflow-x: hidden;
     /* iOS: impede o "rubber band" da página inteira ao rolar listas internas */
     overscroll-behavior-y: none;
   }
-  /* Ambiente: duas orbes (laranja e azul), fixas e sutis, como na Central. Só transform animado, e devagar. */
-  body::before, body::after {
-    content: ""; position: fixed; z-index: -1; pointer-events: none; border-radius: 50%; will-change: transform;
-  }
-  body::before {
-    width: 62vmax; height: 62vmax; left: -18vmax; top: -22vmax;
-    background: radial-gradient(closest-side, rgba(255, 106, 31, var(--avz-orb-orange-a)), rgba(255, 106, 31, 0) 100%);
-    animation: orbe-a 46s ease-in-out infinite alternate;
-  }
-  body::after {
-    width: 70vmax; height: 70vmax; right: -24vmax; bottom: -30vmax;
-    background: radial-gradient(closest-side, rgba(59, 130, 246, var(--avz-orb-blue-a)), rgba(59, 130, 246, 0) 100%);
-    animation: orbe-b 58s ease-in-out infinite alternate;
-  }
-  @media (prefers-reduced-motion: reduce) { body::before, body::after { animation: none; } }
-  @media print { body::before, body::after { display: none; } html { background: white; } }
+  /* Fundo liso (etapa 6): sem orbes. */
+  @media print { html { background: white; } }
   html, body {
     height: 100%;
     /* iOS Safari infla fontes em landscape sem isso */
@@ -162,45 +148,32 @@
     input, textarea, select { font-size: 16px; }
   }
 }
-@keyframes orbe-a { to { transform: translate3d(8vmax, 6vmax, 0) scale(1.08); } }
-@keyframes orbe-b { to { transform: translate3d(-7vmax, -5vmax, 0) scale(1.06); } }
 
 @layer components {
-  /* Vidro: cartões, barra superior, palco das telas. Utilitários (border-*, bg-*) continuam podendo sobrescrever. */
+  /* Cartão (nome "vidro" mantido por compatibilidade): superfície sólida, borda fina, sem desfoque nem degradê.
+     Utilitários (border-*, bg-*) continuam podendo sobrescrever. */
   .vidro {
     background-color: hsl(var(--card) / var(--card-a));
-    background-image: linear-gradient(150deg, rgb(var(--avz-glass-rgb) / 0.06), rgb(var(--avz-glass-rgb) / 0) 60%);
     border: 1px solid var(--avz-glass-border);
     box-shadow: var(--avz-shadow);
-    -webkit-backdrop-filter: blur(var(--avz-blur)) saturate(1.25);
-    backdrop-filter: blur(var(--avz-blur)) saturate(1.25);
   }
-  /* Vidro forte: diálogos, menus suspensos, popovers e gaveta — quase opaco, o que está atrás não atrapalha a leitura. */
+  /* Superfície de diálogos, menus suspensos, popovers e gaveta: sólida. */
   .vidro-forte {
     background-color: hsl(var(--popover) / var(--popover-a));
     color: hsl(var(--popover-foreground));
     border: 1px solid var(--avz-glass-border);
     box-shadow: var(--avz-shadow);
-    -webkit-backdrop-filter: blur(20px) saturate(1.3);
-    backdrop-filter: blur(20px) saturate(1.3);
   }
-  /* Sem backdrop-filter: fundo sólido do kit (legível do mesmo jeito). */
-  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-    .vidro { background-color: var(--avz-solid); background-image: none; }
-    .vidro-forte { background-color: var(--avz-solid-2); }
-  }
-  /* Modais e diálogos: a superfície do painel é sempre o vidro forte, mesmo quando a tela usa bg-card. */
+  /* Modais e diálogos: a superfície do painel é sempre a de diálogo, mesmo quando a tela usa bg-card. */
   dialog.bg-card, [role="dialog"].bg-card, [aria-modal="true"].bg-card, .modal-painel {
     background-color: hsl(var(--popover) / var(--popover-a));
-    -webkit-backdrop-filter: blur(20px) saturate(1.3);
-    backdrop-filter: blur(20px) saturate(1.3);
     box-shadow: var(--avz-shadow);
   }
-  dialog::backdrop { background: var(--avz-scrim); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }
+  dialog::backdrop { background: var(--avz-scrim); }
 
   /* Botão redondo de ícone (tema, menu, fechar) — igual à Central. */
   .icon-btn {
-    display: inline-grid; place-items: center; width: 40px; height: 40px; flex: none; border-radius: 50%; padding: 0; cursor: pointer;
+    display: inline-grid; place-items: center; width: var(--avz-tap); height: var(--avz-tap); flex: none; border-radius: 50%; padding: 0; cursor: pointer;
     border: 1px solid var(--avz-glass-border); background: var(--avz-glass-strong); color: hsl(var(--foreground));
   }
   .icon-btn svg { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
@@ -210,26 +183,24 @@
   :root[data-theme="light"] .theme-toggle .i-sun { display: block; }
 }
 
-/* ───── Casca (AppShell): sidebar de vidro + conteúdo — mesmo desenho da Central ───── */
+/* ───── Casca (AppShell): menu lateral + conteúdo — mesmo desenho da Central ───── */
 .shell { display: flex; height: 100vh; height: 100dvh; overflow: hidden; }
 .shell-body { flex: 1; min-width: 0; display: flex; flex-direction: column; overflow: hidden; margin-left: calc(var(--avz-sidebar-w) + 32px); }
 .palco { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
 .sidebar {
   position: fixed; z-index: 40; top: 16px; bottom: 16px; left: 16px; width: var(--avz-sidebar-w);
   border-radius: var(--avz-radius-lg); padding: 18px 12px 14px; display: flex; flex-direction: column; gap: 10px; overflow: hidden;
-  background: linear-gradient(150deg, rgb(var(--avz-glass-rgb) / var(--avz-glass-strong-a)), rgb(var(--avz-glass-rgb) / var(--avz-glass-a)));
+  background: var(--avz-glass-strong);
   border: 1px solid var(--avz-glass-border); box-shadow: var(--avz-shadow);
-  -webkit-backdrop-filter: blur(20px) saturate(1.25); backdrop-filter: blur(20px) saturate(1.25);
 }
-@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .sidebar { background: var(--avz-solid); } }
 .sb-brand { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 2px 6px 8px; }
 .sb-brand-txt { display: flex; flex-direction: column; min-width: 0; text-decoration: none; color: hsl(var(--foreground)); }
-.sb-sub { margin-top: 6px; font-size: 9px; font-weight: 700; letter-spacing: 0.25em; text-transform: uppercase; color: var(--avz-heading); }
+
 .sb-mark { display: none; }
 .sb-nav { display: flex; flex-direction: column; gap: 2px; flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; margin: 0 -4px; padding: 0 4px; }
-.sb-label { font-size: 10.5px; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; color: hsl(var(--muted-foreground)); padding: 14px 12px 6px; }
+.sb-label { font-size: 12px; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; color: hsl(var(--muted-foreground)); padding: 14px 12px 6px; }
 .sb-link {
-  display: flex; align-items: center; gap: 12px; min-height: 42px; padding: 8px 12px; border-radius: var(--avz-radius-item);
+  display: flex; align-items: center; gap: 12px; min-height: var(--avz-tap); padding: 8px 12px; border-radius: var(--avz-radius-item);
   color: hsl(var(--foreground)); text-decoration: none; font-weight: 600; font-size: 14px; position: relative;
   transition: background 0.18s ease, transform 0.18s ease; border: 0; background: transparent; width: 100%; text-align: left; cursor: pointer; font-family: inherit;
 }
@@ -238,9 +209,13 @@
 .sb-link[aria-current="page"] { background: var(--avz-orange); color: var(--avz-navy); font-weight: 800; box-shadow: var(--avz-glow); }
 .sb-link[aria-current="page"]:hover { transform: none; background: var(--avz-orange-hover); }
 .sb-link .sb-ext { margin-left: auto; width: 14px; height: 14px; opacity: 0.6; }
-.sb-link.sb-central { border: 1px solid var(--avz-glass-border); background: var(--avz-glass); }
-.sb-link.sb-central:hover { background: rgb(var(--avz-tint) / 0.12); }
-.sb-muted { color: hsl(var(--muted-foreground)); font-size: 13.5px; }
+/* Subitens do Comercial (a área aberta): recuados, sem laranja; o ativo fica em negrito com realce neutro. */
+.sb-subnav { display: flex; flex-direction: column; gap: 1px; margin: 2px 0 6px 22px; padding-left: 10px; border-left: 1px solid var(--avz-hairline); }
+.sb-sublink { display: flex; align-items: center; gap: 10px; min-height: var(--avz-tap); padding: 6px 10px; border-radius: var(--avz-radius-item); color: hsl(var(--muted-foreground)); text-decoration: none; font-size: 14px; font-weight: 600; }
+.sb-sublink svg { width: 16px; height: 16px; flex: none; }
+.sb-sublink:hover { background: rgb(var(--avz-tint) / 0.08); color: hsl(var(--foreground)); }
+.sb-sublink[aria-current="page"] { background: rgb(var(--avz-tint) / 0.10); color: hsl(var(--foreground)); font-weight: 800; }
+.sb-muted { color: hsl(var(--muted-foreground)); font-size: 14px; }
 .sb-foot { border-top: 1px solid var(--avz-hairline); padding: 10px 0 0; display: flex; flex-direction: column; gap: 2px; }
 .sb-zap { display: flex; align-items: center; gap: 8px; padding: 4px 12px 6px; font-size: 12px; color: hsl(var(--muted-foreground)); white-space: nowrap; overflow: hidden; }
 .sb-zap i { width: 8px; height: 8px; border-radius: 50%; flex: none; }
@@ -250,7 +225,7 @@
 @media (max-width: 767px) {
   .shell-body { margin-left: 0; }
   .sidebar {
-    top: 0; bottom: 0; left: 0; z-index: 60; width: min(300px, 86vw); border-radius: 0 28px 28px 0; transform: translateX(-104%);
+    top: 0; bottom: 0; left: 0; z-index: 60; width: min(300px, 86vw); border-radius: 0 var(--avz-radius-lg) var(--avz-radius-lg) 0; transform: translateX(-104%);
     visibility: hidden; transition: transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1), visibility 0s linear 0.3s;
     background: var(--avz-drawer-bg); padding-top: max(18px, env(safe-area-inset-top));
   }
@@ -271,12 +246,13 @@
   :root[data-sidebar="collapsed"] .sb-brand-txt { display: none; }
   :root[data-sidebar="collapsed"] .sb-mark {
     display: grid; place-items: center; width: 44px; height: 44px; border-radius: var(--avz-radius-item); text-decoration: none;
-    color: hsl(var(--foreground)); font-weight: 800; font-size: 26px; letter-spacing: -0.05em; line-height: 1;
+    color: hsl(var(--foreground)); font-weight: 800; font-size: 28px; letter-spacing: -0.05em; line-height: 1;
     background: var(--avz-glass); border: 1px solid var(--avz-glass-border);
   }
   :root[data-sidebar="collapsed"] .sb-label { display: none; }
   :root[data-sidebar="collapsed"] .sb-nav > [role="group"] + [role="group"] { border-top: 1px solid var(--avz-hairline); margin-top: 6px; padding-top: 6px; }
-  :root[data-sidebar="collapsed"] .sb-link { justify-content: center; padding: 0; min-height: 46px; }
+  :root[data-sidebar="collapsed"] .sb-link { justify-content: center; padding: 0; min-height: var(--avz-tap); }
+  :root[data-sidebar="collapsed"] .sb-subnav { display: none; }
   :root[data-sidebar="collapsed"] .sb-link:hover { transform: none; }
   :root[data-sidebar="collapsed"] .sb-text, :root[data-sidebar="collapsed"] .sb-ext {
     position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
@@ -345,7 +321,7 @@
 }
 
 /* Balões de chat — o wrapper controla largura e padding; aqui só cor, borda e canto.
-   Enviado: areia (claro) / marinho 3 (escuro), opaco. Recebido: vidro forte (legível sobre o fundo da conversa). */
+   Enviado: areia (claro) / marinho 3 (escuro). Recebido: superfície de diálogo (legível sobre o fundo da conversa). */
 .msg-bubble-sent {
   background: hsl(var(--secondary));
   color: hsl(var(--secondary-foreground));
@@ -357,7 +333,7 @@
   border: 1px solid var(--avz-glass-border);
   box-shadow: var(--avz-shadow-sm);
 }
-/* Fundo da área de conversa: levemente afundado em relação ao vidro. */
+/* Fundo da área de conversa: levemente afundado em relação ao cartão. */
 .chat-fundo { background: rgb(var(--avz-tint) / 0.035); }
 
 /* Kanban */
@@ -366,5 +342,5 @@
   @apply bg-card rounded-xl border border-border p-3 cursor-pointer hover:border-primary transition-colors shadow-suave;
 }
 
-/* Textos de estado: tons que passam em AA sobre o vidro nos dois temas. */
+/* Textos de estado: tons que passam em AA sobre o fundo e o cartão nos dois temas. */
 .text-destructive { color: hsl(var(--destructive-texto)); }

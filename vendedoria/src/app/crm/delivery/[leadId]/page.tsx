@@ -100,7 +100,7 @@ const PILAR_COLORS: Record<string, string> = {
   COMERCIAL: "bg-blue-500/10 text-blue-700 dark:text-blue-400 border-blue-500/20",
   PRODUTO: "bg-purple-500/10 text-purple-700 dark:text-purple-400 border-purple-500/20",
   MARKETING: "bg-pink-500/10 text-pink-700 dark:text-pink-400 border-pink-500/20",
-  OPERACAO: "bg-orange-500/10 text-orange-700 dark:text-orange-400 border-orange-500/20",
+  OPERACAO: "bg-aviso/15 text-aviso-texto border-aviso/40",
   FINANCEIRO: "bg-green-500/10 text-green-700 dark:text-green-400 border-green-500/20",
   TECNOLOGIA: "bg-cyan-500/10 text-cyan-700 dark:text-cyan-400 border-cyan-500/20",
 };

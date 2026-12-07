@@ -28,7 +28,7 @@ export function DialogoMotivo({ nomeOportunidade, etapa, onCancelar, onConfirmar
 
   return (
     <Dialogo titulo={tipo === "GANHO" ? "Por que ganhamos?" : "Por que perdemos?"} onFechar={onCancelar}>
-      <p className="mb-4 text-[13px] text-muted-foreground">{nomeOportunidade} → <strong className="text-foreground">{etapa.nome}</strong>. O motivo alimenta o relatório de ganhos e perdas.</p>
+      <p className="mb-4 text-[14px] text-muted-foreground">{nomeOportunidade} → <strong className="text-foreground">{etapa.nome}</strong>. O motivo alimenta o relatório de ganhos e perdas.</p>
       <label className="mb-3 block">
         <span className="mb-1 block text-[12px] font-semibold text-muted-foreground">Motivo</span>
         <select value={motivoId} onChange={(e) => setMotivoId(e.target.value)} disabled={motivos === null} className={campo}>

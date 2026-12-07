@@ -17,9 +17,9 @@ const ROTULO: Record<string, string> = { RASCUNHO: "Rascunho", ENVIADA: "Enviada
 const FILTROS = [["", "Ativas"], ["RASCUNHO", "Rascunhos"], ["ENVIADA", "Enviadas"], ["ACEITA", "Aceitas"], ["RECUSADA", "Recusadas"]] as const;
 
 function Situacao({ p }: { p: PropostaDTO }) {
-  if (p.vencida) return <span className="rounded-full border border-destructive px-2 py-0.5 text-[11px] font-bold text-destructive">Vencida</span>;
-  const cor = p.status === "ACEITA" ? "bg-primary text-primary-foreground" : p.status === "ENVIADA" ? "bg-laranja text-marinho" : "bg-secondary text-secondary-foreground";
-  return <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${cor}`}>{ROTULO[p.status] ?? p.status}</span>;
+  if (p.vencida) return <span className="rounded-full border border-destructive px-2 py-0.5 text-[12px] font-bold text-destructive">Vencida</span>;
+  const cor = p.status === "ACEITA" ? "bg-primary text-primary-foreground" : p.status === "ENVIADA" ? "bg-areia text-marinho" : "bg-secondary text-secondary-foreground";
+  return <span className={`rounded-full px-2 py-0.5 text-[12px] font-bold ${cor}`}>{ROTULO[p.status] ?? p.status}</span>;
 }
 
 export default function PropostasPage() {
@@ -52,7 +52,7 @@ export default function PropostasPage() {
         </div>
       </header>
       <div className="px-4 py-4 sm:px-6">
-        {lista === null && <p className="text-[13px] text-muted-foreground">Carregando…</p>}
+        {lista === null && <p className="text-[14px] text-muted-foreground">Carregando…</p>}
         {lista?.length === 0 && (
           <div className="rounded-md border border-dashed border-border bg-card px-4 py-8 text-center">
             <p className="text-[14px] font-semibold">Nenhuma proposta aqui.</p>

@@ -8,13 +8,14 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Logo } from "@/components/ui/logo";
-import { ThemeToggle } from "@/components/ui/theme-switcher";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
 /**
  * Entrada principal: login único da Avanteza (link para a Central). O formulário de e-mail e senha continua
- * como alternativa — é a reserva até o login único estar provado.
+ * como alternativa — é a reserva até o login único estar provado. Sem botão de tema (etapa 6): o tema segue o
+ * sistema ou a escolha feita lá dentro. "Esqueci minha senha" explica, na Central, como pedir uma nova.
  */
+const ESQUECI = "https://app.avanteza.com.br/login/esqueci";
 export function FormLogin({ entrarComAvanteza, erroInicial }: { entrarComAvanteza: string; erroInicial: string }) {
   const router = useRouter();
   const [email, setEmail] = useState("");
@@ -40,7 +41,7 @@ export function FormLogin({ entrarComAvanteza, erroInicial }: { entrarComAvantez
     } else {
       const msg =
         result?.error === "CredentialsSignin"
-          ? "Email ou senha inválidos"
+          ? "E-mail ou senha inválidos"
           : result?.error
           ? `Erro: ${result.error}`
           : "Não foi possível conectar. Tente novamente.";
@@ -51,15 +52,14 @@ export function FormLogin({ entrarComAvanteza, erroInicial }: { entrarComAvantez
 
   return (
     <div className="min-h-screen flex items-center justify-center p-4">
-      <ThemeToggle className="fixed right-3.5 top-3.5 z-50" />
       <div className="w-full max-w-md space-y-8">
         {/* Logo */}
         <div className="text-center space-y-2">
           <Logo className="text-4xl text-foreground" />
-          <p className="text-muted-foreground text-xs font-bold uppercase tracking-[0.25em]">Vendedor IA · Comercial</p>
+          <p className="text-muted-foreground text-sm">Entre para ver suas tarefas de hoje.</p>
         </div>
 
-        <Card className="rounded-2xl p-1.5">
+        <Card className="p-1.5">
           <CardHeader className="space-y-1">
             <CardTitle className="text-2xl text-center">Entrar</CardTitle>
             <CardDescription className="text-center">
@@ -85,7 +85,7 @@ export function FormLogin({ entrarComAvanteza, erroInicial }: { entrarComAvantez
             <form onSubmit={handleSubmit} className="space-y-4">
 
               <div className="space-y-2">
-                <Label htmlFor="email">Email</Label>
+                <Label htmlFor="email">E-mail</Label>
                 <Input
                   id="email"
                   type="email"
@@ -108,14 +108,17 @@ export function FormLogin({ entrarComAvanteza, erroInicial }: { entrarComAvantez
                     onChange={(e) => setPassword(e.target.value)}
                     required
                     autoComplete="current-password"
-                    className="pr-10"
+                    className="pr-12"
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                    aria-label={showPassword ? "Ocultar senha" : "Mostrar senha"}
+                    aria-pressed={showPassword}
+                    aria-controls="password"
+                    className="absolute right-0 top-1/2 -translate-y-1/2 grid h-[var(--avz-tap)] w-[var(--avz-tap)] place-items-center rounded-full text-muted-foreground hover:text-foreground"
                   >
-                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    {showPassword ? <EyeOff className="w-4 h-4" aria-hidden /> : <Eye className="w-4 h-4" aria-hidden />}
                   </button>
                 </div>
               </div>
@@ -129,6 +132,9 @@ export function FormLogin({ entrarComAvanteza, erroInicial }: { entrarComAvantez
                 {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                 Entrar com senha
               </Button>
+              <p className="text-center text-sm">
+                <a href={ESQUECI} className="inline-flex min-h-[var(--avz-tap)] items-center font-bold text-foreground underline">Esqueci minha senha</a>
+              </p>
             </form>
           </CardContent>
         </Card>

@@ -65,7 +65,7 @@ const ETAPA_COLOR: Record<Etapa, string> = {
   PRODUTO_IDENTIFICADO:"bg-blue-100    text-blue-700    border-blue-200",
   MIDIA_ENVIADA:       "bg-indigo-100  text-indigo-700  border-indigo-200",
   QUALIFICANDO:        "bg-amber-100   text-amber-700   border-amber-200",
-  NEGOCIANDO:          "bg-orange-100  text-orange-700  border-orange-200",
+  NEGOCIANDO:          "bg-aviso/15  text-aviso-texto  border-aviso/40",
   COLETANDO_DADOS:     "bg-violet-100  text-violet-700  border-violet-200",
   PEDIDO_CONFIRMADO:   "bg-secondary text-primary border-border",
   PERDIDO:             "bg-red-100     text-red-700     border-red-200",
@@ -76,7 +76,7 @@ const ETAPA_ICON: Record<Etapa, React.ReactNode> = {
   PRODUTO_IDENTIFICADO:<span className="text-blue-700 dark:text-blue-400">●</span>,
   MIDIA_ENVIADA:       <span className="text-indigo-700 dark:text-indigo-400">●</span>,
   QUALIFICANDO:        <span className="text-amber-700 dark:text-amber-400">●</span>,
-  NEGOCIANDO:          <span className="text-orange-700 dark:text-orange-400">●</span>,
+  NEGOCIANDO:          <span className="text-aviso-texto">●</span>,
   COLETANDO_DADOS:     <span className="text-violet-700 dark:text-violet-400">●</span>,
   PEDIDO_CONFIRMADO:   <CheckCircle2 className="w-3.5 h-3.5 text-primary" />,
   PERDIDO:             <XCircle className="w-3.5 h-3.5 text-red-600 dark:text-red-400" />,
@@ -122,7 +122,7 @@ function phoneDisplay(raw: string): string {
 // ─── Avatar ───────────────────────────────────────────────────────────────────
 
 const AVATAR_COLORS = [
-  "bg-blue-500", "bg-violet-500", "bg-primary", "bg-orange-500",
+  "bg-blue-500", "bg-violet-500", "bg-primary", "bg-aviso",
   "bg-rose-500", "bg-cyan-500", "bg-amber-500", "bg-indigo-500",
 ];
 

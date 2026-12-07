@@ -113,7 +113,7 @@ function ImageGallery({
                   onError={(e) => { e.currentTarget.src = ""; e.currentTarget.style.display = "none"; }}
                 />
                 {isFirst && (
-                  <span className="absolute top-1 left-1 bg-primary text-primary-foreground text-[9px] px-1.5 py-0.5 rounded font-medium">
+                  <span className="absolute top-1 left-1 bg-primary text-primary-foreground text-[12px] px-1.5 py-0.5 rounded font-medium">
                     Principal
                   </span>
                 )}
@@ -143,7 +143,7 @@ function ImageGallery({
                 ) : (
                   <>
                     <Upload className="w-4 h-4" />
-                    <span className="text-[10px]">Adicionar</span>
+                    <span className="text-[12px]">Adicionar</span>
                   </>
                 )}
               </button>

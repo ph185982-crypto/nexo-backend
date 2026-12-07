@@ -28,8 +28,8 @@ export default function EntregasPage() {
   return (
     <div className="flex h-full flex-col">
       <header className="flex items-center gap-4 px-6 py-3.5">
-        <h1 className="text-[22px] font-extrabold leading-none tracking-tight">Entrega</h1>
-        {itens && status === "EM_ANDAMENTO" && <span className="text-[13px] text-muted-foreground">{itens.length} cliente(s) · receita mensal <b className="text-foreground">{moeda(mrr)}</b></span>}
+        <h1 className="text-[20px] font-extrabold leading-none tracking-tight">Entrega</h1>
+        {itens && status === "EM_ANDAMENTO" && <span className="text-[14px] text-muted-foreground">{itens.length} cliente(s) · receita mensal <b className="text-foreground">{moeda(mrr)}</b></span>}
         <div className="ml-auto flex overflow-hidden rounded-full border border-border bg-card text-[12px] font-semibold">
           {STATUS_ENTREGA.map((s) => <button key={s} onClick={() => setStatus(s)} aria-pressed={status === s} className={`px-3.5 py-1.5 ${status === s ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}>{ROTULO_STATUS_ENTREGA[s]}</button>)}
         </div>
@@ -43,7 +43,7 @@ export default function EntregasPage() {
               <Link href={`/comercial/entregas/${i.id}`} className="block rounded-md border border-border bg-card p-4 hover:border-primary">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <p className="truncate font-titulo text-[15px] font-extrabold">{i.contato.nome}</p>
+                    <p className="truncate font-titulo text-[14px] font-extrabold">{i.contato.nome}</p>
                     <p className="truncate text-[12px] text-muted-foreground">{i.nome}</p>
                   </div>
                   <SaudeChip rotulo={i.saude.rotulo} nota={i.saude.nota} />
@@ -56,7 +56,7 @@ export default function EntregasPage() {
                   {i.valorMensal > 0 && <span>{moeda(i.valorMensal)}/mês</span>}
                   {i.saude.atrasados > 0 && <span className="font-bold text-destructive">{i.saude.atrasados} atrasado(s)</span>}
                   {i.renovacaoEm && (i.saude.renovacaoProxima
-                    ? <span className="rounded-full bg-laranja px-2 py-0.5 font-bold text-marinho">Renova em {Math.max(0, i.saude.diasParaRenovar ?? 0)} dia(s)</span>
+                    ? <span className="rounded-full bg-aviso px-2 py-0.5 font-bold text-marinho">Renova em {Math.max(0, i.saude.diasParaRenovar ?? 0)} dia(s)</span>
                     : <span>Renova em {new Date(i.renovacaoEm).toLocaleDateString("pt-BR")}</span>)}
                 </div>
               </Link>

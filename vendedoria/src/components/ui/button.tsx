@@ -15,15 +15,16 @@ const buttonVariants = cva(
         ghost: "hover:bg-accent hover:text-foreground",
         link: "text-primary underline-offset-4 hover:underline",
         accent: "bg-accent text-accent-foreground hover:bg-accent/90",
-        // Ação principal da tela (uma por tela): laranja com texto marinho e brilho suave (kit).
-        destaque: "bg-laranja text-marinho font-extrabold shadow-brilho hover:bg-laranja-hover",
+        // Ação principal da tela (uma por tela): laranja com texto marinho (kit).
+        destaque: "bg-laranja text-marinho font-extrabold hover:bg-laranja-hover",
       },
       size: {
-        default: "h-9 px-4 py-2",
-        sm: "h-8 px-3.5 text-xs",
-        lg: "h-10 px-8",
-        icon: "h-9 w-9",
-        "icon-sm": "h-7 w-7",
+        // Alvo de toque do kit: 44 px no celular, 40 px no computador (--avz-tap).
+        default: "min-h-[var(--avz-tap)] px-4 py-2",
+        sm: "min-h-[var(--avz-tap)] px-3.5 text-xs",
+        lg: "min-h-[var(--avz-tap)] px-8",
+        icon: "h-[var(--avz-tap)] w-[var(--avz-tap)]",
+        "icon-sm": "h-[var(--avz-tap)] w-[var(--avz-tap)]",
       },
     },
     defaultVariants: {

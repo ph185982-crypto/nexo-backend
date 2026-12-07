@@ -176,7 +176,7 @@ export function HistoricoTab() {
                 <li key={it.id} className="px-3 py-2.5">
                   <div className="flex items-center gap-3">
                     <button onClick={() => setAberto(aberto === it.id ? null : it.id)} className="flex-1 min-w-0 flex items-center gap-3 text-left" aria-expanded={aberto === it.id}>
-                      <span className={cn("text-[11px] font-semibold px-2 py-0.5 rounded-full shrink-0", ACAO_COR[it.acao])}>{ACAO_LABEL[it.acao]}</span>
+                      <span className={cn("text-[12px] font-semibold px-2 py-0.5 rounded-full shrink-0", ACAO_COR[it.acao])}>{ACAO_LABEL[it.acao]}</span>
                       <span className="min-w-0">
                         <span className="block text-sm text-foreground truncate">{it.descricao ?? it.entidade_id}</span>
                         <span className="block text-xs text-muted-foreground">
@@ -212,7 +212,7 @@ export function HistoricoTab() {
                           ))}
                         </tbody>
                       </table>
-                      <p className="mt-1 text-[10px] text-muted-foreground">id: {it.entidade_id}</p>
+                      <p className="mt-1 text-[12px] text-muted-foreground">id: {it.entidade_id}</p>
                     </div>
                   )}
                 </li>

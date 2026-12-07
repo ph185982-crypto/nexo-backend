@@ -66,7 +66,7 @@ export function Painel({ c, etapaNome, etapas, onMover, onFechar, onAtividade }:
     <section role="dialog" aria-modal="true" aria-label={`Ficha: ${c.nome}`} className="flex h-full w-full max-w-[1280px] flex-col overflow-hidden bg-card lg:rounded-md lg:border lg:border-border">
       <header className="flex flex-wrap items-start gap-x-3 gap-y-2 border-b border-border px-5 py-3.5 sm:flex-nowrap">
         <div className="min-w-0 flex-1">
-          <h2 className="truncate text-[17px] font-extrabold leading-tight">{c.nome}</h2>
+          <h2 className="truncate text-[16px] font-extrabold leading-tight">{c.nome}</h2>
           <p className="text-[12px] font-semibold text-muted-foreground">{c.codigo} · {c.contato.nome}{c.pessoa ? ` · ${c.pessoa.nome}` : ""} · {etapaNome}</p>
         </div>
         <div className="order-3 flex w-full flex-wrap items-center gap-1.5 sm:order-none sm:w-auto sm:flex-none sm:justify-end">
@@ -81,12 +81,12 @@ export function Painel({ c, etapaNome, etapas, onMover, onFechar, onAtividade }:
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto lg:flex-row lg:overflow-hidden">
       <aside className="order-2 border-t border-border lg:order-none lg:w-[340px] lg:flex-none lg:overflow-y-auto lg:border-r lg:border-t-0" aria-label="Resumo da oportunidade">
       <div className="mx-5 mt-4 rounded-md bg-primary px-4 py-3.5 text-primary-foreground">
-        <b className="font-titulo text-[26px] font-extrabold leading-none">{moeda(c.valorTotal)}</b>
-        <span className="mt-1 block text-[11px] opacity-90">Total{c.valorMensal > 0 ? ` · Mensal ${moeda(c.valorMensal)}` : ""}</span>
+        <b className="font-titulo text-[28px] font-extrabold leading-none">{moeda(c.valorTotal)}</b>
+        <span className="mt-1 block text-[12px] opacity-90">Total{c.valorMensal > 0 ? ` · Mensal ${moeda(c.valorMensal)}` : ""}</span>
       </div>
       <label className="mx-5 mt-4 block">
         <span className="mb-1 block text-[12px] font-semibold text-muted-foreground">Mover para</span>
-        <select value={c.etapaId} onChange={(e) => onMover(e.target.value)} className="w-full rounded-md border border-border bg-card px-3 py-2 text-[13px] font-semibold">
+        <select value={c.etapaId} onChange={(e) => onMover(e.target.value)} className="w-full rounded-md border border-border bg-card px-3 py-2 text-[14px] font-semibold">
           {etapas.map((e) => <option key={e.id} value={e.id}>{e.nome}{e.tipo === "GANHA" ? " (ganha)" : e.tipo === "PERDIDA" ? " (perdida)" : ""}</option>)}
         </select>
       </label>
@@ -97,20 +97,20 @@ export function Painel({ c, etapaNome, etapas, onMover, onFechar, onAtividade }:
         <Item rotulo="Responsável">{c.responsavel ?? "—"}</Item>
         <Item rotulo="Etapa atual">{etapaNome}</Item>
         <Item rotulo="Criada em">{dataHora(c.criadoEm)}</Item>
-        <Item rotulo="Probabilidade">{c.probabilidade ? <span className="rounded-full bg-laranja px-2.5 py-0.5 text-[11px] font-bold text-marinho">{PROBABILIDADE[c.probabilidade] ?? c.probabilidade}</span> : "—"}</Item>
+        <Item rotulo="Probabilidade">{c.probabilidade ? <span className="rounded-full bg-areia px-2.5 py-0.5 text-[12px] font-bold text-marinho">{PROBABILIDADE[c.probabilidade] ?? c.probabilidade}</span> : "—"}</Item>
         <Item rotulo="Origem">{c.origem ?? "—"}</Item>
         <Item rotulo="Finaliza em">{data(c.finalizaEm)}</Item>
-        {c.tags.length > 0 && <Item rotulo="Tags"><span className="flex flex-wrap justify-end gap-1">{c.tags.map((t) => <span key={t} className="rounded-full bg-secondary px-2 py-0.5 text-[11px] text-foreground">#{t}</span>)}</span></Item>}
+        {c.tags.length > 0 && <Item rotulo="Tags"><span className="flex flex-wrap justify-end gap-1">{c.tags.map((t) => <span key={t} className="rounded-full bg-secondary px-2 py-0.5 text-[12px] text-foreground">#{t}</span>)}</span></Item>}
         {c.status !== "EM_ANDAMENTO" && <Item rotulo="Motivo">{c.motivo ?? "Sem motivo registrado"}</Item>}
       </div>
 
       {c.entregaId && (
-        <a href={`/comercial/entregas/${c.entregaId}`} className="mx-5 mt-4 flex items-center justify-between rounded-md border border-primary px-3.5 py-2.5 text-[13px] font-bold text-foreground">Abrir a entrega <span aria-hidden>→</span></a>
+        <a href={`/comercial/entregas/${c.entregaId}`} className="mx-5 mt-4 flex items-center justify-between rounded-md border border-primary px-3.5 py-2.5 text-[14px] font-bold text-foreground">Abrir a entrega <span aria-hidden>→</span></a>
       )}
 
       {c.leadId && (
         <>
-          <h3 className="px-5 pb-1 pt-5 text-[13px] font-extrabold">Conversa</h3>
+          <h3 className="px-5 pb-1 pt-5 text-[14px] font-extrabold">Conversa</h3>
           <div className="mx-5 rounded-md border border-border px-3.5 py-3">
             <p className="text-[12px] text-muted-foreground">Oportunidade ligada a um lead do Vendedor IA. A conversa no WhatsApp está na aba Conversa e na tela de Conversas.</p>
             {conversaHref && (
@@ -122,17 +122,17 @@ export function Painel({ c, etapaNome, etapas, onMover, onFechar, onAtividade }:
         </>
       )}
 
-      <h3 className="px-5 pb-1 pt-5 text-[13px] font-extrabold">Histórico de etapas</h3>
+      <h3 className="px-5 pb-1 pt-5 text-[14px] font-extrabold">Histórico de etapas</h3>
       <ol className="px-5 pb-8">
         {historico === null && <li className="py-2 text-[12px] text-muted-foreground">Carregando…</li>}
         {historico?.length === 0 && <li className="py-2 text-[12px] text-muted-foreground">Sem registros.</li>}
         {historico?.map((h) => (
           <li key={h.id} className="border-b border-border py-2.5">
             <div className="flex justify-between gap-3">
-              <span className="font-semibold">{h.paraEtapaNome}{!h.saiuEm && <span className="ml-1.5 text-[11px] font-bold text-foreground">atual</span>}</span>
+              <span className="font-semibold">{h.paraEtapaNome}{!h.saiuEm && <span className="ml-1.5 text-[12px] font-bold text-foreground">atual</span>}</span>
               <span className="text-[12px] text-muted-foreground">{duracao(h.entrouEm, h.saiuEm)}</span>
             </div>
-            <p className="text-[11.5px] text-muted-foreground">
+            <p className="text-[12px] text-muted-foreground">
               {dataHora(h.entrouEm)} · {h.origem === "CRIACAO" ? "criada" : h.origem === "INTEGRACAO" ? "Vendedor IA" : h.origem === "IMPORTACAO" ? "reconstruída" : h.ator ? "movida" : h.origem.toLowerCase()}
               {h.motivo ? ` · ${h.motivo}` : ""}
             </p>
@@ -145,7 +145,7 @@ export function Painel({ c, etapaNome, etapas, onMover, onFechar, onAtividade }:
         <div role="tablist" className="sticky top-0 z-10 flex gap-5 overflow-x-auto border-b border-border bg-card px-5">
           {ABAS.map(([id, rotulo]) => (
             <button key={id} role="tab" aria-selected={aba === id} onClick={() => setAba(id)}
-              className={`-mb-px whitespace-nowrap border-b-2 py-2.5 text-[13px] font-semibold ${aba === id ? "border-laranja text-foreground" : "border-transparent text-muted-foreground"}`}>{rotulo}</button>
+              className={`-mb-px whitespace-nowrap border-b-2 py-2.5 text-[14px] font-semibold ${aba === id ? "border-foreground text-foreground" : "border-transparent text-muted-foreground"}`}>{rotulo}</button>
           ))}
         </div>
         {aba === "linha" && <AbaFeedback oportunidadeId={c.id} onAtividade={onAtividade} />}
@@ -166,9 +166,9 @@ export function Painel({ c, etapaNome, etapas, onMover, onFechar, onAtividade }:
 
 function AlertaParada({ dias }: { dias: number }) {
   return (
-    <div role="status" className="mx-5 mt-3 flex items-start gap-2.5 rounded-md bg-laranja px-3.5 py-2.5 text-marinho">
+    <div role="status" className="mx-5 mt-3 flex items-start gap-2.5 rounded-md bg-aviso px-3.5 py-2.5 text-marinho">
       <i className="mt-1.5 h-2 w-2 flex-none rounded-full bg-marinho" aria-hidden />
-      <p className="text-[12.5px]"><b>Oportunidade parada.</b> Sem atividade há {dias} dias. Registre um contato, agende o próximo passo ou encerre com motivo.</p>
+      <p className="text-[12px]"><b>Oportunidade parada.</b> Sem atividade há {dias} dias. Registre um contato, agende o próximo passo ou encerre com motivo.</p>
     </div>
   );
 }
@@ -228,12 +228,12 @@ function AbaFeedback({ oportunidadeId, onAtividade }: { oportunidadeId: string; 
       {dados && (
         <div className="mb-3 flex items-center justify-between rounded-md border border-border px-3.5 py-2.5" title="Parte de 50; soma o peso dos sinais de intenção dos últimos 30 dias e desconta 1 ponto por dia parado além de 7.">
           <span className="text-[12px] font-semibold text-muted-foreground">Saúde do negócio</span>
-          <span className="font-bold"><span className="font-titulo text-[18px] font-extrabold">{dados.saude.nota}</span> <span className="text-[12px] text-muted-foreground">· {COR_SAUDE[dados.saude.rotulo]}</span></span>
+          <span className="font-bold"><span className="font-titulo text-[16px] font-extrabold">{dados.saude.nota}</span> <span className="text-[12px] text-muted-foreground">· {COR_SAUDE[dados.saude.rotulo]}</span></span>
         </div>
       )}
       <form onSubmit={enviar} className="space-y-2">
         <textarea required rows={5} maxLength={5000} value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="O que aconteceu nesta interação? O que ficou combinado, com quem e para quando?" className={campo} />
-        <p className="text-[11.5px] text-muted-foreground">Registre cada contato: a linha do tempo mede a saúde do negócio e alimenta os avisos.</p>
+        <p className="text-[12px] text-muted-foreground">Registre cada contato: a linha do tempo mede a saúde do negócio e alimenta os avisos.</p>
         <div className="flex gap-2">
           <select value={tipo} onChange={(e) => setTipo(e.target.value)} aria-label="Tipo" className={`${campo} !py-2 !text-[12px]`}>
             {Object.entries(ROTULO_TIPO_FEEDBACK).filter(([k]) => k !== "SISTEMA").map(([k, v]) => <option key={k} value={k}>{v}</option>)}
@@ -253,14 +253,14 @@ function AbaFeedback({ oportunidadeId, onAtividade }: { oportunidadeId: string; 
         {dados?.feedbacks.length === 0 && <li className="py-3 text-[12px] text-muted-foreground">Sem interações registradas.</li>}
         {dados?.feedbacks.map((f) => (
           <li key={f.id} className="border-b border-border py-3">
-            <p className="flex flex-wrap items-center gap-x-2 text-[11.5px] text-muted-foreground">
+            <p className="flex flex-wrap items-center gap-x-2 text-[12px] text-muted-foreground">
               <span className="font-bold text-foreground">{ROTULO_TIPO_FEEDBACK[f.tipo] ?? f.tipo}</span>
               <span>{f.autorNome ?? (f.autor === "vendedor-ia" ? "Vendedor IA" : f.autor ?? "")}</span>
               <span>{dataHora(f.criadoEm)}</span>
-              {f.importante && <span className="rounded-full bg-laranja px-2 py-0.5 text-[10px] font-bold text-marinho">Importante</span>}
+              {f.importante && <span className="rounded-full bg-areia px-2 py-0.5 text-[12px] font-bold text-marinho">Importante</span>}
             </p>
             <p className="mt-1 whitespace-pre-wrap">{f.texto}</p>
-            {f.intencao && <span className="mt-1.5 inline-block rounded-full bg-secondary px-2.5 py-0.5 text-[11px] font-semibold text-foreground">{ROTULO_INTENCAO[f.intencao as keyof typeof ROTULO_INTENCAO] ?? f.intencao}</span>}
+            {f.intencao && <span className="mt-1.5 inline-block rounded-full bg-secondary px-2.5 py-0.5 text-[12px] font-semibold text-foreground">{ROTULO_INTENCAO[f.intencao as keyof typeof ROTULO_INTENCAO] ?? f.intencao}</span>}
           </li>
         ))}
       </ol>

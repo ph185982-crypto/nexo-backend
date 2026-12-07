@@ -39,7 +39,7 @@ export function ChecklistDisparo({ orgId, versao }: { orgId: string; versao: num
         <ShieldCheck className="w-4 h-4 text-primary" />
         <h3 className="text-sm font-semibold text-foreground">Pronto para disparar?</h3>
         {diag && (
-          <span className={`ml-auto text-[11px] font-semibold px-2 py-0.5 rounded-full ${
+          <span className={`ml-auto text-[12px] font-semibold px-2 py-0.5 rounded-full ${
             diag.prontoParaDisparar ? "bg-green-500/15 text-green-700 dark:text-green-400" : "bg-amber-500/15 text-amber-700 dark:text-amber-400"
           }`}>
             {diag.prontoParaDisparar ? "Tudo certo" : `${diag.checks.filter((c) => !c.ok).length} pendência(s)`}

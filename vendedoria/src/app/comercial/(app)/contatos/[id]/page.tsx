@@ -59,9 +59,9 @@ export default function ContatoPage() {
     <div className="h-full overflow-auto px-6 pb-10 pt-4">
       <div className="flex flex-wrap items-center gap-3">
         <button onClick={() => router.push("/comercial/contatos")} aria-label="Voltar" className="rounded-md border border-border bg-card px-2.5 py-1 text-[14px]">‹</button>
-        <h1 className="text-[22px] font-extrabold leading-tight tracking-tight">{d.nome}</h1>
-        <span className="rounded-full bg-secondary px-2.5 py-0.5 text-[11px] font-bold text-foreground">{d.tipo === "EMPRESA" ? "Empresa" : "Pessoa"}</span>
-        {d.empresa && <Link href={`/comercial/contatos/${d.empresa.id}`} className="text-[13px] font-semibold text-foreground">{d.empresa.nome}</Link>}
+        <h1 className="text-[20px] font-extrabold leading-tight tracking-tight">{d.nome}</h1>
+        <span className="rounded-full bg-secondary px-2.5 py-0.5 text-[12px] font-bold text-foreground">{d.tipo === "EMPRESA" ? "Empresa" : "Pessoa"}</span>
+        {d.empresa && <Link href={`/comercial/contatos/${d.empresa.id}`} className="text-[14px] font-semibold text-foreground">{d.empresa.nome}</Link>}
       </div>
       <div className="mt-5 grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,420px)_1fr]">
         <form onSubmit={salvar} className="space-y-3 rounded-md border border-border bg-card p-4 xl:self-start">
@@ -76,25 +76,25 @@ export default function ContatoPage() {
           </div>
           {d.origem && <p className="text-[12px] text-muted-foreground">Origem: {d.origem}</p>}
           {d.conversaHref && <a href={d.conversaHref} className="inline-block rounded-md border border-primary px-3 py-1.5 text-[12px] font-bold text-foreground">Abrir a conversa no WhatsApp →</a>}
-          {msg && <p role={msg.ok ? "status" : "alert"} className={`text-[13px] font-semibold ${msg.ok ? "text-green-700 dark:text-green-400" : "text-destructive"}`}>{msg.texto}{msg.existenteId && <> <Link href={`/comercial/contatos/${msg.existenteId}`} className="underline">Abrir o outro contato</Link></>}</p>}
-          <div className="flex items-center justify-between"><button type="button" onClick={excluir} className="text-[13px] font-semibold text-destructive">Excluir</button><button type="submit" className={botaoPrimario}>Salvar</button></div>
+          {msg && <p role={msg.ok ? "status" : "alert"} className={`text-[14px] font-semibold ${msg.ok ? "text-green-700 dark:text-green-400" : "text-destructive"}`}>{msg.texto}{msg.existenteId && <> <Link href={`/comercial/contatos/${msg.existenteId}`} className="underline">Abrir o outro contato</Link></>}</p>}
+          <div className="flex items-center justify-between"><button type="button" onClick={excluir} className="text-[14px] font-semibold text-destructive">Excluir</button><button type="submit" className={botaoPrimario}>Salvar</button></div>
         </form>
 
         <div className="space-y-5">
           <Bloco titulo={`Oportunidades (${d.oportunidades.length})`} vazio="Nenhuma oportunidade." vazia={d.oportunidades.length === 0}>
-            {d.oportunidades.map((o) => <li key={o.id} className="flex justify-between gap-3 border-t border-border py-2 text-[13px]"><span className="min-w-0 truncate font-semibold">{o.nome}</span><span className="flex-none text-muted-foreground">{o.etapa.nome} · {STATUS[o.status]} · {moeda(o.valorUnico + o.valorMensal)}</span></li>)}
+            {d.oportunidades.map((o) => <li key={o.id} className="flex justify-between gap-3 border-t border-border py-2 text-[14px]"><span className="min-w-0 truncate font-semibold">{o.nome}</span><span className="flex-none text-muted-foreground">{o.etapa.nome} · {STATUS[o.status]} · {moeda(o.valorUnico + o.valorMensal)}</span></li>)}
           </Bloco>
-          {d.entregas.length > 0 && <Bloco titulo="Entregas" vazia={false}>{d.entregas.map((e) => <li key={e.id} className="border-t border-border py-2 text-[13px]"><Link href={`/comercial/entregas/${e.id}`} className="font-semibold text-foreground">{e.nome}</Link></li>)}</Bloco>}
-          {d.pessoas.length > 0 && <Bloco titulo={`Pessoas (${d.pessoas.length})`} vazia={false}>{d.pessoas.map((p) => <li key={p.id} className="flex justify-between border-t border-border py-2 text-[13px]"><Link href={`/comercial/contatos/${p.id}`} className="font-semibold text-foreground">{p.nome}</Link><span className="text-muted-foreground">{[p.cargo, p.telefone].filter(Boolean).join(" · ")}</span></li>)}</Bloco>}
+          {d.entregas.length > 0 && <Bloco titulo="Entregas" vazia={false}>{d.entregas.map((e) => <li key={e.id} className="border-t border-border py-2 text-[14px]"><Link href={`/comercial/entregas/${e.id}`} className="font-semibold text-foreground">{e.nome}</Link></li>)}</Bloco>}
+          {d.pessoas.length > 0 && <Bloco titulo={`Pessoas (${d.pessoas.length})`} vazia={false}>{d.pessoas.map((p) => <li key={p.id} className="flex justify-between border-t border-border py-2 text-[14px]"><Link href={`/comercial/contatos/${p.id}`} className="font-semibold text-foreground">{p.nome}</Link><span className="text-muted-foreground">{[p.cargo, p.telefone].filter(Boolean).join(" · ")}</span></li>)}</Bloco>}
           <Bloco titulo={`Tarefas abertas (${d.tarefas.length})`} vazio="Nenhuma tarefa aberta." vazia={d.tarefas.length === 0}>
-            {d.tarefas.map((t) => { const p = prazoTexto(t.prazoEm); return <li key={t.id} className="flex justify-between gap-3 border-t border-border py-2 text-[13px]"><span className="font-semibold">{t.titulo}</span><span className={p.atrasada ? "font-bold text-destructive" : "text-muted-foreground"}>{p.texto}</span></li>; })}
+            {d.tarefas.map((t) => { const p = prazoTexto(t.prazoEm); return <li key={t.id} className="flex justify-between gap-3 border-t border-border py-2 text-[14px]"><span className="font-semibold">{t.titulo}</span><span className={p.atrasada ? "font-bold text-destructive" : "text-muted-foreground"}>{p.texto}</span></li>; })}
           </Bloco>
           <Bloco titulo="Linha do tempo" vazio="Sem interações registradas." vazia={d.feedbacks.length === 0}>
             {d.feedbacks.map((fb) => (
-              <li key={fb.id} className="border-t border-border py-2.5 text-[13px]">
-                <p className="text-[11.5px] text-muted-foreground"><b className="text-foreground">{ROTULO_TIPO_FEEDBACK[fb.tipo] ?? fb.tipo}</b> · {fb.autorNome ?? "—"} · {dataHora(fb.criadoEm)}</p>
+              <li key={fb.id} className="border-t border-border py-2.5 text-[14px]">
+                <p className="text-[12px] text-muted-foreground"><b className="text-foreground">{ROTULO_TIPO_FEEDBACK[fb.tipo] ?? fb.tipo}</b> · {fb.autorNome ?? "—"} · {dataHora(fb.criadoEm)}</p>
                 <p className="mt-0.5 whitespace-pre-wrap">{fb.texto}</p>
-                {fb.intencao && <span className="mt-1 inline-block rounded-full bg-secondary px-2.5 py-0.5 text-[11px] font-semibold text-foreground">{ROTULO_INTENCAO[fb.intencao as keyof typeof ROTULO_INTENCAO] ?? fb.intencao}</span>}
+                {fb.intencao && <span className="mt-1 inline-block rounded-full bg-secondary px-2.5 py-0.5 text-[12px] font-semibold text-foreground">{ROTULO_INTENCAO[fb.intencao as keyof typeof ROTULO_INTENCAO] ?? fb.intencao}</span>}
               </li>))}
           </Bloco>
         </div>
@@ -107,7 +107,7 @@ function Bloco({ titulo, vazio, vazia, children }: { titulo: string; vazio?: str
   return (
     <section className="rounded-md border border-border bg-card p-4" aria-label={titulo}>
       <h2 className="font-titulo text-[14px] font-extrabold">{titulo}</h2>
-      {vazia ? <p className="py-3 text-[13px] text-muted-foreground">{vazio}</p> : <ul className="mt-1">{children}</ul>}
+      {vazia ? <p className="py-3 text-[14px] text-muted-foreground">{vazio}</p> : <ul className="mt-1">{children}</ul>}
     </section>
   );
 }

@@ -43,13 +43,13 @@ export function AbaProdutos({ oportunidadeId, onAtividade }: { oportunidadeId: s
 
   const unico = linhas?.filter((l) => l.recorrencia !== "MENSAL").reduce((s, l) => s + l.total, 0) ?? 0;
   const mensal = linhas?.filter((l) => l.recorrencia === "MENSAL").reduce((s, l) => s + l.total, 0) ?? 0;
-  const pequeno = `${campo} !py-2 !text-[13px]`;
+  const pequeno = `${campo} !py-2 !text-[14px]`;
 
   return (
     <div className="px-5 pb-8 pt-3">
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[520px] text-[13px]">
-          <thead><tr className="border-b border-border text-left text-[11px] uppercase tracking-[0.04em] text-muted-foreground">
+        <table className="w-full min-w-[520px] text-[14px]">
+          <thead><tr className="border-b border-border text-left text-[12px] uppercase tracking-[0.04em] text-muted-foreground">
             <th className="px-2 py-2 font-bold">Produto</th><th className="px-2 py-2 text-right font-bold">Qtd.</th><th className="px-2 py-2 text-right font-bold">Valor unit.</th><th className="px-2 py-2 text-right font-bold">Desc.</th><th className="px-2 py-2 font-bold">Recorrência</th><th className="px-2 py-2 text-right font-bold">Total</th><th />
           </tr></thead>
           <tbody>
@@ -70,7 +70,7 @@ export function AbaProdutos({ oportunidadeId, onAtividade }: { oportunidadeId: s
         </table>
       </div>
       {!!linhas?.length && (
-        <p className="mt-2 text-right text-[13px]"><span className="text-muted-foreground">Único</span> <b>{moeda(unico)}</b> · <span className="text-muted-foreground">Mensal</span> <b>{moeda(mensal)}</b></p>
+        <p className="mt-2 text-right text-[14px]"><span className="text-muted-foreground">Único</span> <b>{moeda(unico)}</b> · <span className="text-muted-foreground">Mensal</span> <b>{moeda(mensal)}</b></p>
       )}
 
       <form onSubmit={adicionar} className="mt-4 space-y-2 rounded-md border border-border p-3">

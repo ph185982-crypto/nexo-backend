@@ -181,15 +181,15 @@ export function ContasTab() {
                       <div className="flex items-center gap-2 mb-1">
                         <h3 className="font-medium text-foreground truncate">{conta.descricao}</h3>
                         {overdue && (
-                          <Badge variant="destructive" className="text-[10px] gap-1">
+                          <Badge variant="destructive" className="text-[12px] gap-1">
                             <AlertTriangle className="w-3 h-3" /> Vencida
                           </Badge>
                         )}
                         {conta.status === "paga" && (
                           <Badge variant="success">Paga</Badge>
                         )}
-                        {conta.parcela_numero === 0 && <Badge variant="info" className="text-[10px]">Entrada</Badge>}
-                        {conta.estimada && <Badge variant="warning" className="text-[10px]" title="Valor aproximado: edite com o valor real da fatura">Valor aproximado</Badge>}
+                        {conta.parcela_numero === 0 && <Badge variant="info" className="text-[12px]">Entrada</Badge>}
+                        {conta.estimada && <Badge variant="warning" className="text-[12px]" title="Valor aproximado: edite com o valor real da fatura">Valor aproximado</Badge>}
                       </div>
                       <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
                         <span className="font-semibold text-foreground">{BRL.format(conta.valor)}</span>

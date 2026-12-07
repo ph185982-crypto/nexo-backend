@@ -39,10 +39,10 @@ const hoje = () => { const d = new Date(); const p = (n: number) => String(n).pa
 /** Vencimento mensal = dia do 2º pagamento (syncVenc do app antigo). */
 const diaDoVencimento = (inicio: string, pgto2: string) => { if (!inicio) return ""; const d = new Date(inicio + "T00:00:00"); d.setDate(d.getDate() + (parseInt(pgto2, 10) || 45)); return String(d.getDate()); };
 
-const rotulo = "mb-1 block text-[11px] font-bold uppercase tracking-[0.08em] text-muted-foreground";
-const entrada = "w-full rounded-md border border-border bg-card px-3 py-2.5 text-[14px] text-foreground focus:border-laranja focus:outline-none focus:ring-2 focus:ring-laranja";
-const secao = "mb-3 mt-6 border-l-[3px] border-laranja pl-2.5 text-[12px] font-extrabold uppercase tracking-[0.1em] text-foreground";
-const cartao = (sel: boolean) => `relative flex cursor-pointer flex-col gap-1 rounded-md border px-4 py-3 text-left ${sel ? "border-laranja bg-secondary" : "border-border bg-card hover:border-laranja"}`;
+const rotulo = "mb-1 block text-[12px] font-bold uppercase tracking-[0.08em] text-muted-foreground";
+const entrada = "w-full rounded-md border border-border bg-card px-3 py-2.5 text-[14px] text-foreground focus:border-ring focus:outline-none focus:ring-2 focus:ring-ring";
+const secao = "mb-3 mt-6 border-l-[3px] border-foreground pl-2.5 text-[12px] font-extrabold uppercase tracking-[0.1em] text-foreground";
+const cartao = (sel: boolean) => `relative flex cursor-pointer flex-col gap-1 rounded-md border px-4 py-3 text-left ${sel ? "border-foreground bg-secondary" : "border-border bg-card hover:border-foreground"}`;
 
 export interface ResultadoGerado { id: string; status: string; aviso?: string | null; erroEnvio?: string | null; notificado?: boolean }
 
@@ -138,7 +138,7 @@ export function FormularioContrato({ inicial, oportunidadeId, contatoId, substit
   return (
     <form onSubmit={(e) => { e.preventDefault(); void gerar(); }} className="mx-auto w-full max-w-[860px] pb-10" aria-label="Novo contrato">
       {substitui && (
-        <div className="mb-4 rounded-md border border-border bg-secondary px-4 py-3 text-[13px]">
+        <div className="mb-4 rounded-md border border-border bg-secondary px-4 py-3 text-[14px]">
           <p><b>Nova versão de:</b> {substitui.filename}</p>
           {substitui.enviado && (
             <label className="mt-1.5 flex items-center gap-2 font-medium">
@@ -153,7 +153,7 @@ export function FormularioContrato({ inicial, oportunidadeId, contatoId, substit
       <div className="grid gap-2.5 sm:grid-cols-2" role="radiogroup" aria-label="Modelo de contrato">
         {([["growth", "Growth Engine®", "Gestão de canais em marketplaces + publicidade (Ads) e consultoria"], ["barbearia", "Barbearia", "Tráfego pago + gestão de mídias sociais + produção de vídeos"]] as const).map(([v, n, d]) => (
           <button type="button" role="radio" aria-checked={f.modelo === v} key={v} onClick={() => set("modelo", v)} className={cartao(f.modelo === v)}>
-            <span className="text-[13px] font-bold">{n}</span><span className="text-[11.5px] text-muted-foreground">{d}</span>
+            <span className="text-[14px] font-bold">{n}</span><span className="text-[12px] text-muted-foreground">{d}</span>
           </button>
         ))}
       </div>
@@ -170,7 +170,7 @@ export function FormularioContrato({ inicial, oportunidadeId, contatoId, substit
       <div className="grid grid-cols-3 gap-2.5" role="radiogroup" aria-label="Dias até o 2º pagamento">
         {["30", "45", "60"].map((d) => (
           <button type="button" role="radio" aria-checked={f.pgto2 === d} key={d} onClick={() => set("pgto2", d)} className={`${cartao(f.pgto2 === d)} items-center`}>
-            <span className="text-[22px] font-extrabold tabular-nums">{d}</span><span className="text-[10px] uppercase tracking-[0.08em] text-muted-foreground">dias</span>
+            <span className="text-[20px] font-extrabold tabular-nums">{d}</span><span className="text-[12px] uppercase tracking-[0.08em] text-muted-foreground">dias</span>
           </button>
         ))}
       </div>
@@ -180,7 +180,7 @@ export function FormularioContrato({ inicial, oportunidadeId, contatoId, substit
         <label className="block">
           <span className={rotulo}>CNPJ do cliente</span>
           <input value={f.cnpj} onChange={(e) => set("cnpj", maskCNPJ(e.target.value))} placeholder="00.000.000/0001-00" maxLength={18} autoComplete="off" className={entrada} />
-          <span role="status" className={`mt-1 block min-h-[16px] text-[11px] ${cnpjSt.tipo === "err" ? "text-destructive" : "text-muted-foreground"}`}>{cnpjSt.msg}</span>
+          <span role="status" className={`mt-1 block min-h-[16px] text-[12px] ${cnpjSt.tipo === "err" ? "text-destructive" : "text-muted-foreground"}`}>{cnpjSt.msg}</span>
         </label>
         <label className="block"><span className={rotulo}>Razão social</span><input value={f.razao} onChange={(e) => set("razao", e.target.value)} placeholder="Preenchido automaticamente" className={entrada} /></label>
         <label className="block"><span className={rotulo}>Nome fantasia</span><input value={f.fantasia} onChange={(e) => set("fantasia", e.target.value)} placeholder="Preenchido automaticamente" className={entrada} /></label>
@@ -197,10 +197,10 @@ export function FormularioContrato({ inicial, oportunidadeId, contatoId, substit
             {PLANOS_FORM.map((p) => (
               <button type="button" role="radio" aria-checked={f.plano === p.valor} key={p.valor}
                 onClick={() => setF((x) => ({ ...x, plano: p.valor, preco: p.preco, renov: "renov" in p ? p.renov : "" }))} className={cartao(f.plano === p.valor)}>
-                {"popular" in p && <span className="absolute -top-2.5 left-3 rounded-full bg-primary px-2.5 py-0.5 text-[9px] font-bold uppercase tracking-[0.12em] text-primary-foreground">Mais escolhido</span>}
+                {"popular" in p && <span className="absolute -top-2.5 left-3 rounded-full bg-primary px-2.5 py-0.5 text-[12px] font-bold uppercase tracking-[0.12em] text-primary-foreground">Mais escolhido</span>}
                 <span className="text-[14px] font-bold">{p.valor}</span>
-                <span className="text-[22px] font-extrabold leading-none tabular-nums">{p.rotulo}<sub className="text-[10px] font-normal text-muted-foreground">/mês</sub></span>
-                <span className="text-[11.5px] text-muted-foreground">{p.desc}</span>
+                <span className="text-[20px] font-extrabold leading-none tabular-nums">{p.rotulo}<sub className="text-[12px] font-normal text-muted-foreground">/mês</sub></span>
+                <span className="text-[12px] text-muted-foreground">{p.desc}</span>
               </button>
             ))}
           </div>
@@ -220,13 +220,13 @@ export function FormularioContrato({ inicial, oportunidadeId, contatoId, substit
         <label className="block"><span className={rotulo}>Duração (meses)</span><input type="number" min={1} max={60} value={f.duracao} onChange={(e) => set("duracao", e.target.value)} className={entrada} /></label>
         <label className="block"><span className={rotulo}>Vencimento mensal (dia)</span><input type="number" readOnly value={f.venc} title="O vencimento mensal segue o dia do 2º pagamento" className={`${entrada} bg-secondary text-muted-foreground`} /></label>
       </div>
-      <label className="mt-3.5 flex items-start gap-2.5 text-[13px] font-semibold">
+      <label className="mt-3.5 flex items-start gap-2.5 text-[14px] font-semibold">
         <input type="checkbox" checked={f.garantia} onChange={(e) => set("garantia", e.target.checked)} className="mt-0.5 h-4 w-4 flex-none accent-[hsl(var(--laranja))]" />
         Incluir Garantia de Execução: restituição integral dos valores pagos se não houver nenhuma venda durante a vigência
       </label>
 
       <div className={secao}>Assinatura eletrônica (ClickSign)</div>
-      <label className="flex items-center gap-2.5 text-[13px] font-semibold">
+      <label className="flex items-center gap-2.5 text-[14px] font-semibold">
         <input type="checkbox" checked={enviarAuto} onChange={(e) => setEnviarAuto(e.target.checked)} className="h-4 w-4 accent-[hsl(var(--laranja))]" />
         Enviar para assinatura ao gerar
       </label>
@@ -239,14 +239,14 @@ export function FormularioContrato({ inicial, oportunidadeId, contatoId, substit
         </div>
       )}
 
-      {erro && <p role="alert" className="mt-4 rounded-md border border-destructive px-3 py-2 text-[13px] font-semibold text-destructive">{erro}</p>}
+      {erro && <p role="alert" className="mt-4 rounded-md border border-destructive px-3 py-2 text-[14px] font-semibold text-destructive">{erro}</p>}
       <div className="mt-5 flex flex-wrap items-center gap-2.5">
-        <button type="submit" disabled={gerando || falta.length > 0} className="min-h-[48px] flex-1 rounded-md bg-laranja px-5 text-[15px] font-extrabold text-marinho hover:bg-laranja/90 disabled:bg-secondary disabled:text-muted-foreground">
+        <button type="submit" disabled={gerando || falta.length > 0} className="min-h-[48px] flex-1 rounded-md bg-laranja px-5 text-[14px] font-extrabold text-marinho hover:bg-laranja/90 disabled:bg-secondary disabled:text-muted-foreground">
           {gerando ? "Gerando…" : enviarAuto ? "Gerar contrato e enviar para assinatura" : "Gerar contrato PDF"}
         </button>
         {onCancelar && <button type="button" onClick={onCancelar} className="min-h-[48px] rounded-md border border-border px-5 text-[14px] font-bold">Cancelar</button>}
       </div>
-      <p className="mt-2 text-center text-[11.5px] text-muted-foreground">
+      <p className="mt-2 text-center text-[12px] text-muted-foreground">
         {falta.length ? `Falta: ${falta.join(", ")}` : "O PDF é baixado e fica guardado no histórico do contrato."}
       </p>
     </form>

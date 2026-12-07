@@ -488,7 +488,7 @@ export default function Disparo({ org }: { org: Org }) {
                       <p className="font-medium text-foreground truncate">{j.lead.nome ?? "(sem nome)"}</p>
                       <p className="text-muted-foreground">{fmtTel(j.lead.telefone)}</p>
                     </div>
-                    <span className={`shrink-0 ml-2 px-2 py-0.5 rounded-full text-[10px] font-medium ${
+                    <span className={`shrink-0 ml-2 px-2 py-0.5 rounded-full text-[12px] font-medium ${
                       j.status === "RUNNING"
                         ? "bg-blue-500/15 text-blue-600 dark:text-blue-400 animate-pulse"
                         : "bg-amber-500/15 text-amber-700 dark:text-amber-400"
@@ -515,10 +515,10 @@ export default function Disparo({ org }: { org: Org }) {
                       <p className="text-muted-foreground">{fmtTel(l.telefone)}</p>
                     </div>
                     <div className="shrink-0 ml-2 text-right">
-                      <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-muted text-muted-foreground">
+                      <span className="px-2 py-0.5 rounded-full text-[12px] font-medium bg-muted text-muted-foreground">
                         {l.status === "APROVADO" ? "1º contato" : `${l.tentativasDisparo + 1}º contato`}
                       </span>
-                      {l.score != null && <p className="text-[10px] text-muted-foreground mt-0.5">score {l.score}</p>}
+                      {l.score != null && <p className="text-[12px] text-muted-foreground mt-0.5">score {l.score}</p>}
                     </div>
                   </div>
                 ))}
@@ -538,8 +538,8 @@ export default function Disparo({ org }: { org: Org }) {
                       <p className="text-muted-foreground">{fmtTel(l.telefone)}</p>
                     </div>
                     <div className="shrink-0 ml-2 text-right">
-                      <p className="text-[10px] text-muted-foreground">{fmtHora(l.dataAbordagem)}</p>
-                      <span className="text-[10px] text-muted-foreground">tentativa {l.tentativasDisparo}</span>
+                      <p className="text-[12px] text-muted-foreground">{fmtHora(l.dataAbordagem)}</p>
+                      <span className="text-[12px] text-muted-foreground">tentativa {l.tentativasDisparo}</span>
                     </div>
                   </div>
                 ))}
@@ -699,13 +699,13 @@ export default function Disparo({ org }: { org: Org }) {
                         <button
                           onClick={() => void ativarTemplate(t.id)}
                           disabled={salvando}
-                          className="shrink-0 ml-2 px-2 py-1 rounded-lg border border-primary/40 text-primary text-[11px] font-medium hover:bg-primary/10 transition-colors"
+                          className="shrink-0 ml-2 px-2 py-1 rounded-lg border border-primary/40 text-primary text-[12px] font-medium hover:bg-primary/10 transition-colors"
                         >
                           Ativar
                         </button>
                       )}
                       {rejeitado && (
-                        <span className="shrink-0 ml-2 px-2 py-0.5 rounded-full text-[10px] font-medium bg-red-500/15 text-red-600 dark:text-red-400">rejeitado</span>
+                        <span className="shrink-0 ml-2 px-2 py-0.5 rounded-full text-[12px] font-medium bg-red-500/15 text-red-600 dark:text-red-400">rejeitado</span>
                       )}
                     </div>
                   );
@@ -737,7 +737,7 @@ export default function Disparo({ org }: { org: Org }) {
                 className={inputCls}
               />
               {novoNome.trim() && (
-                <span className="text-[10px] text-muted-foreground">
+                <span className="text-[12px] text-muted-foreground">
                   vai ser salvo como: {novoNome.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "")}
                 </span>
               )}
@@ -787,7 +787,7 @@ export default function Disparo({ org }: { org: Org }) {
             )}
           </div>
           {novasVariaveis.length > 0 && (
-            <p className="text-[11px] text-muted-foreground">
+            <p className="text-[12px] text-muted-foreground">
               Ordem: {novasVariaveis.map((v, i) => `{{${i + 1}}}=${v}`).join("  ·  ")}
             </p>
           )}
@@ -896,7 +896,7 @@ function StatFila({ label, value, tone, pulse }: {
   return (
     <div className="rounded-lg border border-border bg-background px-3 py-2.5">
       <p className={`text-2xl font-bold ${toneCls} ${pulse ? "animate-pulse" : ""}`}>{value}</p>
-      <p className="text-[11px] text-muted-foreground mt-0.5">{label}</p>
+      <p className="text-[12px] text-muted-foreground mt-0.5">{label}</p>
     </div>
   );
 }
@@ -922,7 +922,7 @@ function CampoNum({ label, value, onSave, hint }: {
         }}
         className="w-full rounded-lg border border-border bg-background text-foreground px-3 py-2 text-sm outline-none focus:border-primary"
       />
-      {hint && <span className="text-[10px] text-muted-foreground">{hint}</span>}
+      {hint && <span className="text-[12px] text-muted-foreground">{hint}</span>}
     </label>
   );
 }

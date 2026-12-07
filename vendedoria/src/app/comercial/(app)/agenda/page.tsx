@@ -38,8 +38,8 @@ export default function CalendarioPage() {
     <div className="flex h-full flex-col">
       <header className="flex flex-wrap items-center gap-3.5 px-6 py-3.5">
         <button onClick={() => setNovo(true)} aria-label="Novo compromisso" className="grid h-[34px] w-[34px] place-items-center rounded-md bg-primary text-[20px] font-bold leading-none text-primary-foreground">+</button>
-        <h1 className="text-[22px] font-extrabold leading-none tracking-tight">Calendário</h1>
-        <div className="flex items-center gap-2 text-[13px] font-semibold">
+        <h1 className="text-[20px] font-extrabold leading-none tracking-tight">Calendário</h1>
+        <div className="flex items-center gap-2 text-[14px] font-semibold">
           <button onClick={() => mover(-1)} aria-label="Semana anterior" className="rounded-md border border-border bg-card px-2.5 py-1">‹</button>
           <button onClick={() => setBase(inicioDaSemana(new Date()))} className="rounded-md border border-border bg-card px-3 py-1">Hoje</button>
           <button onClick={() => mover(1)} aria-label="Próxima semana" className="rounded-md border border-border bg-card px-2.5 py-1">›</button>
@@ -60,14 +60,14 @@ export default function CalendarioPage() {
           return (
             <section key={d.toISOString()} aria-label={d.toLocaleDateString("pt-BR", { weekday: "long", day: "numeric" })} className={`min-w-[130px] rounded-md border bg-card p-2 ${d.toDateString() === hoje ? "border-primary" : "border-border"}`}>
               <h3 className={`mb-2 px-1 text-[12px] font-bold ${d.toDateString() === hoje ? "text-foreground" : ""}`}>{d.toLocaleDateString("pt-BR", { weekday: "short", day: "2-digit" })}</h3>
-              {itens === null && <p className="px-1 text-[11px] text-muted-foreground">…</p>}
+              {itens === null && <p className="px-1 text-[12px] text-muted-foreground">…</p>}
               {doDia.map((c) => (
                 <button key={c.id} onClick={() => setAberto(c)} className={`mb-1.5 block w-full rounded-md bg-secondary px-2 py-1.5 text-left ${c.status === "REALIZADO" ? "opacity-60" : ""}`}>
-                  <span className="block text-[11px] font-bold text-foreground">{hora(c.inicio)}–{hora(c.fim)}</span>
+                  <span className="block text-[12px] font-bold text-foreground">{hora(c.inicio)}–{hora(c.fim)}</span>
                   <span className={`block text-[12px] font-semibold leading-tight ${c.status === "REALIZADO" ? "line-through" : ""}`}>{c.assunto}</span>
                   {(c.contato || c.oportunidade)
-                    ? <span className="block truncate text-[11px] text-muted-foreground">{c.oportunidade?.nome ?? c.contato?.nome}</span>
-                    : <span className="block truncate text-[11px] text-muted-foreground">Marcada pelo SDR</span>}
+                    ? <span className="block truncate text-[12px] text-muted-foreground">{c.oportunidade?.nome ?? c.contato?.nome}</span>
+                    : <span className="block truncate text-[12px] text-muted-foreground">Marcada pelo SDR</span>}
                 </button>
               ))}
             </section>
@@ -105,7 +105,7 @@ function NovoCompromisso({ dia, onFechar, onCriado }: { dia: Date; onFechar: () 
           <label className="block"><span className="mb-1 block text-[12px] font-semibold text-muted-foreground">Local</span><input maxLength={200} value={local} onChange={(e) => setLocal(e.target.value)} className={campo} /></label>
         </div>
         <label className="block"><span className="mb-1 block text-[12px] font-semibold text-muted-foreground">Participantes (e-mails)</span><input value={participantes} onChange={(e) => setParticipantes(e.target.value)} className={campo} placeholder="a@empresa.com, b@empresa.com" /></label>
-        {erro && <p role="alert" className="text-[13px] font-semibold text-destructive">{erro}</p>}
+        {erro && <p role="alert" className="text-[14px] font-semibold text-destructive">{erro}</p>}
         <div className="flex justify-end gap-2 pt-1"><button type="button" className={botaoSecundario} onClick={onFechar}>Cancelar</button><button type="submit" className={botaoPrimario} disabled={!assunto.trim()}>Criar</button></div>
       </form>
     </Dialogo>
@@ -116,9 +116,9 @@ function DetalheCompromisso({ c, onFechar, onMudou }: { c: Comp; onFechar: () =>
   const marcar = async (status: string) => { await fetch(apiUrl(`/api/comercial/compromissos/${c.id}`), { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ status }) }); onMudou(); };
   return (
     <Dialogo titulo={c.assunto} onFechar={onFechar}>
-      <p className="mb-1 text-[13px]">{new Date(c.inicio).toLocaleDateString("pt-BR", { weekday: "long", day: "2-digit", month: "long" })}, {hora(c.inicio)}–{hora(c.fim)}</p>
-      {c.local && <p className="text-[13px] text-muted-foreground">{c.local}</p>}
-      {(c.oportunidade || c.contato) && <p className="text-[13px] font-semibold text-foreground">{c.oportunidade?.nome ?? c.contato?.nome}</p>}
+      <p className="mb-1 text-[14px]">{new Date(c.inicio).toLocaleDateString("pt-BR", { weekday: "long", day: "2-digit", month: "long" })}, {hora(c.inicio)}–{hora(c.fim)}</p>
+      {c.local && <p className="text-[14px] text-muted-foreground">{c.local}</p>}
+      {(c.oportunidade || c.contato) && <p className="text-[14px] font-semibold text-foreground">{c.oportunidade?.nome ?? c.contato?.nome}</p>}
       <div className="mt-5 flex flex-wrap justify-end gap-2">
         <button className={botaoSecundario} onClick={() => marcar("CANCELADO")}>Cancelar compromisso</button>
         {c.status !== "REALIZADO" && <button className={botaoPrimario} onClick={() => marcar("REALIZADO")}>Marcar como realizado</button>}

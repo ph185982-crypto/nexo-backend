@@ -65,15 +65,15 @@ export function FichaContrato({ id, onFechar, onGerarDeNovo, onMudou, emailContr
     <section aria-label="Ficha do contrato" className="flex h-full flex-col overflow-y-auto bg-card">
       <header className="flex items-start gap-3 border-b border-border px-5 py-4">
         <div className="min-w-0 flex-1">
-          <h2 className="truncate text-[17px] font-extrabold">{c?.razaoSocial ?? "Contrato"}</h2>
+          <h2 className="truncate text-[16px] font-extrabold">{c?.razaoSocial ?? "Contrato"}</h2>
           <p className="truncate text-[12px] text-muted-foreground">{c?.filename}</p>
         </div>
         {c && <StatusContrato status={c.status} />}
         <button onClick={onFechar} aria-label="Fechar ficha" className="rounded-md px-2 py-0.5 text-[20px] leading-none text-muted-foreground hover:bg-background">×</button>
       </header>
-      {!c && !erro && <p className="px-5 py-4 text-[13px] text-muted-foreground">Carregando…</p>}
-      {erro && <p role="alert" className="mx-5 mt-4 rounded-md border border-destructive px-3 py-2 text-[13px] font-semibold text-destructive">{erro}</p>}
-      {aviso && <p role="status" className="mx-5 mt-4 rounded-md border border-border bg-secondary px-3 py-2 text-[13px] font-semibold">{aviso}</p>}
+      {!c && !erro && <p className="px-5 py-4 text-[14px] text-muted-foreground">Carregando…</p>}
+      {erro && <p role="alert" className="mx-5 mt-4 rounded-md border border-destructive px-3 py-2 text-[14px] font-semibold text-destructive">{erro}</p>}
+      {aviso && <p role="status" className="mx-5 mt-4 rounded-md border border-border bg-secondary px-3 py-2 text-[14px] font-semibold">{aviso}</p>}
       {c && (
         <div className="px-5 pb-8">
           <div className="mt-4 flex flex-wrap gap-1.5">
@@ -90,7 +90,7 @@ export function FichaContrato({ id, onFechar, onGerarDeNovo, onMudou, emailContr
           {c.ultimoErro && <p className="mt-3 text-[12px] font-semibold text-destructive">Último erro: {c.ultimoErro}</p>}
           {c.provedor !== "clicksign" && <p className="mt-3 text-[12px] text-muted-foreground">Importado do ZapSign: só leitura. Use “Gerar de novo” para emitir pela ClickSign.</p>}
 
-          <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-[13px]">
+          <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-[14px]">
             <dt className="text-muted-foreground">Modelo</dt><dd className="font-semibold">{ROTULO_MODELO[c.modelo] ?? c.modelo}{c.plano ? ` · ${c.plano}` : ""}</dd>
             <dt className="text-muted-foreground">Valor mensal</dt><dd className="font-semibold">{c.valor !== null ? reais(c.valor) : "—"}{c.duracaoMeses ? ` · ${c.duracaoMeses} meses` : ""}</dd>
             <dt className="text-muted-foreground">CNPJ</dt><dd>{c.cnpj ? cnpjFormatado(c.cnpj) : "—"}</dd>
@@ -104,11 +104,11 @@ export function FichaContrato({ id, onFechar, onGerarDeNovo, onMudou, emailContr
             {c.pastaClicksign && <><dt className="text-muted-foreground">Pasta</dt><dd className="break-all">{c.pastaClicksign}</dd></>}
           </dl>
 
-          <h3 className="mt-6 text-[13px] font-extrabold">Arquivos</h3>
+          <h3 className="mt-6 text-[14px] font-extrabold">Arquivos</h3>
           {c.arquivos.length === 0 && <p className="mt-1 text-[12px] text-muted-foreground">Sem PDF guardado (importado só com o formulário): use “Gerar de novo”.</p>}
           <ul className="mt-1.5 space-y-1.5">
             {c.arquivos.map((a) => (
-              <li key={a.id} className="flex items-center justify-between gap-3 rounded-md border border-border px-3 py-2 text-[12.5px]">
+              <li key={a.id} className="flex items-center justify-between gap-3 rounded-md border border-border px-3 py-2 text-[12px]">
                 <span className="min-w-0"><b>{a.tipo === "ASSINADO" ? "Assinado" : "Original"}</b> <span className="text-muted-foreground">· {dataHora(a.criadoEm)} · sha256 {a.sha256.slice(0, 10)}…</span></span>
                 <a href={apiUrl(`/api/comercial/contratos/${c.id}/arquivo?tipo=${a.tipo}`)} target="_blank" rel="noreferrer" className="flex-none rounded-md border border-primary px-2.5 py-1 font-bold">Abrir PDF</a>
               </li>
@@ -117,19 +117,19 @@ export function FichaContrato({ id, onFechar, onGerarDeNovo, onMudou, emailContr
 
           {(c.versoesAnteriores.length > 0 || c.versoesPosteriores.length > 0) && (
             <>
-              <h3 className="mt-6 text-[13px] font-extrabold">Versões</h3>
-              <ul className="mt-1.5 space-y-1 text-[12.5px]">
+              <h3 className="mt-6 text-[14px] font-extrabold">Versões</h3>
+              <ul className="mt-1.5 space-y-1 text-[12px]">
                 {c.versoesPosteriores.map((v) => <li key={v.id}>Substituído por <b>{v.filename}</b> · {dataHora(v.criadoEm)} · {ROTULO_STATUS[v.status] ?? v.status}</li>)}
                 {c.versoesAnteriores.map((v) => <li key={v.id} className="text-muted-foreground">Versão anterior: {v.filename} · {dataHora(v.criadoEm)} · {ROTULO_STATUS[v.status] ?? v.status}</li>)}
               </ul>
             </>
           )}
 
-          <h3 className="mt-6 text-[13px] font-extrabold">Eventos</h3>
+          <h3 className="mt-6 text-[14px] font-extrabold">Eventos</h3>
           {c.eventos.length === 0 && <p className="mt-1 text-[12px] text-muted-foreground">Nenhum evento ainda.</p>}
           <ol className="mt-1.5 border-l border-border pl-3">
             {c.eventos.map((e) => (
-              <li key={e.id} className="py-1 text-[12.5px]"><span className="font-semibold">{ROTULO_EVENTO[e.tipo] ?? e.tipo}</span> <span className="text-muted-foreground">· {dataHora(e.recebidoEm)}</span></li>
+              <li key={e.id} className="py-1 text-[12px]"><span className="font-semibold">{ROTULO_EVENTO[e.tipo] ?? e.tipo}</span> <span className="text-muted-foreground">· {dataHora(e.recebidoEm)}</span></li>
             ))}
           </ol>
         </div>

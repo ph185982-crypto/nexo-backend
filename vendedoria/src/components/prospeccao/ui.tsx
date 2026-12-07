@@ -9,7 +9,7 @@ import { infoStatus } from "@/lib/prospeccao/status";
 export function StatusBadge({ status, className = "" }: { status: string; className?: string }) {
   const i = infoStatus(status);
   return (
-    <span className={`inline-flex items-center whitespace-nowrap text-[11px] font-semibold px-2 py-0.5 rounded-full ${i.cor} ${className}`}>
+    <span className={`inline-flex items-center whitespace-nowrap text-[12px] font-semibold px-2 py-0.5 rounded-full ${i.cor} ${className}`}>
       {i.label}
     </span>
   );
@@ -22,7 +22,7 @@ export function Sinal({ value, label }: { value: boolean | null | undefined; lab
     "text-muted-foreground bg-background border-border";
   const icone = value === true ? "✓" : value === false ? "✗" : "?";
   return (
-    <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[11px] font-medium ${cor}`}>
+    <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[12px] font-medium ${cor}`}>
       {icone} {label}
     </span>
   );

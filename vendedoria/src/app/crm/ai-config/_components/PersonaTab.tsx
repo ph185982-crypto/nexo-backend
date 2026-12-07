@@ -30,7 +30,7 @@ interface Props {
 const ARCHETYPES: Archetype[] = ["Vendedor", "Consultor", "Amigo", "Especialista", "Coach"];
 
 const ARCHETYPE_BADGE: Record<Archetype, string> = {
-  Vendedor:    "bg-orange-100 text-orange-700 border-orange-200",
+  Vendedor:    "bg-aviso/15 text-aviso-texto border-aviso/40",
   Consultor:   "bg-blue-100   text-blue-700   border-blue-200",
   Amigo:       "bg-green-100  text-green-700  border-green-200",
   Especialista:"bg-violet-100 text-violet-700 border-violet-200",

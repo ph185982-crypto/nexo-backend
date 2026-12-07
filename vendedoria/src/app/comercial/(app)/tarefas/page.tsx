@@ -26,7 +26,7 @@ export default function TarefasPage() {
     <div className="flex h-full flex-col">
       <header className="flex items-center gap-3.5 px-4 py-3.5 sm:px-6">
         <button onClick={() => setNova(true)} aria-label="Nova tarefa" className="grid h-[34px] w-[34px] place-items-center rounded-md bg-primary text-[20px] font-bold leading-none text-primary-foreground">+</button>
-        <h1 className="text-[22px] font-extrabold leading-none tracking-tight">Tarefas</h1>
+        <h1 className="text-[20px] font-extrabold leading-none tracking-tight">Tarefas</h1>
         <div className="ml-auto flex overflow-hidden rounded-full border border-border bg-card text-[12px] font-semibold">
           {(["eu", "todos"] as const).map((e) => (
             <button key={e} onClick={() => setEscopo(e)} aria-pressed={escopo === e} className={`px-4 py-1.5 ${escopo === e ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}>{e === "eu" ? "Minhas" : "Todas"}</button>
@@ -37,9 +37,9 @@ export default function TarefasPage() {
         <nav className="flex flex-none gap-1 overflow-x-auto sm:block sm:w-52 sm:space-y-1" aria-label="Visões">
           {VISOES.map((v) => (
             <button key={v.id} onClick={() => setVisao(v.id)} aria-current={visao === v.id ? "true" : undefined}
-              className={`flex flex-none items-center justify-between gap-2 whitespace-nowrap rounded-md px-3 py-2.5 sm:w-full text-left text-[13px] font-semibold ${visao === v.id ? "bg-secondary text-foreground" : "text-foreground hover:bg-card"}`}>
+              className={`flex flex-none items-center justify-between gap-2 whitespace-nowrap rounded-md px-3 py-2.5 sm:w-full text-left text-[14px] font-semibold ${visao === v.id ? "bg-secondary text-foreground" : "text-foreground hover:bg-card"}`}>
               {v.rotulo}
-              <span className={`rounded-full px-2 text-[11px] ${v.id === "atrasadas" && (dados?.contadores[v.id] ?? 0) > 0 ? "bg-destructive font-bold text-destructive-foreground" : "bg-card text-muted-foreground"}`}>{dados?.contadores[v.id] ?? "–"}</span>
+              <span className={`rounded-full px-2 text-[12px] ${v.id === "atrasadas" && (dados?.contadores[v.id] ?? 0) > 0 ? "bg-destructive font-bold text-destructive-foreground" : "bg-card text-muted-foreground"}`}>{dados?.contadores[v.id] ?? "–"}</span>
             </button>
           ))}
         </nav>

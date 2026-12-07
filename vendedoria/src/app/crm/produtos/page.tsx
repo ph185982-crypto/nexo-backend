@@ -323,7 +323,7 @@ function ProdutoCard({
       {/* Badge ativo */}
       {produto.ativo && (
         <div className="absolute top-1.5 right-1.5">
-          <Badge variant="default" className="text-[9px] px-1.5 py-0 h-4 bg-primary">ativo</Badge>
+          <Badge variant="default" className="text-[12px] px-1.5 py-0 h-4 bg-primary">ativo</Badge>
         </div>
       )}
 
@@ -331,18 +331,18 @@ function ProdutoCard({
       <div className="p-2 flex flex-col gap-0.5 flex-1">
         <p className="text-xs font-medium leading-tight line-clamp-2 text-foreground">{produto.nome}</p>
         {produto.categoria && (
-          <p className="text-[10px] text-muted-foreground truncate">{produto.categoria}</p>
+          <p className="text-[12px] text-muted-foreground truncate">{produto.categoria}</p>
         )}
         <div className="mt-auto pt-1.5 space-y-0.5 border-t border-border/50">
-          <div className="flex justify-between text-[10px]">
+          <div className="flex justify-between text-[12px]">
             <span className="text-muted-foreground">Custo</span>
             <span className="text-foreground font-medium">{fmt(produto.precoCusto)}</span>
           </div>
-          <div className="flex justify-between text-[10px]">
+          <div className="flex justify-between text-[12px]">
             <span className="text-muted-foreground">Venda</span>
             <span className="text-primary font-semibold">{fmt(produto.precoVenda)}</span>
           </div>
-          <div className="flex justify-between text-[10px]">
+          <div className="flex justify-between text-[12px]">
             <span className="text-muted-foreground">10×</span>
             <span className="text-muted-foreground">{fmt(produto.parcelamento)}</span>
           </div>

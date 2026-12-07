@@ -133,7 +133,7 @@ function MetaCard({ meta: m, onMudou }: { meta: Meta; onMudou: (msg: string) => 
               type="button"
               onClick={alternarCobranca}
               className={cn(
-                "text-[11px] font-semibold px-2 py-0.5 rounded-full",
+                "text-[12px] font-semibold px-2 py-0.5 rounded-full",
                 m.cobrarDiariamente ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground",
               )}
               title="O Max cobra pelo WhatsApp às 9h e lembra às 20h se faltar"
@@ -230,9 +230,9 @@ function MetaCard({ meta: m, onMudou }: { meta: Meta; onMudou: (msg: string) => 
 function Info({ rotulo, valor, sub, destaque }: { rotulo: string; valor: string; sub?: string; destaque?: boolean }) {
   return (
     <div className="rounded-md border border-border p-2.5">
-      <p className="text-[11px] text-muted-foreground">{rotulo}</p>
+      <p className="text-[12px] text-muted-foreground">{rotulo}</p>
       <p className={cn("text-sm font-semibold", destaque ? "text-primary" : "text-foreground")}>{valor}</p>
-      {sub && <p className="text-[11px] text-muted-foreground">{sub}</p>}
+      {sub && <p className="text-[12px] text-muted-foreground">{sub}</p>}
     </div>
   );
 }

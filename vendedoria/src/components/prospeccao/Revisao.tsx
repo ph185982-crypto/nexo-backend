@@ -163,7 +163,7 @@ export function Revisao({ orgId, segmentIdInicial, buscas, aoMudar, navegar }: {
                 </div>
                 <div className="text-right">
                   <ScorePill score={atual.score} />
-                  <p className="text-[10px] text-muted-foreground mt-0.5">score</p>
+                  <p className="text-[12px] text-muted-foreground mt-0.5">score</p>
                 </div>
               </header>
 
@@ -188,13 +188,13 @@ export function Revisao({ orgId, segmentIdInicial, buscas, aoMudar, navegar }: {
                 <Sinal value={atual.temAnuncioAtivo} label="Anúncio ativo" />
                 <Sinal value={atual.instagramAtivo} label="Instagram ativo" />
                 {atual.followersIG != null && (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-border text-[11px] text-muted-foreground">
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-border text-[12px] text-muted-foreground">
                     <Instagram className="w-3 h-3" /> {atual.followersIG.toLocaleString("pt-BR")}
                   </span>
                 )}
                 {atual.website && (
                   <a href={linkSite(atual.website)} target="_blank" rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-primary/30 text-[11px] text-primary hover:underline">
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-primary/30 text-[12px] text-primary hover:underline">
                     <Globe className="w-3 h-3" /> Ver site
                   </a>
                 )}
@@ -210,11 +210,11 @@ export function Revisao({ orgId, segmentIdInicial, buscas, aoMudar, navegar }: {
               <div className="grid grid-cols-2 gap-3 pt-1">
                 <button onClick={() => void decidir("descartar")} disabled={!!agindo} className={`${btn.perigo} py-3`}>
                   {agindo === "descartar" ? <Loader2 className="w-4 h-4 animate-spin" /> : <XCircle className="w-4 h-4" />}
-                  Descartar <kbd className="hidden md:inline text-[10px] opacity-60 ml-1">D</kbd>
+                  Descartar <kbd className="hidden md:inline text-[12px] opacity-60 ml-1">D</kbd>
                 </button>
                 <button onClick={() => void decidir("aprovar")} disabled={!!agindo} className={`${btn.sucesso} py-3`}>
                   {agindo === "aprovar" ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
-                  Aprovar <kbd className="hidden md:inline text-[10px] opacity-60 ml-1">A</kbd>
+                  Aprovar <kbd className="hidden md:inline text-[12px] opacity-60 ml-1">A</kbd>
                 </button>
               </div>
             </article>

@@ -36,7 +36,7 @@ export const STATUS_INFO: Record<StatusProspect, { label: string; cor: string; e
   PONTUADO:         { label: "Pontuada",         cor: "bg-violet-500/10 text-violet-600 dark:text-violet-300", etapa: "qualificar" },
   ANALISADO:        { label: "Aguardando revisão", cor: "bg-amber-500/10 text-amber-700 dark:text-amber-300", etapa: "revisar" },
   APROVADO:         { label: "Aprovada",         cor: "bg-green-500/10 text-green-700 dark:text-green-300",   etapa: "abordar" },
-  ERRO_ENVIO:       { label: "Falha no envio",   cor: "bg-orange-500/10 text-orange-700 dark:text-orange-300", etapa: "abordar" },
+  ERRO_ENVIO:       { label: "Falha no envio",   cor: "bg-destructive/10 text-destructive", etapa: "abordar" },
   ABORDADO:         { label: "Abordada",         cor: "bg-teal-500/10 text-teal-700 dark:text-teal-300",      etapa: "conversando" },
   RESPONDEU:        { label: "Respondeu",        cor: "bg-cyan-500/10 text-cyan-700 dark:text-cyan-300",      etapa: "conversando" },
   QUALIFICADO:      { label: "Qualificada",      cor: "bg-indigo-500/10 text-indigo-600 dark:text-indigo-300", etapa: "ganhos" },

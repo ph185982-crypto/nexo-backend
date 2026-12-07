@@ -60,7 +60,7 @@ const PAUSE_CAMPAIGN = gql`
 const STATUS_CONFIG: Record<string, { label: string; className: string }> = {
   PLANNING: { label: "Rascunho", className: "bg-muted text-foreground" },
   ACTIVE: { label: "Ativo", className: "bg-green-100 text-green-700" },
-  PAUSED: { label: "Pausado", className: "bg-orange-100 text-orange-700" },
+  PAUSED: { label: "Pausado", className: "bg-aviso/15 text-aviso-texto" },
   COMPLETED: { label: "Concluído", className: "bg-blue-100 text-blue-700" },
   CANCELLED: { label: "Cancelado", className: "bg-red-100 text-red-700" },
 };
@@ -257,8 +257,8 @@ export default function CampaignViewPage() {
           <ResponsiveContainer width="100%" height={180}>
             <BarChart data={chartData} barSize={16}>
               <CartesianGrid strokeDasharray="3 3" vertical={false} />
-              <XAxis dataKey="date" tick={{ fontSize: 11 }} axisLine={false} tickLine={false} />
-              <YAxis tick={{ fontSize: 11 }} axisLine={false} tickLine={false} />
+              <XAxis dataKey="date" tick={{ fontSize: 12 }} axisLine={false} tickLine={false} />
+              <YAxis tick={{ fontSize: 12 }} axisLine={false} tickLine={false} />
               <Tooltip />
               <Bar dataKey="sent" name="Enviados" fill="#0B1B33" radius={[2, 2, 0, 0]} />
               <Bar dataKey="replied" name="Responderam" fill="#00ff87" radius={[2, 2, 0, 0]} />

@@ -279,7 +279,7 @@ export default function Resultados({ organizationId, buscas }: {
                       <tr key={t.templateId} className="hover:bg-background">
                         <td className="py-2.5 font-medium text-foreground">
                           {t.nome}
-                          {t.ativo && <span className="ml-2 text-[10px] px-1.5 py-0.5 rounded-full bg-green-100 text-green-700">ativo</span>}
+                          {t.ativo && <span className="ml-2 text-[12px] px-1.5 py-0.5 rounded-full bg-green-100 text-green-700">ativo</span>}
                         </td>
                         <td className="text-right py-2.5 text-muted-foreground">{fmt(t.enviados)}</td>
                         <td className="text-right py-2.5 text-muted-foreground">{fmt(t.respondidos)}</td>

@@ -159,7 +159,7 @@ function ProspeccaoHub() {
                   <Icon className="w-4 h-4" />
                   {a.label}
                   {n ? (
-                    <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-full ${
+                    <span className={`text-[12px] font-semibold px-1.5 py-0.5 rounded-full ${
                       a.id === "revisao" ? "bg-amber-500/15 text-amber-700 dark:text-amber-400" : "bg-muted text-muted-foreground"
                     }`}>{n}</span>
                   ) : null}

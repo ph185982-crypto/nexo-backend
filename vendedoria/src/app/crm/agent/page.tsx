@@ -217,7 +217,7 @@ export default function AgentPage() {
         <div className="flex flex-col flex-1 min-h-0 p-4 gap-3">
 
           {/* ── Aviso arquitetural ──────────────────────────────────────────── */}
-          <div className="rounded-xl border border-l-4 border-border border-l-laranja bg-card px-4 py-3 text-[13px] text-foreground">
+          <div className="rounded-xl border border-l-4 border-border border-l-laranja bg-card px-4 py-3 text-[14px] text-foreground">
             ⚠️ <strong>Este é o único lugar onde o comportamento da IA é configurado.</strong>
             {" "}O código não interfere no que a IA fala — só no que ela pode fazer (enviar mídia, calcular frete, gerar pagamento).
             Qualquer mudança de produto, tom de voz ou script deve ser feita aqui.

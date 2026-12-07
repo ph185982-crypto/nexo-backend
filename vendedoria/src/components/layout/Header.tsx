@@ -41,7 +41,7 @@ const TYPE_ICON: Record<string, React.ElementType> = {
 
 const TYPE_COLOR: Record<string, string> = {
   ORDER: "text-primary",
-  ESCALATION: "text-orange-700 dark:text-orange-400",
+  ESCALATION: "text-aviso-texto",
   OPT_OUT: "text-red-600 dark:text-red-400",
 };
 
@@ -73,7 +73,7 @@ function Clock() {
   return (
     <div className="text-right hidden sm:block select-none">
       <p className="text-sm font-semibold tabular-nums text-foreground">{time}</p>
-      <p className="text-[11px] text-muted-foreground capitalize">{date}</p>
+      <p className="text-[12px] text-muted-foreground capitalize">{date}</p>
     </div>
   );
 }
@@ -128,7 +128,7 @@ export function Header({ onToggleSidebar, menuAberto = false }: HeaderProps) {
         >
           <Menu className="h-5 w-5" aria-hidden />
         </button>
-        <Logo className="text-[19px] md:hidden" />
+        <Logo className="text-[20px] md:hidden" />
         <div className="hidden md:block">
           <p className="text-sm text-muted-foreground">
             Bem-vindo, <span className="font-semibold text-foreground">{userName}</span>
@@ -162,7 +162,7 @@ export function Header({ onToggleSidebar, menuAberto = false }: HeaderProps) {
             >
               <Bell className="w-4 h-4" />
               {unreadCount > 0 && (
-                <span className="absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-laranja px-1 text-[9px] font-extrabold text-marinho">
+                <span className="absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-areia px-1 text-[12px] font-extrabold text-marinho">
                   {unreadCount > 9 ? "9+" : unreadCount}
                 </span>
               )}
@@ -194,7 +194,7 @@ export function Header({ onToggleSidebar, menuAberto = false }: HeaderProps) {
                     <div className="flex-1 min-w-0">
                       <p className="text-sm font-medium leading-tight truncate">{n.title}</p>
                       <p className="text-xs text-muted-foreground mt-0.5 line-clamp-2">{n.body.slice(0, 100)}</p>
-                      <p className="text-[10px] text-muted-foreground mt-1">{timeAgo(n.createdAt)}</p>
+                      <p className="text-[12px] text-muted-foreground mt-1">{timeAgo(n.createdAt)}</p>
                     </div>
                   </DropdownMenuItem>
                 );
@@ -209,7 +209,7 @@ export function Header({ onToggleSidebar, menuAberto = false }: HeaderProps) {
             <Button variant="ghost" size="icon" className="rounded-full" aria-label="Conta">
               <Avatar className="w-7 h-7">
                 <AvatarImage src={session?.user?.image ?? ""} alt={userName} />
-                <AvatarFallback className="text-[10px] font-semibold text-primary-foreground bg-primary">
+                <AvatarFallback className="text-[12px] font-semibold text-primary-foreground bg-primary">
                   {getInitials(userName)}
                 </AvatarFallback>
               </Avatar>

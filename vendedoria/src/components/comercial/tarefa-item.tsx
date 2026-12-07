@@ -26,7 +26,7 @@ export function TarefaItem({ t, onMudou, mostrarVinculo = true }: { t: TarefaDTO
         <p className="mt-0.5 flex flex-wrap items-center gap-x-2.5 text-[12px] text-muted-foreground">
           <span className={aberta && prazo.atrasada ? "font-bold text-destructive" : ""}>{prazo.texto}</span>
           <span>{ROTULO_TIPO_TAREFA[t.tipo] ?? t.tipo}</span>
-          {t.prioridade === "ALTA" && <span className="rounded-full bg-laranja px-2 py-0.5 text-[10px] font-bold text-marinho">{ROTULO_PRIORIDADE.ALTA}</span>}
+          {t.prioridade === "ALTA" && <span className="rounded-full bg-areia px-2 py-0.5 text-[12px] font-bold text-marinho">{ROTULO_PRIORIDADE.ALTA}</span>}
           {t.recorrencia && <span>{ROTULO_RECORRENCIA[t.recorrencia]}</span>}
           {mostrarVinculo && t.oportunidade && <span className="text-foreground">{t.oportunidade.nome}</span>}
           {mostrarVinculo && !t.oportunidade && t.contato && <span className="text-foreground">{t.contato.nome}</span>}

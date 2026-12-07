@@ -19,7 +19,7 @@ interface Dados { sugeridos: CombinadoDTO[]; pendentes: CombinadoDTO[]; entregue
 const ROTULO_FONTE: Record<string, string> = { FEEDBACK: "Feedback", CONVERSA: "Conversa", REUNIAO: "Reunião", TEXTO: "Texto colado" };
 const ROTULO_ANALISE: Record<string, string> = { PENDENTE: "Na fila", PROCESSANDO: "Lendo…", CONCLUIDA: "Lida", ERRO: "Erro", SEM_CHAVE: "Agente desligado" };
 const diaIso = (iso: string | null) => (iso ? new Date(new Date(iso).getTime() - 3 * 3_600_000).toISOString().slice(0, 10) : "");
-const chip = "rounded-full bg-background px-2 py-0.5 text-[11px] font-semibold text-muted-foreground";
+const chip = "rounded-full bg-background px-2 py-0.5 text-[12px] font-semibold text-muted-foreground";
 const vencido = (c: CombinadoDTO) => c.prazoEm !== null && new Date(c.prazoEm).getTime() < Date.now();
 
 function ondeVirou(c: CombinadoDTO) {
@@ -71,17 +71,17 @@ export function AbaCombinados({ oportunidadeId, onAtividade }: { oportunidadeId:
         {d.agenteLigado && <button className={botaoSecundario} onClick={() => setAnalisar(true)}>Analisar transcrição ou texto</button>}
         {lendo && <span className="self-center text-[12px] font-semibold text-foreground" role="status">O agente está lendo…</span>}
       </div>
-      {erro && <p role="alert" className="text-[13px] font-semibold text-destructive">{erro}</p>}
+      {erro && <p role="alert" className="text-[14px] font-semibold text-destructive">{erro}</p>}
 
       <section aria-label="Sugestões do agente">
-        <h3 className="mb-2 text-[13px] font-extrabold">Sugestões do agente {d.sugeridos.length > 0 && <span className="ml-1 rounded-full bg-laranja px-2 py-0.5 text-[11px] text-marinho">{d.sugeridos.length}</span>}</h3>
+        <h3 className="mb-2 text-[14px] font-extrabold">Sugestões do agente {d.sugeridos.length > 0 && <span className="ml-1 rounded-full bg-areia px-2 py-0.5 text-[12px] text-marinho">{d.sugeridos.length}</span>}</h3>
         {d.sugeridos.length === 0 && <p className="text-[12px] text-muted-foreground">Nada para decidir. O agente sugere combinados a partir do que você escreve na linha do tempo, das conversas importadas e das transcrições.</p>}
         <ul className="space-y-2">
           {d.sugeridos.map((c) => (
             <li key={c.id} className="rounded-md border border-primary/40 bg-card p-3.5">
               <p className="font-semibold">{c.descricao}</p>
               <div className="mt-1.5 flex flex-wrap gap-1.5">
-                {c.acao !== "NOVO" && <span className="rounded-full bg-primary px-2 py-0.5 text-[11px] font-bold text-primary-foreground">{c.acao === "CONCLUIR" ? "Marcar como entregue" : "Mudar o prazo"}</span>}
+                {c.acao !== "NOVO" && <span className="rounded-full bg-primary px-2 py-0.5 text-[12px] font-bold text-primary-foreground">{c.acao === "CONCLUIR" ? "Marcar como entregue" : "Mudar o prazo"}</span>}
                 {c.acao === "NOVO" && <span className={chip}>{ROTULO_TIPO_COMBINADO[c.tipo as keyof typeof ROTULO_TIPO_COMBINADO] ?? c.tipo}</span>}
                 {c.acao === "NOVO" && <span className={chip}>Quem cumpre: {ROTULO_RESPONSAVEL[c.responsavel as keyof typeof ROTULO_RESPONSAVEL] ?? c.responsavel}</span>}
                 {c.prazoEm && <span className={chip}>Prazo {data(c.prazoEm)}</span>}
@@ -100,7 +100,7 @@ export function AbaCombinados({ oportunidadeId, onAtividade }: { oportunidadeId:
       </section>
 
       <section aria-label="Combinados pendentes">
-        <h3 className="mb-2 text-[13px] font-extrabold">Pendentes</h3>
+        <h3 className="mb-2 text-[14px] font-extrabold">Pendentes</h3>
         {d.pendentes.length === 0 && <p className="text-[12px] text-muted-foreground">Nenhum combinado em aberto.</p>}
         <ul className="divide-y divide-border rounded-md border border-border">
           {d.pendentes.map((c) => (
@@ -125,10 +125,10 @@ export function AbaCombinados({ oportunidadeId, onAtividade }: { oportunidadeId:
 
       {d.entregues.length > 0 && (
         <section aria-label="Combinados entregues">
-          <button className="text-[13px] font-extrabold" onClick={() => setVerEntregues((v) => !v)} aria-expanded={verEntregues}>Entregues ({d.entregues.length}) {verEntregues ? "▴" : "▾"}</button>
+          <button className="text-[14px] font-extrabold" onClick={() => setVerEntregues((v) => !v)} aria-expanded={verEntregues}>Entregues ({d.entregues.length}) {verEntregues ? "▴" : "▾"}</button>
           {verEntregues && (
             <ul className="mt-2 space-y-1">
-              {d.entregues.map((c) => <li key={c.id} className="text-[12.5px]"><span className="text-green-700 dark:text-green-400">✓</span> {c.descricao} <span className="text-muted-foreground">· {data(c.entregueEm)}</span></li>)}
+              {d.entregues.map((c) => <li key={c.id} className="text-[12px]"><span className="text-green-700 dark:text-green-400">✓</span> {c.descricao} <span className="text-muted-foreground">· {data(c.entregueEm)}</span></li>)}
             </ul>
           )}
         </section>
@@ -136,7 +136,7 @@ export function AbaCombinados({ oportunidadeId, onAtividade }: { oportunidadeId:
 
       {d.analises.length > 0 && (
         <section aria-label="Leituras do agente">
-          <h3 className="mb-2 text-[13px] font-extrabold">O que o agente leu</h3>
+          <h3 className="mb-2 text-[14px] font-extrabold">O que o agente leu</h3>
           <ul className="space-y-1.5">
             {d.analises.map((a) => (
               <li key={a.id} className="text-[12px]">
@@ -188,7 +188,7 @@ function FormCombinado({ titulo, inicial, onFechar, onSalvar }: { titulo: string
             : <label className="block"><span className={rotulo}>Pilar do plano</span><select value={f.pilar} onChange={(e) => setF({ ...f, pilar: e.target.value })} className={campo}><option value="">—</option>{PILARES.map((p) => <option key={p} value={p}>{ROTULO_PILAR[p]}</option>)}</select></label>}
         </div>
         <p className="text-[12px] text-muted-foreground">Ao salvar: com a venda fechada vira cartão da entrega; antes disso, tarefa. Reunião com data vai para a agenda.</p>
-        {erro && <p role="alert" className="text-[13px] font-semibold text-destructive">{erro}</p>}
+        {erro && <p role="alert" className="text-[14px] font-semibold text-destructive">{erro}</p>}
         <div className="flex justify-end gap-2"><button type="button" className={botaoSecundario} onClick={onFechar}>Cancelar</button><button type="submit" className={botaoPrimario} disabled={salvando || f.descricao.trim().length < 3}>{salvando ? "Salvando…" : "Salvar"}</button></div>
       </form>
     </Dialogo>
@@ -211,7 +211,7 @@ function FormAnalisar({ oportunidadeId, onFechar, onEnviado }: { oportunidadeId:
         <select value={fonte} onChange={(e) => setFonte(e.target.value)} className={campo} aria-label="O que é o texto"><option value="REUNIAO">Transcrição de reunião (Google Meet, gravação…)</option><option value="TEXTO">Outro texto (e-mail, anotação, ata)</option></select>
         <textarea required rows={12} minLength={20} maxLength={200000} value={texto} onChange={(e) => setTexto(e.target.value)} className={campo} placeholder="Cole aqui a transcrição. O agente lista o que ficou combinado, com prazo e responsável, para você aceitar." />
         <p className="text-[12px] text-muted-foreground">No Google Meet, a transcrição fica no Google Drive do organizador (pasta Meet Recordings): abra o documento, copie tudo e cole aqui.</p>
-        {erro && <p role="alert" className="text-[13px] font-semibold text-destructive">{erro}</p>}
+        {erro && <p role="alert" className="text-[14px] font-semibold text-destructive">{erro}</p>}
         <div className="flex justify-end gap-2"><button type="button" className={botaoSecundario} onClick={onFechar}>Cancelar</button><button type="submit" className={botaoPrimario} disabled={enviando || texto.trim().length < 20}>{enviando ? "Enviando…" : "Analisar"}</button></div>
       </form>
     </Dialogo>

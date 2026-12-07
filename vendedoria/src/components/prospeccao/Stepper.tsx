@@ -51,7 +51,7 @@ export function Stepper({ resumo, navegar }: { resumo: Resumo | null; navegar: N
                   <span className="block text-base font-semibold leading-none text-foreground">
                     {resumo ? fmtNum(n) : "–"}
                   </span>
-                  <span className="block text-[11px] text-muted-foreground mt-0.5 whitespace-nowrap">{e.label}</span>
+                  <span className="block text-[12px] text-muted-foreground mt-0.5 whitespace-nowrap">{e.label}</span>
                 </span>
               </button>
               {i < ETAPAS.length - 1 && <ChevronRight className="w-4 h-4 text-muted-foreground/50 shrink-0" />}

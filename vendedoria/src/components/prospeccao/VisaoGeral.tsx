@@ -151,7 +151,7 @@ export function VisaoGeral({ resumo, navegar, novaBusca }: {
               ["Abordar", "As aprovadas recebem o template no WhatsApp com cadência anti-bloqueio; o agente SDR continua a conversa."],
             ].map(([t, d], i) => (
               <li key={t} className="flex gap-2">
-                <span className="w-5 h-5 rounded-full bg-muted text-foreground text-[10px] font-bold flex items-center justify-center shrink-0">{i + 1}</span>
+                <span className="w-5 h-5 rounded-full bg-muted text-foreground text-[12px] font-bold flex items-center justify-center shrink-0">{i + 1}</span>
                 <span><strong className="text-foreground">{t}.</strong> {d}</span>
               </li>
             ))}
@@ -167,10 +167,10 @@ function Kpi({ icon, label, valor, sub }: { icon: React.ReactNode; label: string
     <div className="rounded-lg border border-border bg-card p-3">
       <div className="flex items-center gap-1.5 text-muted-foreground">
         {icon}
-        <span className="text-[11px] font-medium">{label}</span>
+        <span className="text-[12px] font-medium">{label}</span>
       </div>
       <p className="text-2xl font-bold text-foreground mt-1">{valor}</p>
-      {sub && <p className="text-[11px] text-muted-foreground">{sub}</p>}
+      {sub && <p className="text-[12px] text-muted-foreground">{sub}</p>}
     </div>
   );
 }

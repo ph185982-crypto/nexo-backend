@@ -183,8 +183,8 @@ function AgendaTab() {
               >
                 <Clock className="w-3.5 h-3.5 mb-1 opacity-70" />
                 {h}
-                {st === "done" && <span className="text-[10px] mt-0.5">✓ enviado</span>}
-                {st === "next" && <span className="text-[10px] mt-0.5">● agora</span>}
+                {st === "done" && <span className="text-[12px] mt-0.5">✓ enviado</span>}
+                {st === "next" && <span className="text-[12px] mt-0.5">● agora</span>}
               </div>
             );
           })}

@@ -47,7 +47,7 @@ const ETAPA_COLORS: Record<string, string> = {
   NOVO: "bg-muted-foreground/40",
   PRODUTO_IDENTIFICADO: "bg-blue-400",
   NEGOCIANDO: "bg-amber-400",
-  COLETANDO_DADOS: "bg-orange-400",
+  COLETANDO_DADOS: "bg-aviso",
   PEDIDO_CONFIRMADO: "bg-primary",
   PERDIDO: "bg-red-400",
 };
@@ -99,7 +99,7 @@ function BarChart({ data, color = "bg-primary" }: {
               />
             )}
           </div>
-          <span className="text-[9px] text-muted-foreground truncate w-full text-center">
+          <span className="text-[12px] text-muted-foreground truncate w-full text-center">
             {d.label}
           </span>
         </div>
@@ -195,7 +195,7 @@ function TabConversao({ data }: { data: DashboardData }) {
                   className={cn("h-full rounded-full transition-all flex items-center justify-end pr-2", ETAPA_COLORS[etapa] ?? "bg-muted-foreground/40")}
                   style={{ width: total > 0 ? `${Math.max((count / total) * 100, 3)}%` : "3%" }}
                 >
-                  {count > 0 && <span className="text-[10px] text-white font-bold">{count}</span>}
+                  {count > 0 && <span className="text-[12px] text-white font-bold">{count}</span>}
                 </div>
               </div>
               <span className="text-xs font-mono w-8 text-right text-muted-foreground">{count}</span>
@@ -416,7 +416,7 @@ function TabFollowup({ orgId }: { orgId: string }) {
                       day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit",
                     })}
                   </p>
-                  <p className="text-[10px] text-muted-foreground">{ETAPA_LABELS[r.etapa] ?? r.etapa}</p>
+                  <p className="text-[12px] text-muted-foreground">{ETAPA_LABELS[r.etapa] ?? r.etapa}</p>
                 </div>
               </div>
             );

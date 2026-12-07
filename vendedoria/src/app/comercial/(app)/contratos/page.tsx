@@ -97,11 +97,11 @@ function Contratos() {
             <h1 className="text-[20px] font-extrabold">Contratos</h1>
             <p className="text-[12px] text-muted-foreground">Gerados aqui e enviados pela ClickSign. Assinado, a oportunidade é ganha e a Central é avisada.</p>
           </div>
-          <button onClick={() => { setResultado(null); setNovo({}); }} className="rounded-md bg-laranja px-4 py-2.5 text-[13px] font-extrabold text-marinho hover:bg-laranja/90">Novo contrato</button>
+          <button onClick={() => { setResultado(null); setNovo({}); }} className="rounded-md bg-laranja px-4 py-2.5 text-[14px] font-extrabold text-marinho hover:bg-laranja/90">Novo contrato</button>
         </header>
         <div className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-3 sm:px-6">
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar por empresa, CNPJ ou representante" aria-label="Buscar contratos"
-            className="w-full rounded-md border border-border bg-card px-3 py-2 text-[13px] sm:w-[300px]" />
+            className="w-full rounded-md border border-border bg-card px-3 py-2 text-[14px] sm:w-[300px]" />
           <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Filtrar contratos">
             {FILTROS.map(([v, r]) => (
               <button key={v} role="tab" aria-selected={status === v} onClick={() => setStatus(v)}
@@ -110,13 +110,13 @@ function Contratos() {
           </div>
         </div>
         {conta && !conta.ok && (
-          <p role="status" className="mx-4 mt-3 rounded-md border border-destructive px-3 py-2 text-[12.5px] font-semibold text-destructive sm:mx-6">ClickSign indisponível: {conta.mensagem}. Dá para gerar o PDF; o envio volta quando o servidor estiver configurado.</p>
+          <p role="status" className="mx-4 mt-3 rounded-md border border-destructive px-3 py-2 text-[12px] font-semibold text-destructive sm:mx-6">ClickSign indisponível: {conta.mensagem}. Dá para gerar o PDF; o envio volta quando o servidor estiver configurado.</p>
         )}
         {resultado?.erroEnvio && (
-          <p role="alert" className="mx-4 mt-3 rounded-md border border-destructive px-3 py-2 text-[12.5px] font-semibold text-destructive sm:mx-6">Contrato salvo, mas o envio falhou: {resultado.erroEnvio}</p>
+          <p role="alert" className="mx-4 mt-3 rounded-md border border-destructive px-3 py-2 text-[12px] font-semibold text-destructive sm:mx-6">Contrato salvo, mas o envio falhou: {resultado.erroEnvio}</p>
         )}
         <div className="px-4 py-4 sm:px-6">
-          {lista === null && <p className="text-[13px] text-muted-foreground">Carregando…</p>}
+          {lista === null && <p className="text-[14px] text-muted-foreground">Carregando…</p>}
           {lista?.length === 0 && (
             <div className="rounded-md border border-dashed border-border bg-card px-4 py-8 text-center">
               <p className="text-[14px] font-semibold">Nenhum contrato aqui.</p>
@@ -160,5 +160,5 @@ function Contratos() {
 }
 
 export default function ContratosPage() {
-  return <Suspense fallback={<p className="p-6 text-[13px] text-muted-foreground">Carregando…</p>}><Contratos /></Suspense>;
+  return <Suspense fallback={<p className="p-6 text-[14px] text-muted-foreground">Carregando…</p>}><Contratos /></Suspense>;
 }

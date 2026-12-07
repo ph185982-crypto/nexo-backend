@@ -134,7 +134,7 @@ export function OverviewTab() {
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
           <h2 className="text-lg font-semibold text-foreground">{data.periodo.label}</h2>
           {data.competencia.ehMesAtual && (
-            <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-primary/10 text-primary">Competência atual</span>
+            <span className="text-[12px] font-semibold px-2 py-0.5 rounded-full bg-primary/10 text-primary">Competência atual</span>
           )}
           <span className="text-xs text-muted-foreground">Comparando com {rotAnt} · {escopoNome}</span>
         </div>
@@ -241,7 +241,7 @@ export function OverviewTab() {
           </CardTitle>
           <div className="text-right">
             <span className="text-lg font-semibold text-green-700 dark:text-green-400">{BRL.format(rp.total)}</span>
-            <span className="block text-[11px] text-muted-foreground">a receber neste período</span>
+            <span className="block text-[12px] text-muted-foreground">a receber neste período</span>
           </div>
         </CardHeader>
         <CardContent className="space-y-3">
@@ -249,7 +249,7 @@ export function OverviewTab() {
             <div className="flex flex-wrap gap-x-5 gap-y-1 text-xs text-muted-foreground">
               <span>Previsto: <strong className="text-foreground">{BRL.format(previstoTotal)}</strong></span>
               <span>Já recebido: <strong className="text-green-700 dark:text-green-400">{BRL.format(rp.recebido)}</strong></span>
-              <span>Falta: <strong className="text-orange-700 dark:text-orange-400">{BRL.format(rp.total)}</strong></span>
+              <span>Falta: <strong className="text-aviso-texto">{BRL.format(rp.total)}</strong></span>
               {rp.perdidas.quantidade > 0 && <span>Perdido: <strong className="text-red-600 dark:text-red-400">{BRL.format(rp.perdidas.total)}</strong></span>}
             </div>
           )}
@@ -390,7 +390,7 @@ function BlocoCard({ titulo, icone, b, rotAnt, ativo, onClick }: {
       <CardContent className="p-4 space-y-3">
         <button onClick={onClick} className="w-full flex items-center justify-between text-left" title="Filtrar a tela por este negócio">
           <span className="flex items-center gap-2 text-sm font-semibold text-foreground">{icone}{titulo}</span>
-          <span className="text-[11px] text-muted-foreground">{ativo ? "filtrando — clique p/ limpar" : "clique p/ filtrar"}</span>
+          <span className="text-[12px] text-muted-foreground">{ativo ? "filtrando — clique p/ limpar" : "clique p/ filtrar"}</span>
         </button>
         <div className="grid grid-cols-3 gap-2">
           <Mini titulo="Receitas" v={b.receitas} cor="text-green-700 dark:text-green-400" pct={b.variacao.receitas} rot={rotAnt} />
@@ -399,7 +399,7 @@ function BlocoCard({ titulo, icone, b, rotAnt, ativo, onClick }: {
         </div>
         {(b.previsto.abertas > 0 || b.previsto.perdidas > 0) && (
           <p className="text-xs text-muted-foreground border-t border-border pt-2">
-            A receber: <strong className="text-orange-700 dark:text-orange-400">{BRL.format(b.previsto.abertas)}</strong>
+            A receber: <strong className="text-aviso-texto">{BRL.format(b.previsto.abertas)}</strong>
             {b.previsto.perdidas > 0 && <> · Perdido: <strong className="text-red-600 dark:text-red-400">{BRL.format(b.previsto.perdidas)}</strong></>}
           </p>
         )}
@@ -411,7 +411,7 @@ function BlocoCard({ titulo, icone, b, rotAnt, ativo, onClick }: {
 function Mini({ titulo, v, cor, pct, rot, inv }: { titulo: string; v: number; cor: string; pct: number | null; rot: string; inv?: boolean }) {
   return (
     <div className="min-w-0">
-      <p className="text-[11px] text-muted-foreground">{titulo}</p>
+      <p className="text-[12px] text-muted-foreground">{titulo}</p>
       <p className={cn("text-sm sm:text-base font-semibold truncate", cor)}>{BRL.format(v)}</p>
       <VariacaoBadge pct={pct} rotulo={rot} invertColor={inv} />
     </div>

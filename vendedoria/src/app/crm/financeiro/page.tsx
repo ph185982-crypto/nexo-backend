@@ -58,7 +58,7 @@ export default function FinanceiroPage() {
   return (
     <div className="flex flex-col h-full">
       {/* Tab bar */}
-      <div className="border-b border-border bg-card/50 backdrop-blur-sm sticky top-0 z-10">
+      <div className="border-b border-border bg-card sticky top-0 z-10">
         <div className="flex overflow-x-auto scrollbar-hide px-4 gap-1">
           {tabs.map((tab) => {
             const Icon = tab.icon;

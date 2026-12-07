@@ -76,11 +76,11 @@ export function ProjecaoTab() {
                 <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
                 <XAxis
                   dataKey="dataLabel"
-                  tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 11 }}
+                  tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 12 }}
                   interval="preserveStartEnd"
                 />
                 <YAxis
-                  tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 11 }}
+                  tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 12 }}
                   tickFormatter={(v) => `R$${(v / 1000).toFixed(0)}k`}
                 />
                 <Tooltip
@@ -140,12 +140,12 @@ export function ProjecaoTab() {
         <Card>
           <CardContent className="p-5">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-full bg-orange-500/10 flex items-center justify-center">
-                <TrendingDown className="w-5 h-5 text-orange-700 dark:text-orange-400" />
+              <div className="w-10 h-10 rounded-full bg-aviso/15 flex items-center justify-center">
+                <TrendingDown className="w-5 h-5 text-aviso-texto" />
               </div>
               <div>
                 <p className="text-sm text-muted-foreground">Burn Rate Diario</p>
-                <p className="text-xl font-bold text-orange-700 dark:text-orange-400">
+                <p className="text-xl font-bold text-aviso-texto">
                   {BRL.format(data.burn_rate)}
                 </p>
               </div>

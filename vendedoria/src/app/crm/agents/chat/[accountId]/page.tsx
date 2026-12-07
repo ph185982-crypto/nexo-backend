@@ -169,7 +169,7 @@ function MessageBubble({ message }: { message: Message }) {
           );
         })() : <p className="whitespace-pre-wrap break-words">{message.content}</p>}
         <div className={cn("flex items-center gap-1 mt-1", isSent ? "justify-end" : "justify-start")}>
-          <span className="text-[10px] text-muted-foreground">{formatTime(message.sentAt)}</span>
+          <span className="text-[12px] text-muted-foreground">{formatTime(message.sentAt)}</span>
           {isSent && (
             message.status === "READ"
               ? <CheckCheck className="w-3 h-3 text-blue-600 dark:text-blue-400" />
@@ -341,7 +341,7 @@ export default function ChatPage() {
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
                   <DropdownMenuItem>Reportar Problema</DropdownMenuItem>
-                  <DropdownMenuItem className="text-orange-700 dark:text-orange-400">Encerrar Lead</DropdownMenuItem>
+                  <DropdownMenuItem className="text-aviso-texto">Encerrar Lead</DropdownMenuItem>
                   <DropdownMenuItem className="text-destructive">Bloquear Lead</DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>

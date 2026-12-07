@@ -266,7 +266,7 @@ function PedidoCard({
       )}
 
       {/* Data */}
-      <p className="text-[10px] text-muted-foreground">
+      <p className="text-[12px] text-muted-foreground">
         {new Date(pedido.criadoEm).toLocaleString("pt-BR", {
           day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit",
         })}

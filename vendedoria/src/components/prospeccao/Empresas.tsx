@@ -335,8 +335,8 @@ function SinaisCompactos({ e }: { e: EmpresaResumo }) {
   return (
     <span className="inline-flex gap-1">
       {item(e.temSite ?? (e.website ? true : null), "Site", <Globe className="w-3 h-3" />)}
-      {item(e.temAnuncioAtivo, "Anúncio ativo", <span className="text-[9px] font-bold">AD</span>)}
-      {item(e.instagramAtivo, "Instagram ativo", <span className="text-[9px] font-bold">IG</span>)}
+      {item(e.temAnuncioAtivo, "Anúncio ativo", <span className="text-[12px] font-bold">AD</span>)}
+      {item(e.instagramAtivo, "Instagram ativo", <span className="text-[12px] font-bold">IG</span>)}
     </span>
   );
 }

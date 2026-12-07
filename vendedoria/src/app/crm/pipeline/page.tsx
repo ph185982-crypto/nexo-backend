@@ -13,7 +13,7 @@ const ETAPAS = [
   { id: "NOVO",                label: "Novo",            color: "border-t-muted-foreground" },
   { id: "PRODUTO_IDENTIFICADO",label: "Qualificando",    color: "border-t-primary" },
   { id: "NEGOCIANDO",          label: "Negociando",      color: "border-t-laranja" },
-  { id: "COLETANDO_DADOS",     label: "Coletando dados", color: "border-t-orange-300" },
+  { id: "COLETANDO_DADOS",     label: "Coletando dados", color: "border-t-aviso" },
   { id: "PEDIDO_CONFIRMADO",   label: "Confirmado",      color: "border-t-green-500" },
   { id: "PERDIDO",             label: "Perdido",         color: "border-t-red-500" },
 ] as const;
@@ -120,7 +120,7 @@ export default function PipelinePage() {
                     <span className="text-xs font-bold bg-muted text-muted-foreground rounded-full px-2 py-0.5">{colLeads.length}</span>
                   </div>
                   {colLeads.length > 0 && (
-                    <p className="text-[11px] text-muted-foreground mt-0.5">
+                    <p className="text-[12px] text-muted-foreground mt-0.5">
                       R$ {(valor).toLocaleString("pt-BR", { minimumFractionDigits: 2 })}
                     </p>
                   )}
@@ -155,17 +155,17 @@ export default function PipelinePage() {
                         </div>
 
                         {produto && (
-                          <span className="inline-block text-[10px] px-1.5 py-0.5 rounded-full bg-secondary text-primary font-medium mb-1">
+                          <span className="inline-block text-[12px] px-1.5 py-0.5 rounded-full bg-secondary text-primary font-medium mb-1">
                             🔧 {produto.replace("_", " ")}
                           </span>
                         )}
 
                         <div className="flex items-center gap-2 mt-1">
-                          <span className={cn("text-[10px] flex items-center gap-0.5", stale ? "text-red-600 font-semibold" : "text-muted-foreground")}>
+                          <span className={cn("text-[12px] flex items-center gap-0.5", stale ? "text-red-600 font-semibold" : "text-muted-foreground")}>
                             ⏱ {timeAgo(conv?.lastMessageAt ?? null)}
                           </span>
-                          {conv?.localizacaoRecebida && <span className="text-[10px] text-primary">📍</span>}
-                          {conv?.humanTakeover && <span className="text-[10px] text-blue-600">👤</span>}
+                          {conv?.localizacaoRecebida && <span className="text-[12px] text-primary">📍</span>}
+                          {conv?.humanTakeover && <span className="text-[12px] text-blue-600">👤</span>}
                         </div>
                       </div>
                     );

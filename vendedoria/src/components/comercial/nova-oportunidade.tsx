@@ -40,7 +40,7 @@ export function NovaOportunidade({ funilId, onFechar, onCriada }: { funilId: str
           <label className="block"><span className="mb-1 block text-[12px] font-semibold text-muted-foreground">Valor (R$)</span>
             <input value={valorUnico} onChange={(e) => setValorUnico(e.target.value)} inputMode="decimal" className={campo} /></label>
         </div>
-        {erro && <p role="alert" className="text-[13px] font-semibold text-destructive">{erro}</p>}
+        {erro && <p role="alert" className="text-[14px] font-semibold text-destructive">{erro}</p>}
         <div className="flex justify-end gap-2 pt-2">
           <button type="button" className={botaoSecundario} onClick={onFechar}>Cancelar</button>
           <button type="submit" className={botaoPrimario} disabled={salvando || !nome.trim() || !contatoNome.trim()}>{salvando ? "Criando…" : "Criar"}</button>

@@ -31,8 +31,8 @@ export function AbaConversa({ oportunidadeId }: { oportunidadeId: string }) {
         {msgs?.length === 0 && <li className="text-[12px] text-muted-foreground">Nenhuma mensagem ainda.</li>}
         {msgs?.map((m) => (
           <li key={m.id} className={`max-w-[85%] rounded-md px-3 py-2 ${m.deMim ? "ml-auto bg-secondary" : "border border-border bg-background"}`}>
-            <p className="text-[11px] font-semibold text-muted-foreground">{m.autor} · {dataHora(m.enviadaEm)}{m.origem === "ARQUIVO" ? " · importada" : ""}</p>
-            <p className="whitespace-pre-wrap text-[13px]">{m.texto}</p>
+            <p className="text-[12px] font-semibold text-muted-foreground">{m.autor} · {dataHora(m.enviadaEm)}{m.origem === "ARQUIVO" ? " · importada" : ""}</p>
+            <p className="whitespace-pre-wrap text-[14px]">{m.texto}</p>
           </li>
         ))}
       </ol>

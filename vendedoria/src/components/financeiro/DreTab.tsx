@@ -34,7 +34,7 @@ const TOOLTIP_STYLE = {
 } as const;
 const CORES = ["#6366f1", "#8b5cf6", "#ec4899", "#f43f5e", "#f97316", "#eab308", "#22c55e", "#06b6d4", "#64748b", "#a855f7"];
 const CHAVE_ESCOPO = "financeiro.dre.escopo";
-const TICK = { fill: "hsl(var(--muted-foreground))", fontSize: 11 } as const;
+const TICK = { fill: "hsl(var(--muted-foreground))", fontSize: 12 } as const;
 
 type Modo = "realizado" | "projetado";
 
@@ -184,7 +184,7 @@ export function DreTab() {
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
           <h2 className="text-lg font-semibold text-foreground">DRE — {data.periodo.label}</h2>
           {data.competencia.ehMesAtual && (
-            <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-primary/10 text-primary">Competência atual</span>
+            <span className="text-[12px] font-semibold px-2 py-0.5 rounded-full bg-primary/10 text-primary">Competência atual</span>
           )}
           <span className="text-xs text-muted-foreground">Comparando com {rotAnt} · {escopoNome}</span>
         </div>
@@ -381,7 +381,7 @@ function TabelaDre({ dre, anterior, porGrupo, rotAtual, rotAnt, comparar, ocupad
                       </span>
                     </button>
                     {margem !== undefined && margem !== null && (
-                      <span className="ml-2 text-[11px] font-normal text-muted-foreground">margem {fmtPct(margem)}</span>
+                      <span className="ml-2 text-[12px] font-normal text-muted-foreground">margem {fmtPct(margem)}</span>
                     )}
                   </td>
                   <td className={cn("py-2 text-right tabular-nums", total ? (v < 0 ? "font-semibold text-red-600 dark:text-red-400" : "font-semibold text-foreground") : "text-foreground")}>
@@ -426,8 +426,8 @@ function TabelaDre({ dre, anterior, porGrupo, rotAtual, rotAnt, comparar, ocupad
                                   {abertoCat ? <ChevronDown className="w-3 h-3 shrink-0" /> : <ChevronRight className="w-3 h-3 shrink-0" />}
                                   {it.categoria}
                                 </button>
-                                {it.previsto && <Badge variant="warning" className="ml-1.5 text-[10px] py-0">previsto</Badge>}
-                                <span className="ml-1.5 text-[10px] opacity-70">{it.quantidade} lanç.</span>
+                                {it.previsto && <Badge variant="warning" className="ml-1.5 text-[12px] py-0">previsto</Badge>}
+                                <span className="ml-1.5 text-[12px] opacity-70">{it.quantidade} lanç.</span>
                               </td>
                               <td className="py-1 text-right tabular-nums text-muted-foreground">{BRL.format(it.total)}</td>
                               <td className="py-1 pl-3 text-right tabular-nums text-muted-foreground">{fmtPct(analiseVertical(it.total, dre.receitaLiquida))}</td>
@@ -470,20 +470,20 @@ function LinhaLancamento({ l, grupo, recuo, cols, ocupado, onMover }: {
 }) {
   const tipo = grupoInfo(grupo).tipo;
   return (
-    <tr className="border-b border-border/30 text-[11px] bg-muted/10">
+    <tr className="border-b border-border/30 text-[12px] bg-muted/10">
       <td colSpan={cols} className={cn("py-1 pr-2", recuo)}>
         <div className="flex items-center justify-between gap-3">
           <span className="min-w-0 flex-1 text-foreground/80">
             {l.descricao}
             {l.data && <span className="ml-1.5 text-muted-foreground">{fmtDataCurta(l.data)}</span>}
             <span className="ml-1.5 tabular-nums text-muted-foreground">{BRL.format(l.valor)}</span>
-            <span className="ml-1.5 text-[10px] text-muted-foreground/70">{ORIGEM_LABEL[l.origem]}</span>
+            <span className="ml-1.5 text-[12px] text-muted-foreground/70">{ORIGEM_LABEL[l.origem]}</span>
           </span>
           {l.id && !l.previsto && (
             <span className="flex items-center gap-1.5 shrink-0">
               {ocupado && <Loader2 className="w-3 h-3 animate-spin text-muted-foreground" />}
               <select
-                className="h-7 w-[200px] rounded-md border border-input bg-background px-1.5 text-[11px] text-foreground outline-none focus:border-primary"
+                className="h-7 w-[200px] rounded-md border border-input bg-background px-1.5 text-[12px] text-foreground outline-none focus:border-primary"
                 value={grupo}
                 disabled={ocupado}
                 aria-label={`Mover ${l.descricao} para outra linha da DRE`}
@@ -493,7 +493,7 @@ function LinhaLancamento({ l, grupo, recuo, cols, ocupado, onMover }: {
               </select>
               {l.origem === "lancamento" && (
                 <button type="button" disabled={ocupado} onClick={() => onMover(l, null)} title="Voltar para a regra automática"
-                  className="inline-flex items-center gap-0.5 text-[10px] text-primary hover:underline">
+                  className="inline-flex items-center gap-0.5 text-[12px] text-primary hover:underline">
                   <RotateCcw className="w-3 h-3" /> automático
                 </button>
               )}
@@ -627,9 +627,9 @@ function AcumuladoCard({ a }: { a: RelatorioDre["acumuladoAno"] }) {
 function MiniValor({ label, v, cor, sub }: { label: string; v: number; cor: string; sub?: string }) {
   return (
     <div className="min-w-0">
-      <p className="text-[11px] text-muted-foreground">{label}</p>
+      <p className="text-[12px] text-muted-foreground">{label}</p>
       <p className={cn("text-sm sm:text-base font-semibold truncate", cor)}>{BRL.format(v)}</p>
-      {sub && <p className="text-[11px] text-muted-foreground">{sub}</p>}
+      {sub && <p className="text-[12px] text-muted-foreground">{sub}</p>}
     </div>
   );
 }
@@ -693,7 +693,7 @@ function ClassificacaoCard({ itens, manuais, ocupado, onChange }: {
                   return (
                     <tr key={`${it.tipo}|${it.chave}`} className="border-b border-border/60 last:border-0">
                       <td className="py-1.5">
-                        <Badge variant={it.tipo === "receita" ? "success" : "destructive"} className="text-[10px]">{it.tipo === "receita" ? "Receita" : "Despesa"}</Badge>
+                        <Badge variant={it.tipo === "receita" ? "success" : "destructive"} className="text-[12px]">{it.tipo === "receita" ? "Receita" : "Despesa"}</Badge>
                       </td>
                       <td className="py-1.5 text-foreground">{it.categoria}</td>
                       <td className="py-1.5 text-right tabular-nums text-muted-foreground">{it.quantidade}</td>
@@ -719,7 +719,7 @@ function ClassificacaoCard({ itens, manuais, ocupado, onChange }: {
                             <RotateCcw className="w-3 h-3" /> Padrão
                           </Button>
                         ) : (
-                          <span className="text-[11px] text-muted-foreground">padrão</span>
+                          <span className="text-[12px] text-muted-foreground">padrão</span>
                         )}
                       </td>
                     </tr>

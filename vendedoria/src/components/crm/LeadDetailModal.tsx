@@ -228,7 +228,7 @@ export function LeadDetailModal({ lead, open, onClose, onOpenChat }: LeadDetailM
                       <AlertTriangle className="w-4 h-4 mr-2" />
                       Reportar Problema
                     </DropdownMenuItem>
-                    <DropdownMenuItem onClick={handleClose} className="text-orange-700 dark:text-orange-400">
+                    <DropdownMenuItem onClick={handleClose} className="text-aviso-texto">
                       <X className="w-4 h-4 mr-2" />
                       Encerrar Lead
                     </DropdownMenuItem>
@@ -282,7 +282,7 @@ export function LeadDetailModal({ lead, open, onClose, onOpenChat }: LeadDetailM
                   <span className="flex items-center gap-1.5">
                     Conversas
                     {conversations.length > 0 && (
-                      <span className="bg-primary text-primary-foreground text-[10px] w-4 h-4 rounded-full flex items-center justify-center">
+                      <span className="bg-primary text-primary-foreground text-[12px] w-4 h-4 rounded-full flex items-center justify-center">
                         {conversations.length}
                       </span>
                     )}
@@ -292,7 +292,7 @@ export function LeadDetailModal({ lead, open, onClose, onOpenChat }: LeadDetailM
                   <span className="flex items-center gap-1.5">
                     Feedback
                     {notes.length > 0 && (
-                      <span className="bg-primary text-primary-foreground text-[10px] w-4 h-4 rounded-full flex items-center justify-center">
+                      <span className="bg-primary text-primary-foreground text-[12px] w-4 h-4 rounded-full flex items-center justify-center">
                         {notes.length}
                       </span>
                     )}
@@ -506,7 +506,7 @@ export function LeadDetailModal({ lead, open, onClose, onOpenChat }: LeadDetailM
                             )}
                             <Badge
                               variant={conv.isActive ? "success" : "muted"}
-                              className="mt-1 text-[10px] px-1.5 py-0"
+                              className="mt-1 text-[12px] px-1.5 py-0"
                             >
                               {conv.isActive ? "Ativo" : "Encerrado"}
                             </Badge>
@@ -518,7 +518,7 @@ export function LeadDetailModal({ lead, open, onClose, onOpenChat }: LeadDetailM
                             {conv.tags.map((tag) => (
                               <span
                                 key={tag.id}
-                                className="px-1.5 py-0.5 rounded-full text-[10px] font-medium text-white"
+                                className="px-1.5 py-0.5 rounded-full text-[12px] font-medium text-white"
                                 style={{ backgroundColor: tag.color }}
                               >
                                 {tag.name}

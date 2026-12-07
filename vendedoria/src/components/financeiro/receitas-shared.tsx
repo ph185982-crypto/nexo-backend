@@ -67,7 +67,7 @@ export function StatusReceitaBadge({ r }: { r: Pick<ReceitaItem, "status" | "atr
 export function ParcelaChip({ r }: { r: Pick<ReceitaItem, "parcela_numero" | "parcelas_total"> }) {
   if (!r.parcela_numero) return null;
   return (
-    <span className="ml-2 inline-flex items-center rounded-md bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
+    <span className="ml-2 inline-flex items-center rounded-md bg-muted px-1.5 py-0.5 text-[12px] font-medium text-muted-foreground">
       {r.parcela_numero}{r.parcelas_total ? `/${r.parcelas_total}` : ""}
     </span>
   );

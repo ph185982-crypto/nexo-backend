@@ -1,14 +1,14 @@
 import type { Metadata, Viewport } from "next";
-import { Plus_Jakarta_Sans } from "next/font/google";
-import "@/styles/avanteza-tokens.css"; // cópia do kit Avanteza (tokens do vidro, claro e escuro)
+import { Manrope } from "next/font/google";
+import "@/styles/avanteza-tokens.css"; // cópia do kit Avanteza (tokens únicos da plataforma, claro e escuro)
 import "./globals.css";
 import { ApolloProvider } from "@/lib/graphql/ApolloProvider";
 import { InstallBanner } from "@/components/pwa/InstallBanner";
 import { ativo } from "@/lib/zona-comercial";
 import { THEME_INIT_SCRIPT, SIDEBAR_INIT_SCRIPT, THEME_COLORS } from "@/lib/theme/tema";
 
-// Visual "vidro" da plataforma Avanteza (kit): Plus Jakarta Sans em tudo, como na Central.
-const jakarta = Plus_Jakarta_Sans({ subsets: ["latin"], weight: ["400", "500", "600", "700", "800"], variable: "--font-jakarta", display: "swap" });
+// Visual plano da plataforma Avanteza (kit, etapa 6): Manrope em tudo, como na Central.
+const manrope = Manrope({ subsets: ["latin"], weight: ["400", "500", "600", "700", "800"], variable: "--font-manrope", display: "swap" });
 
 export const metadata: Metadata = {
   title: "Vendedor IA · Avanteza",
@@ -45,7 +45,7 @@ export default function RootLayout({
   return (
     <html
       lang="pt-BR"
-      className={jakarta.variable}
+      className={manrope.variable}
       suppressHydrationWarning
     >
       <head>

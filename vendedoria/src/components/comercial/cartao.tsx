@@ -11,9 +11,9 @@ function Indicador({ dias, titulo, avaliar }: { dias: number; titulo: string; av
   return (
     <span
       title={titulo}
-      className={`flex items-center gap-1 text-[11px] ${nivel === "ok" ? "font-semibold text-muted-foreground" : nivel === "critico" ? "font-bold text-destructive" : "font-bold text-foreground"}`}
+      className={`flex items-center gap-1 text-[12px] ${nivel === "ok" ? "font-semibold text-muted-foreground" : nivel === "critico" ? "font-bold text-destructive" : "font-bold text-foreground"}`}
     >
-      {nivel !== "ok" && <i className={`inline-block h-2 w-2 rounded-full ${nivel === "critico" ? "bg-destructive" : "bg-laranja"}`} aria-hidden />}
+      {nivel !== "ok" && <i className={`inline-block h-2 w-2 rounded-full ${nivel === "critico" ? "bg-destructive" : "bg-aviso"}`} aria-hidden />}
       {dias}d
     </span>
   );
@@ -32,15 +32,15 @@ export function Cartao({ c, selecionado, onAbrir, sobreposto, avisarSemProxima =
     >
       {c.tags.length > 0 && (
         <div className="mb-2 flex flex-wrap gap-1">
-          {c.tags.slice(0, 3).map((t) => <span key={t} className="rounded-full bg-secondary px-2 py-0.5 text-[10px] font-semibold text-foreground">#{t}</span>)}
+          {c.tags.slice(0, 3).map((t) => <span key={t} className="rounded-full bg-secondary px-2 py-0.5 text-[12px] font-semibold text-foreground">#{t}</span>)}
         </div>
       )}
       <div className="flex items-start justify-between gap-2">
-        <p className="text-[13px] font-semibold leading-tight">{c.nome}</p>
-        {aberta && avisarSemProxima && !c.proximaAtividade && <span title="Nenhuma tarefa aberta nem compromisso futuro" className="flex-none whitespace-nowrap rounded-full bg-destructive px-2 py-1 text-[11px] font-bold leading-none text-destructive-foreground">Sem próxima atividade</span>}
+        <p className="text-[14px] font-semibold leading-tight">{c.nome}</p>
+        {aberta && avisarSemProxima && !c.proximaAtividade && <span title="Nenhuma tarefa aberta nem compromisso futuro" className="flex-none whitespace-nowrap rounded-full bg-destructive px-2 py-1 text-[12px] font-bold leading-none text-destructive-foreground">Sem próxima atividade</span>}
       </div>
       <p className="mb-2 mt-0.5 text-[12px] font-semibold text-foreground">{c.contato.nome}</p>
-      <p className="text-[11.5px] leading-[1.55] text-muted-foreground">
+      <p className="text-[12px] leading-[1.55] text-muted-foreground">
         {c.codigo}
         <br />
         Criada {data(c.criadoEm)}
@@ -49,10 +49,10 @@ export function Cartao({ c, selecionado, onAbrir, sobreposto, avisarSemProxima =
           : ` · Finaliza ${data(c.finalizaEm)}`)}
       </p>
       {aberta && c.proximaAtividade?.quando && (
-        <p className="mt-1 text-[11.5px] text-muted-foreground">Próxima: <span className={prazoTexto(c.proximaAtividade.quando).atrasada ? "font-bold text-destructive" : "font-semibold text-foreground"}>{prazoTexto(c.proximaAtividade.quando).texto}</span></p>
+        <p className="mt-1 text-[12px] text-muted-foreground">Próxima: <span className={prazoTexto(c.proximaAtividade.quando).atrasada ? "font-bold text-destructive" : "font-semibold text-foreground"}>{prazoTexto(c.proximaAtividade.quando).texto}</span></p>
       )}
       {!aberta && (
-        <p className="mt-1 truncate text-[11.5px] text-muted-foreground" title={c.motivoDetalhe ?? undefined}>
+        <p className="mt-1 truncate text-[12px] text-muted-foreground" title={c.motivoDetalhe ?? undefined}>
           {c.motivo ? `Motivo: ${c.motivo}` : "Sem motivo registrado"}
         </p>
       )}

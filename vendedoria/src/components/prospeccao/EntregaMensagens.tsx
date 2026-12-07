@@ -18,7 +18,7 @@ interface Entrega {
 function Num({ rotulo, valor, tom }: { rotulo: string; valor: string | number; tom?: string }) {
   return (
     <div className="rounded-lg border border-border px-3 py-2">
-      <p className="text-[11px] text-muted-foreground">{rotulo}</p>
+      <p className="text-[12px] text-muted-foreground">{rotulo}</p>
       <p className={`text-lg font-semibold ${tom ?? "text-foreground"}`}>{valor}</p>
     </div>
   );

@@ -174,7 +174,7 @@ export function WizardBusca({ orgId, editar, duplicar, onClose, onSalvo }: {
               </p>
               {SEGMENTOS_SUGERIDOS.map(([grupo, lista]) => (
                 <div key={grupo}>
-                  <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground mb-1.5">{grupo}</p>
+                  <p className="text-[12px] font-semibold uppercase tracking-wide text-muted-foreground mb-1.5">{grupo}</p>
                   <div className="flex flex-wrap gap-1.5">
                     {lista.map((s) => (
                       <button key={s} type="button" onClick={() => toggle(segmentos, setSegmentos, s)} className={chip(segmentos.includes(s))}>{s}</button>
@@ -254,7 +254,7 @@ export function WizardBusca({ orgId, editar, duplicar, onClose, onSalvo }: {
                 </button>
                 {avancado && (
                   <div className="px-3 pb-3 space-y-2">
-                    <p className="text-[11px] text-muted-foreground">
+                    <p className="text-[12px] text-muted-foreground">
                       Cada sinal soma pontos no score. Empresas abaixo do mínimo são descartadas sem gastar IA.
                     </p>
                     <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
@@ -266,7 +266,7 @@ export function WizardBusca({ orgId, editar, duplicar, onClose, onSalvo }: {
                         ["limiarScoreQualificado", "Score mínimo"],
                       ] as const).map(([k, l]) => (
                         <label key={k} className="block space-y-1">
-                          <span className="text-[11px] text-muted-foreground">{l}</span>
+                          <span className="text-[12px] text-muted-foreground">{l}</span>
                           <input type="number" min={0} max={20} value={pesos[k]}
                             onChange={(e) => setPesos((p) => ({ ...p, [k]: Math.max(0, Number(e.target.value) || 0) }))}
                             className={inputCls} />

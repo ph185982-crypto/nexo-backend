@@ -33,13 +33,13 @@ function Coluna({ etapa, ultima, selecionado, onAbrir, avisarSemProxima }: { eta
   const semProxima = avisarSemProxima ? 0 : etapa.oportunidades.filter((c) => c.status === "EM_ANDAMENTO" && !c.proximaAtividade).length;
   return (
     <section className={`relative w-[292px] flex-none pr-[22px] ${isOver ? "rounded-md ring-2 ring-primary/60" : ""}`} aria-label={etapa.nome}>
-      {!ultima && <span aria-hidden className="absolute right-0.5 top-2 text-[22px] leading-none text-border">›</span>}
-      <header className="mb-2.5 flex items-start justify-between pr-2.5">
+      {!ultima && <span aria-hidden className="absolute right-0.5 top-2 text-[20px] leading-none text-border">›</span>}
+      <header className="mb-2.5 flex items-start justify-between rounded-lg bg-secondary px-3 py-2 text-secondary-foreground">
         <div>
-          <h3 className="text-[11px] font-bold uppercase tracking-[0.04em]">{etapa.nome}</h3>
+          <h3 className="text-[12px] font-bold uppercase tracking-[0.04em]">{etapa.nome}</h3>
           <span className="text-[12px] text-muted-foreground">{moeda(etapa.total)}</span>
         </div>
-        <span className="grid h-[22px] min-w-[26px] place-items-center rounded-full border border-border bg-card px-1 text-[11px] font-semibold">{etapa.quantidade}</span>
+        <span className="grid h-[22px] min-w-[26px] place-items-center rounded-full border border-border bg-card px-1 text-[12px] font-semibold">{etapa.quantidade}</span>
       </header>
       {semProxima > 0 && <p className="mb-2.5 pr-2.5 text-[12px] font-semibold text-muted-foreground" title="Nenhuma tarefa aberta nem compromisso futuro">{semProxima} sem próxima atividade</p>}
       <div ref={setNodeRef} className="min-h-[120px]">
@@ -48,8 +48,8 @@ function Coluna({ etapa, ultima, selecionado, onAbrir, avisarSemProxima }: { eta
         {etapa.quantidade === 0 && (
           <>
             {etapa.descricao && (
-              <div className="rounded-md border-[1.5px] border-dashed border-border p-3 text-[11.5px] leading-normal text-muted-foreground">
-                <i className="mb-1 block font-titulo text-[11px] font-bold not-italic text-foreground">Descrição</i>
+              <div className="rounded-md border-[1.5px] border-dashed border-border p-3 text-[12px] leading-normal text-muted-foreground">
+                <i className="mb-1 block font-titulo text-[12px] font-bold not-italic text-foreground">Descrição</i>
                 {etapa.descricao}
               </div>
             )}
@@ -75,7 +75,7 @@ function ZonaFixa({ etapa }: { etapa: EtapaDTO }) {
   return (
     <div
       ref={setNodeRef}
-      className={`pointer-events-auto w-60 rounded-md border-2 border-dashed px-4 py-4 text-center text-[13px] font-bold ${isOver ? "border-primary bg-primary text-primary-foreground" : "border-primary bg-card text-foreground"}`}
+      className={`pointer-events-auto w-60 rounded-md border-2 border-dashed px-4 py-4 text-center text-[14px] font-bold ${isOver ? "border-primary bg-primary text-primary-foreground" : "border-primary bg-card text-foreground"}`}
     >
       Soltar em: {etapa.nome}
     </div>
@@ -87,7 +87,7 @@ function Finalizadas({ quadro, selecionado, onAbrir }: { quadro: QuadroDTO; sele
   const nomeMes = new Date(Number(ano), Number(mes) - 1, 1).toLocaleDateString("pt-BR", { month: "long" });
   return (
     <section className="w-[292px] flex-none border-l border-border pl-5" aria-label="Finalizadas no mês">
-      <h3 className="mb-2.5 text-[11px] font-bold uppercase tracking-[0.04em]">Finalizadas em {nomeMes}</h3>
+      <h3 className="mb-2.5 text-[12px] font-bold uppercase tracking-[0.04em]">Finalizadas em {nomeMes}</h3>
       {quadro.finalizadas.etapas.map((e) => <Zona key={e.id} etapa={e} selecionado={selecionado} onAbrir={onAbrir} />)}
     </section>
   );
@@ -146,8 +146,8 @@ function Lista({ quadro, selecionado, onAbrir }: { quadro: QuadroDTO; selecionad
   );
   return (
     <div className="overflow-auto rounded-md border border-border bg-card">
-      <table className="w-full min-w-[860px] text-left text-[13px]">
-        <thead className="text-[11px] tracking-wide text-muted-foreground"><tr>
+      <table className="w-full min-w-[860px] text-left text-[14px]">
+        <thead className="text-[12px] tracking-wide text-muted-foreground"><tr>
           {cab("nome", "Oportunidade")}{cab("etapa", "Etapa")}{cab("responsavel", "Responsável")}{cab("valor", "Valor", true)}
           <th className="border-b border-border px-3 py-2.5 font-semibold uppercase">Probab.</th>{cab("finaliza", "Finaliza em")}{cab("parada", "Sem atividade", true)}
           <th className="border-b border-border px-3 py-2.5 font-semibold uppercase">Próxima</th>
@@ -161,13 +161,13 @@ function Lista({ quadro, selecionado, onAbrir }: { quadro: QuadroDTO; selecionad
             return (
               <tr key={c.id} onClick={() => onAbrir(c)} className={`cursor-pointer border-b border-border last:border-0 hover:bg-background ${selecionado === c.id ? "bg-secondary" : ""}`}>
                 <td className="px-3 py-2"><span className="block font-semibold">{c.nome}</span><span className="text-[12px] text-foreground">{c.contato.nome}</span></td>
-                <td className="px-3 py-2">{etapa}{!aberta && <span className="ml-1 text-[11px] text-muted-foreground">({c.status === "GANHA" ? "ganha" : "perdida"})</span>}</td>
+                <td className="px-3 py-2">{etapa}{!aberta && <span className="ml-1 text-[12px] text-muted-foreground">({c.status === "GANHA" ? "ganha" : "perdida"})</span>}</td>
                 <td className="px-3 py-2">{c.responsavel ?? "—"}</td>
                 <td className="px-3 py-2 text-right font-semibold">{moeda(c.valorTotal)}</td>
                 <td className="px-3 py-2">{PROBABILIDADE[c.probabilidade ?? ""] ?? "—"}</td>
                 <td className={`px-3 py-2 ${atrasada ? "font-bold text-destructive" : ""}`}>{data(c.finalizaEm)}</td>
                 <td className={`px-3 py-2 text-right ${aberta && parada >= 14 ? "font-bold text-destructive" : aberta && parada >= 7 ? "font-bold" : "text-muted-foreground"}`}>{aberta ? `${parada}d` : "—"}</td>
-                <td className="px-3 py-2">{aberta ? (c.proximaAtividade ? (c.proximaAtividade.quando ? <span className={new Date(c.proximaAtividade.quando) < new Date() ? "font-bold text-destructive" : ""}>{data(c.proximaAtividade.quando)}</span> : "Sem prazo") : <span className="rounded-full bg-laranja px-2 py-0.5 text-[11px] font-bold text-marinho">Nenhuma</span>) : "—"}</td>
+                <td className="px-3 py-2">{aberta ? (c.proximaAtividade ? (c.proximaAtividade.quando ? <span className={new Date(c.proximaAtividade.quando) < new Date() ? "font-bold text-destructive" : ""}>{data(c.proximaAtividade.quando)}</span> : "Sem prazo") : <span className="rounded-full bg-aviso px-2 py-0.5 text-[12px] font-bold text-marinho">Nenhuma</span>) : "—"}</td>
               </tr>
             );
           })}
@@ -264,13 +264,13 @@ function Oportunidades() {
         <header className="flex items-center gap-3.5 px-6 py-3.5">
           <button onClick={() => setNova(true)} disabled={!funilId} aria-label="Nova oportunidade" className="grid h-[34px] w-[34px] place-items-center rounded-md bg-primary text-[20px] font-bold leading-none text-primary-foreground disabled:opacity-50">+</button>
           <div>
-            <h1 className="text-[22px] font-extrabold leading-none tracking-tight">Oportunidades</h1>
-            <p className="mt-1.5 text-[13px] text-muted-foreground">Negócios em andamento, com valor e etapa da venda. Nascem de leads qualificados ou são criadas aqui.</p>
+            <h1 className="text-[20px] font-extrabold leading-none tracking-tight">Oportunidades</h1>
+            <p className="mt-1.5 text-[14px] text-muted-foreground">Negócios em andamento, com valor e etapa da venda. Nascem de leads qualificados ou são criadas aqui.</p>
           </div>
         </header>
 
         <div className="mx-6 flex items-center gap-2 rounded-md border border-border bg-card px-3 py-2">
-          <label className="flex items-center font-titulo text-[13px] font-extrabold">
+          <label className="flex items-center font-titulo text-[14px] font-extrabold">
             <span className="font-extrabold text-foreground" aria-hidden>[</span>
             <select value={funilId} onChange={(e) => { setFunilId(e.target.value); setAberto(null); setQuadro(null); }} aria-label="Funil" className="cursor-pointer bg-transparent px-1 uppercase">
               {funis.map((f) => <option key={f.id} value={f.id}>{f.nome}</option>)}
@@ -278,7 +278,7 @@ function Oportunidades() {
             <span className="font-extrabold text-foreground" aria-hidden>]</span>
           </label>
           <span className="mx-1 h-5 w-px bg-secondary" aria-hidden />
-          <input value={filtros.q} onChange={(e) => setFiltros({ ...filtros, q: e.target.value })} placeholder="Buscar no funil…" aria-label="Buscar no funil" className="min-w-0 flex-1 bg-transparent px-1 py-1 text-[13px] outline-none" />
+          <input value={filtros.q} onChange={(e) => setFiltros({ ...filtros, q: e.target.value })} placeholder="Buscar no funil…" aria-label="Buscar no funil" className="min-w-0 flex-1 bg-transparent px-1 py-1 text-[14px] outline-none" />
           <div className="flex items-center gap-1" role="group" aria-label="Visualização">
             {(["quadro", "lista"] as const).map((m) => <button key={m} onClick={() => trocarModo(m)} aria-pressed={modo === m} className={`rounded-md px-2.5 py-1 text-[12px] font-bold ${modo === m ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}>{m === "quadro" ? "Quadro" : "Lista"}</button>)}
           </div>
@@ -292,7 +292,7 @@ function Oportunidades() {
           {temFiltro(filtros) && <button onClick={() => setFiltros(SEM_FILTRO)} className="font-bold text-foreground">Limpar filtros</button>}
         </div>
 
-        {erro && <p role="alert" className="mx-6 mt-3 text-[13px] font-semibold text-destructive">{erro}</p>}
+        {erro && <p role="alert" className="mx-6 mt-3 text-[14px] font-semibold text-destructive">{erro}</p>}
 
         <div className="flex-1 overflow-auto px-6 pb-6 pt-3.5">
           {!quadro || !visivel ? (
@@ -301,7 +301,7 @@ function Oportunidades() {
             <Lista quadro={visivel} selecionado={aberto} onAbrir={(c) => setAberto(c.id)} />
           ) : (
             <DndContext sensors={sensores} onDragStart={(e: DragStartEvent) => setArrastando((e.active.data.current as { cartao: CartaoDTO }).cartao)} onDragEnd={aoSoltar} onDragCancel={() => setArrastando(null)}>
-              <p className="mb-2.5 font-titulo text-[13px] font-bold">Em andamento <small className="font-texto text-[12px] font-normal text-muted-foreground">({totalAndamento}) · {moeda(valorAndamento)}</small></p>
+              <p className="mb-2.5 font-titulo text-[14px] font-bold">Em andamento <small className="font-texto text-[12px] font-normal text-muted-foreground">({totalAndamento}) · {moeda(valorAndamento)}</small></p>
               <div className="flex min-w-max items-start">
                 {visivel.etapas.map((e, i) => <Coluna key={e.id} etapa={e} ultima={i === visivel.etapas.length - 1} selecionado={aberto} onAbrir={(c) => setAberto(c.id)} avisarSemProxima={i >= indiceQualificacao(visivel.etapas)} />)}
                 <Finalizadas quadro={visivel} selecionado={aberto} onAbrir={(c) => setAberto(c.id)} />

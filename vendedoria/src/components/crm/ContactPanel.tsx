@@ -135,7 +135,7 @@ export function ContactPanel({ conv, onClose }: { conv: Conv; onClose: () => voi
 
         {/* Info fields */}
         <div className="px-4 py-3 space-y-2.5 border-b border-border">
-          <p className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground mb-1">Detalhes</p>
+          <p className="text-[12px] font-semibold uppercase tracking-widest text-muted-foreground mb-1">Detalhes</p>
           <InfoRow icon={Package}    label="Produto"   value={conv.produtoInteresse?.replace("_", " ")} />
           <InfoRow icon={MapPin}     label="Endereço"  value={conv.localizacaoTexto} />
           <InfoRow icon={Clock}      label="Horário"   value={conv.horarioEntrega} />
@@ -145,7 +145,7 @@ export function ContactPanel({ conv, onClose }: { conv: Conv; onClose: () => voi
 
         {/* Notes */}
         <div className="px-4 py-3 border-b border-border">
-          <p className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground mb-2">Notas Internas</p>
+          <p className="text-[12px] font-semibold uppercase tracking-widest text-muted-foreground mb-2">Notas Internas</p>
           <div className="space-y-2 mb-3">
             {notes.map(n => (
               <div key={n.id} className="bg-amber-50 dark:bg-amber-900/20 border border-amber-200/50 dark:border-amber-700/30 rounded-lg px-3 py-2 text-xs">
@@ -179,7 +179,7 @@ export function ContactPanel({ conv, onClose }: { conv: Conv; onClose: () => voi
 
         {/* Tags */}
         <div className="px-4 py-3">
-          <p className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground mb-2">Tags</p>
+          <p className="text-[12px] font-semibold uppercase tracking-widest text-muted-foreground mb-2">Tags</p>
           <div className="flex flex-wrap gap-1.5 mb-3">
             {tags.map(t => (
               <span

@@ -33,11 +33,11 @@ function CartaoEntrega({ c, onAbrir, sobreposto }: { c: Cartao; onAbrir?: () => 
     <div ref={setNodeRef} {...listeners} {...attributes} onClick={onAbrir}
       className={`mb-2 cursor-grab rounded-md border border-border bg-card px-3 py-2.5 active:cursor-grabbing ${isDragging ? "opacity-40" : ""} ${sobreposto ? "rotate-1 border-primary" : ""}`}>
       <div className="mb-1.5 flex flex-wrap gap-1">
-        <span className="rounded-full bg-secondary px-2 py-0.5 text-[10px] font-semibold text-foreground">{ROTULO_PILAR[c.pilar]}</span>
-        {c.cliente && <span className="rounded-full border border-border px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">Cliente</span>}
+        <span className="rounded-full bg-secondary px-2 py-0.5 text-[12px] font-semibold text-foreground">{ROTULO_PILAR[c.pilar]}</span>
+        {c.cliente && <span className="rounded-full border border-border px-2 py-0.5 text-[12px] font-semibold text-muted-foreground">Cliente</span>}
       </div>
-      <p className={`text-[13px] font-semibold leading-tight ${c.coluna === "CONCLUIDO" ? "text-muted-foreground line-through" : ""}`}>{c.titulo}</p>
-      <p className="mt-1.5 flex items-center gap-3 text-[11.5px] text-muted-foreground">
+      <p className={`text-[14px] font-semibold leading-tight ${c.coluna === "CONCLUIDO" ? "text-muted-foreground line-through" : ""}`}>{c.titulo}</p>
+      <p className="mt-1.5 flex items-center gap-3 text-[12px] text-muted-foreground">
         {p && <span className={p.atrasado ? "font-bold text-destructive" : ""}>{p.atrasado ? "Atrasado · " : ""}{p.texto}</span>}
         {c.checklist.length > 0 && <span>{feitos}/{c.checklist.length}</span>}
       </p>
@@ -49,7 +49,7 @@ function ColunaEntrega({ coluna, cartoes, onAbrir }: { coluna: Coluna; cartoes: 
   const { setNodeRef, isOver } = useDroppable({ id: coluna });
   return (
     <section aria-label={ROTULO_COLUNA[coluna]} className={`w-[250px] flex-none rounded-md p-2 ${isOver ? "bg-secondary ring-2 ring-primary/50" : ""}`}>
-      <h3 className="mb-2 flex items-center justify-between px-1 text-[11px] font-bold uppercase tracking-[0.04em]">{ROTULO_COLUNA[coluna]}<span className="rounded-full border border-border bg-card px-2 py-0.5 text-[11px] font-semibold normal-case">{cartoes.length}</span></h3>
+      <h3 className="mb-2 flex items-center justify-between px-1 text-[12px] font-bold uppercase tracking-[0.04em]">{ROTULO_COLUNA[coluna]}<span className="rounded-full border border-border bg-card px-2 py-0.5 text-[12px] font-semibold normal-case">{cartoes.length}</span></h3>
       <div ref={setNodeRef} className="min-h-[100px]">{cartoes.map((c) => <CartaoEntrega key={c.id} c={c} onAbrir={() => onAbrir(c)} />)}</div>
     </section>
   );
@@ -123,9 +123,9 @@ export default function EntregaPage() {
             </p>
           )}
         </div>
-        {erro && <p role="alert" className="mt-2 text-[13px] font-semibold text-destructive">{erro}</p>}
+        {erro && <p role="alert" className="mt-2 text-[14px] font-semibold text-destructive">{erro}</p>}
         <div role="tablist" className="mt-3 flex items-center gap-5 border-b border-border">
-          {([["cartoes", "Cartões"], ["diagnostico", "Diagnóstico"]] as const).map(([k, r]) => <button key={k} role="tab" aria-selected={aba === k} onClick={() => setAba(k)} className={`-mb-px border-b-2 py-2 text-[13px] font-semibold ${aba === k ? "border-laranja text-foreground" : "border-transparent text-muted-foreground"}`}>{r}</button>)}
+          {([["cartoes", "Cartões"], ["diagnostico", "Diagnóstico"]] as const).map(([k, r]) => <button key={k} role="tab" aria-selected={aba === k} onClick={() => setAba(k)} className={`-mb-px border-b-2 py-2 text-[14px] font-semibold ${aba === k ? "border-foreground text-foreground" : "border-transparent text-muted-foreground"}`}>{r}</button>)}
           {aba === "cartoes" && (
             <div className="ml-auto flex items-center gap-2 pb-1">
               <select value={pilar} onChange={(e) => setPilar(e.target.value as Pilar | "")} aria-label="Filtrar por pilar" className="rounded-md border border-border bg-card px-2 py-1 text-[12px]"><option value="">Todos os pilares</option>{PILARES.map((p) => <option key={p} value={p}>{ROTULO_PILAR[p]}</option>)}</select>
@@ -156,10 +156,10 @@ function Diagnostico({ diagnostico, onSalvar }: { diagnostico: Record<string, st
   const [salvo, setSalvo] = useState(false);
   return (
     <div className="flex-1 overflow-auto px-6 pb-8 pt-4">
-      <p className="mb-4 max-w-2xl text-[13px] text-muted-foreground">O que foi encontrado em cada pilar. Escreva o problema, a evidência e a decisão necessária; os cartões da entrega saem daqui.</p>
+      <p className="mb-4 max-w-2xl text-[14px] text-muted-foreground">O que foi encontrado em cada pilar. Escreva o problema, a evidência e a decisão necessária; os cartões da entrega saem daqui.</p>
       <div className="grid max-w-5xl grid-cols-1 gap-4 lg:grid-cols-2">
         {PILARES.map((p) => (
-          <label key={p} className="block"><span className="mb-1 block font-titulo text-[13px] font-bold">{ROTULO_PILAR[p]}</span>
+          <label key={p} className="block"><span className="mb-1 block font-titulo text-[14px] font-bold">{ROTULO_PILAR[p]}</span>
             <textarea rows={5} maxLength={5000} value={v[p] ?? ""} onChange={(e) => { setV({ ...v, [p]: e.target.value }); setSalvo(false); }} className={campo} /></label>
         ))}
       </div>
@@ -195,9 +195,9 @@ function EditarCartao({ entregaId, cartao, onFechar, onSalvo }: { entregaId: str
         </div>
         <label className="block"><span className="mb-1 block text-[12px] font-semibold text-muted-foreground">Descrição</span><textarea rows={3} value={descricao} onChange={(e) => setDescricao(e.target.value)} className={campo} /></label>
         <label className="block"><span className="mb-1 block text-[12px] font-semibold text-muted-foreground">Checklist (um item por linha)</span><textarea rows={3} value={checklist} onChange={(e) => setChecklist(e.target.value)} className={campo} /></label>
-        {erro && <p role="alert" className="text-[13px] font-semibold text-destructive">{erro}</p>}
+        {erro && <p role="alert" className="text-[14px] font-semibold text-destructive">{erro}</p>}
         <div className="flex items-center justify-between pt-1">
-          {cartao ? <button type="button" onClick={excluir} className="text-[13px] font-semibold text-destructive">Excluir</button> : <span />}
+          {cartao ? <button type="button" onClick={excluir} className="text-[14px] font-semibold text-destructive">Excluir</button> : <span />}
           <div className="flex gap-2"><button type="button" className={botaoSecundario} onClick={onFechar}>Cancelar</button><button type="submit" className={botaoPrimario} disabled={!titulo.trim()}>Salvar</button></div>
         </div>
       </form>

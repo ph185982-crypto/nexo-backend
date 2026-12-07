@@ -115,7 +115,7 @@ const MODULE_META: Array<{ id: Module; icon: React.ElementType; label: string; d
 
 const TOM_OPTIONS = [
   { value: "sincero",    label: "Sincero",    desc: "Autêntico e transparente. Acredita no produto.", color: "border-primary text-primary bg-secondary" },
-  { value: "agressivo",  label: "Agressivo",  desc: "Direto ao fechamento. Urgência real. Assertivo.", color: "border-orange-500 text-orange-700 dark:text-orange-400 bg-orange-100 dark:bg-orange-950/40" },
+  { value: "agressivo",  label: "Agressivo",  desc: "Direto ao fechamento. Urgência real. Assertivo.", color: "border-aviso/40 text-aviso-texto bg-aviso/15" },
   { value: "consultivo", label: "Consultivo", desc: "Faz perguntas. Entende a necessidade. Recomenda.", color: "border-blue-500 text-blue-700 dark:text-blue-400 bg-blue-100 dark:bg-blue-950/40" },
 ];
 
@@ -128,7 +128,7 @@ const OBJETIVO_OPTIONS = [
 const NIVEL_OPTIONS = [
   { value: "leve",      label: "Suave",       color: "border-blue-500 text-blue-700 dark:text-blue-400 bg-blue-100 dark:bg-blue-950/40" },
   { value: "medio",     label: "Equilibrado", color: "border-primary text-primary bg-secondary" },
-  { value: "agressivo", label: "Agressivo",   color: "border-orange-500 text-orange-700 dark:text-orange-400 bg-orange-100 dark:bg-orange-950/40" },
+  { value: "agressivo", label: "Agressivo",   color: "border-aviso/40 text-aviso-texto bg-aviso/15" },
 ];
 
 function formatDate(iso: string) {
@@ -359,7 +359,7 @@ export default function ConfigureAgentPage() {
               placeholder="ex: Léo, o especialista em energia solar — direto e confiante"
               className="bg-card border-border text-sm"
             />
-            <p className="text-[11px] text-muted-foreground">Define personalidade e nome do agente. Injeta no prompt como instrução de identidade.</p>
+            <p className="text-[12px] text-muted-foreground">Define personalidade e nome do agente. Injeta no prompt como instrução de identidade.</p>
           </div>
 
           {/* Micro-comportamentos */}
@@ -371,7 +371,7 @@ export default function ConfigureAgentPage() {
                   <Smile className="w-4 h-4 text-yellow-700 dark:text-yellow-400" />
                   <div>
                     <p className="text-xs font-medium">Emojis</p>
-                    <p className="text-[10px] text-muted-foreground">Máx 1 por msg</p>
+                    <p className="text-[12px] text-muted-foreground">Máx 1 por msg</p>
                   </div>
                 </div>
                 <Switch
@@ -384,7 +384,7 @@ export default function ConfigureAgentPage() {
                   <MessageCircle className="w-4 h-4 text-blue-700 dark:text-blue-400" />
                   <div>
                     <p className="text-xs font-medium">Reticências</p>
-                    <p className="text-[10px] text-muted-foreground">Pausas naturais</p>
+                    <p className="text-[12px] text-muted-foreground">Pausas naturais</p>
                   </div>
                 </div>
                 <Switch
@@ -454,7 +454,7 @@ export default function ConfigureAgentPage() {
                 "text-sm font-bold px-2.5 py-0.5 rounded-full",
                 config.nivelUrgencia <= 2 ? "bg-blue-100 dark:bg-blue-950/40 text-blue-700 dark:text-blue-400" :
                 config.nivelUrgencia <= 3 ? "bg-secondary text-primary" :
-                "bg-orange-100 dark:bg-orange-950/40 text-orange-700 dark:text-orange-400"
+                "bg-aviso/15 text-aviso-texto"
               )}>
                 {["", "Mínima", "Suave", "Moderada", "Alta", "Máxima"][config.nivelUrgencia]}
               </span>
@@ -466,7 +466,7 @@ export default function ConfigureAgentPage() {
               onValueCommit={([v]) => persistConfig({ nivelUrgencia: v }, selectedOrgId)}
               className="w-full"
             />
-            <div className="flex justify-between text-[10px] text-muted-foreground px-0.5">
+            <div className="flex justify-between text-[12px] text-muted-foreground px-0.5">
               <span>Deixar fluir</span>
               <span>Fechar agora</span>
             </div>
@@ -574,7 +574,7 @@ export default function ConfigureAgentPage() {
 
             {config.restricoes.map((r, i) => (
               <div key={i} className="flex items-center gap-2">
-                <div className="w-5 h-5 rounded-full bg-destructive/20 text-destructive flex items-center justify-center flex-shrink-0 text-[10px] font-bold">
+                <div className="w-5 h-5 rounded-full bg-destructive/20 text-destructive flex items-center justify-center flex-shrink-0 text-[12px] font-bold">
                   ✕
                 </div>
                 <Input
@@ -640,7 +640,7 @@ export default function ConfigureAgentPage() {
                 </button>
               ))}
             </div>
-            <p className="text-[11px] text-muted-foreground">A IA para de enviar follow-ups após este número de tentativas sem resposta.</p>
+            <p className="text-[12px] text-muted-foreground">A IA para de enviar follow-ups após este número de tentativas sem resposta.</p>
           </div>
 
           {/* Intervalos */}
@@ -653,7 +653,7 @@ export default function ConfigureAgentPage() {
                 </div>
                 <div className="flex-1">
                   <p className="text-xs font-medium">Tentativa {i + 1}</p>
-                  <p className="text-[10px] text-muted-foreground">após o silêncio do cliente</p>
+                  <p className="text-[12px] text-muted-foreground">após o silêncio do cliente</p>
                 </div>
                 <div className="flex items-center gap-2">
                   <input
@@ -720,11 +720,11 @@ export default function ConfigureAgentPage() {
                           <p className="text-xs font-medium">{i === 0 ? "Versão anterior" : `Versão ${versions.length - i}`}
                             {v.savedBy && <span className="text-muted-foreground font-normal"> · {v.savedBy}</span>}
                           </p>
-                          <p className="text-[10px] text-muted-foreground">{formatDate(v.createdAt)}</p>
-                          <p className="text-[11px] text-muted-foreground truncate mt-0.5">{v.content.substring(0, 80)}…</p>
+                          <p className="text-[12px] text-muted-foreground">{formatDate(v.createdAt)}</p>
+                          <p className="text-[12px] text-muted-foreground truncate mt-0.5">{v.content.substring(0, 80)}…</p>
                         </div>
                         <Button variant="ghost" size="sm" onClick={() => handleRestoreVersion(v.id)}
-                          className="h-6 text-[11px] opacity-0 group-hover:opacity-100 gap-1">
+                          className="h-6 text-[12px] opacity-0 group-hover:opacity-100 gap-1">
                           <RotateCcw className="w-3 h-3" />Restaurar
                         </Button>
                       </div>
@@ -743,7 +743,7 @@ export default function ConfigureAgentPage() {
             placeholder="O roteiro base do agente — persona, argumentos, casos de uso. O PromptCompiler vai compilar isso junto com as configurações dos outros módulos."
             className="flex-1 resize-none font-mono text-xs leading-relaxed bg-card border-border min-h-[300px]"
           />
-          <div className="flex justify-between items-center text-[10px] text-muted-foreground flex-shrink-0">
+          <div className="flex justify-between items-center text-[12px] text-muted-foreground flex-shrink-0">
             <span>{scriptContent.length} chars · {scriptContent.split("\n").length} linhas</span>
             {scriptModified && (
               <button onClick={() => { setScriptContent(selectedAgent?.systemPrompt ?? ""); setScriptModified(false); }}
@@ -838,7 +838,7 @@ export default function ConfigureAgentPage() {
                     )}
                   >
                     <Icon className="w-4 h-4" />
-                    <span className="text-[9px] font-medium leading-none">{m.label}</span>
+                    <span className="text-[12px] font-medium leading-none">{m.label}</span>
                   </button>
                 );
               })}
@@ -877,7 +877,7 @@ export default function ConfigureAgentPage() {
                           ? "bg-primary text-primary-foreground rounded-tr-sm"
                           : "bg-muted text-foreground rounded-tl-sm"
                       )}>{msg.content}</div>
-                      <span className="text-[10px] text-muted-foreground px-1">
+                      <span className="text-[12px] text-muted-foreground px-1">
                         {msg.timestamp.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}
                       </span>
                     </div>
@@ -941,7 +941,7 @@ export default function ConfigureAgentPage() {
             {testResult && (
               <div className="mx-3 mb-3 rounded-lg border border-border bg-card overflow-hidden flex-shrink-0">
                 <div className="p-3 space-y-1.5">
-                  <p className="text-[11px] font-medium text-muted-foreground uppercase tracking-wide mb-2">Como o agente responderia:</p>
+                  <p className="text-[12px] font-medium text-muted-foreground uppercase tracking-wide mb-2">Como o agente responderia:</p>
                   {testResult.balloons.map((balloon, i) => (
                     <div key={i} className="flex justify-end">
                       <div className="msg-bubble-sent text-sm max-w-[85%]">{balloon}</div>
@@ -950,7 +950,7 @@ export default function ConfigureAgentPage() {
                 </div>
                 {testResult.ruleActivated && (
                   <div className="px-3 py-2 border-t border-border">
-                    <p className="text-[11px] text-muted-foreground">
+                    <p className="text-[12px] text-muted-foreground">
                       <span className="font-medium text-violet-700 dark:text-violet-400">Regra ativada:</span> {testResult.ruleActivated}
                     </p>
                   </div>

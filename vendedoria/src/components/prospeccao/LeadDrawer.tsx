@@ -148,7 +148,7 @@ export function LeadDrawer({ id, onClose, onMudou }: { id: string; onClose: () =
                     ))}
                   </ul>
                   {scoreTotal !== e.score && (
-                    <p className="px-3 pb-2 text-[11px] text-muted-foreground">Os pesos da busca mudaram depois do cálculo — requalifique para atualizar.</p>
+                    <p className="px-3 pb-2 text-[12px] text-muted-foreground">Os pesos da busca mudaram depois do cálculo — requalifique para atualizar.</p>
                   )}
                 </div>
               ) : (
@@ -204,7 +204,7 @@ export function LeadDrawer({ id, onClose, onMudou }: { id: string; onClose: () =
               )}
             </section>
 
-            <p className="text-[11px] text-muted-foreground">
+            <p className="text-[12px] text-muted-foreground">
               Encontrada em {fmtData(e.createdAt)} · atualizada em {fmtData(e.updatedAt)}
             </p>
           </div>

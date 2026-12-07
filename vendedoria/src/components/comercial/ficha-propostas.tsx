@@ -11,7 +11,7 @@ interface Proposta {
   enviadaEm: string | null; visualizadaEm: string | null; respondidaEm: string | null; respostaNome: string | null; respostaComentario: string | null; criadoEm: string;
 }
 const ROTULO: Record<string, string> = { RASCUNHO: "Rascunho", ENVIADA: "Enviada", ACEITA: "Aceita", RECUSADA: "Recusada", OBSOLETA: "Substituída" };
-const COR: Record<string, string> = { RASCUNHO: "border border-border text-muted-foreground", ENVIADA: "bg-secondary text-foreground", ACEITA: "bg-primary text-primary-foreground", RECUSADA: "bg-laranja text-marinho", OBSOLETA: "border border-border text-muted-foreground" };
+const COR: Record<string, string> = { RASCUNHO: "border border-border text-muted-foreground", ENVIADA: "bg-secondary text-foreground", ACEITA: "bg-primary text-primary-foreground", RECUSADA: "bg-destructive text-destructive-foreground", OBSOLETA: "border border-border text-muted-foreground" };
 
 /** Propostas da oportunidade: criar a partir dos produtos, ajustar o texto, enviar o link e acompanhar a resposta. */
 export function AbaPropostas({ oportunidadeId, onAtividade }: { oportunidadeId: string; onAtividade: () => void }) {
@@ -49,7 +49,7 @@ export function AbaPropostas({ oportunidadeId, onAtividade }: { oportunidadeId: 
         <button disabled={ocupado} onClick={() => void chamar(`/api/comercial/oportunidades/${oportunidadeId}/propostas`, "POST")} className={botaoPrimario}>{lista?.length ? "Nova versão" : "Nova proposta"}</button>
         <p className="text-[12px] text-muted-foreground">Usa os produtos da oportunidade de agora. Uma versão nova substitui a anterior.</p>
       </div>
-      {aviso && <p role="status" className="mt-2 break-all text-[13px] font-semibold">{aviso}</p>}
+      {aviso && <p role="status" className="mt-2 break-all text-[14px] font-semibold">{aviso}</p>}
       <ul className="mt-3 space-y-2.5">
         {lista === null && <li className="text-[12px] text-muted-foreground">Carregando…</li>}
         {lista?.length === 0 && <li className="text-[12px] text-muted-foreground">Nenhuma proposta ainda.</li>}
@@ -57,10 +57,10 @@ export function AbaPropostas({ oportunidadeId, onAtividade }: { oportunidadeId: 
           <li key={p.id} className={`rounded-md border border-border p-3.5 ${p.status === "OBSOLETA" ? "opacity-60" : ""}`}>
             <div className="flex flex-wrap items-center gap-2">
               <span className="font-semibold">{p.codigo}</span>
-              <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${COR[p.status]}`}>{ROTULO[p.status]}</span>
-              <span className="ml-auto text-[13px] font-bold">{moeda(p.valorUnico)}{p.valorMensal > 0 ? ` + ${moeda(p.valorMensal)}/mês` : ""}</span>
+              <span className={`rounded-full px-2 py-0.5 text-[12px] font-bold ${COR[p.status]}`}>{ROTULO[p.status]}</span>
+              <span className="ml-auto text-[14px] font-bold">{moeda(p.valorUnico)}{p.valorMensal > 0 ? ` + ${moeda(p.valorMensal)}/mês` : ""}</span>
             </div>
-            <p className="mt-1 text-[13px]">{p.titulo}</p>
+            <p className="mt-1 text-[14px]">{p.titulo}</p>
             <p className="mt-1 text-[12px] text-muted-foreground">
               {p.itens.map((i) => i.nome).join(", ")}
               {p.validaAte ? ` · válida até ${data(p.validaAte)}` : ""}
@@ -70,7 +70,7 @@ export function AbaPropostas({ oportunidadeId, onAtividade }: { oportunidadeId: 
               {p.visualizadaEm ? ` · aberta pelo cliente ${dataHora(p.visualizadaEm)}` : p.enviadaEm ? " · ainda não aberta" : ""}
               {p.respondidaEm ? ` · ${p.status === "ACEITA" ? "aceita" : "recusada"} por ${p.respostaNome} ${dataHora(p.respondidaEm)}` : ""}
             </p>
-            {p.respostaComentario && <p className="mt-1.5 rounded-md bg-background px-3 py-2 text-[13px]">“{p.respostaComentario}”</p>}
+            {p.respostaComentario && <p className="mt-1.5 rounded-md bg-background px-3 py-2 text-[14px]">“{p.respostaComentario}”</p>}
             {p.status === "ACEITA" && <p className="mt-1.5 text-[12px] font-semibold">Aceita pelo cliente: marque a oportunidade como ganha quando o contrato estiver fechado.</p>}
             <div className="mt-2.5 flex flex-wrap gap-2 text-[12px] font-bold">
               {p.status === "RASCUNHO" && <>
@@ -108,7 +108,7 @@ function EditarProposta({ p, onFechar, onSalvo }: { p: Proposta; onFechar: () =>
         <label className="block"><span className={rotulo}>Condições</span><textarea id="proposta-condicoes" rows={4} maxLength={5000} value={f.condicoes} onChange={(e) => setF({ ...f, condicoes: e.target.value })} className={campo} /></label>
         <label className="block"><span className={rotulo}>Válida até</span><input id="proposta-validade" type="date" value={f.validaAte} onChange={(e) => setF({ ...f, validaAte: e.target.value })} className={campo} /></label>
         <p className="text-[12px] text-muted-foreground">Os itens e valores vêm dos produtos. Para mudar, edite os produtos e crie uma versão nova.</p>
-        {erro && <p role="alert" className="text-[13px] font-semibold text-destructive">{erro}</p>}
+        {erro && <p role="alert" className="text-[14px] font-semibold text-destructive">{erro}</p>}
         <div className="flex justify-end gap-2"><button type="button" onClick={onFechar} className={botaoSecundario}>Cancelar</button><button type="submit" className={botaoPrimario}>Salvar</button></div>
       </form>
     </Dialogo>

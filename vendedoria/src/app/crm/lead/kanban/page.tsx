@@ -199,18 +199,18 @@ function LeadCard({
             {formatPhone(lead.phoneNumber)}
           </p>
           {(lead.empresa || lead.faturamentoMensal) && (
-            <p className="text-[11px] text-muted-foreground mt-0.5 truncate">
+            <p className="text-[12px] text-muted-foreground mt-0.5 truncate">
               🏢 {lead.empresa ?? lead.segmento ?? "empresa"}{lead.faturamentoMensal ? ` · R$ ${Math.round(lead.faturamentoMensal / 1000)} mil/mês` : ""}
             </p>
           )}
           {lead.reuniaoEm && (
-            <p className="text-[11px] text-green-700 dark:text-green-400 mt-0.5 truncate">
+            <p className="text-[12px] text-green-700 dark:text-green-400 mt-0.5 truncate">
               📅 Ligação {new Date(lead.reuniaoEm).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", weekday: "short", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}
             </p>
           )}
           {(lead.adHeadline || lead.adSourceId) && (
             <p
-              className="text-[11px] text-primary mt-0.5 truncate"
+              className="text-[12px] text-primary mt-0.5 truncate"
               title={`Veio do anúncio${lead.adHeadline ? `: ${lead.adHeadline}` : ""}${lead.adSourceId ? ` (ID ${lead.adSourceId})` : ""}`}
             >
               📣 {lead.adHeadline ?? `Anúncio ${lead.adSourceId}`}
@@ -244,10 +244,6 @@ function LeadCard({
                       disabled={col.type === lead.kanbanColumn?.type}
                       onClick={() => onMove(lead.id, col.id)}
                     >
-                      <span
-                        className="w-2 h-2 rounded-full mr-2"
-                        style={{ backgroundColor: col.color }}
-                      />
                       {col.name}
                     </DropdownMenuItem>
                   ))}
@@ -272,7 +268,7 @@ function LeadCard({
           <Badge variant="muted" className="text-xs px-1.5 py-0" title="Respondeu, mas não bate o perfil (loja física, R$ 40 mil/mês, CNPJ)">Fora do ICP</Badge>
         )}
         {typeof lead.scoreSdr === "number" && lead.scoreSdr > 0 && (
-          <span className="text-[10px] text-muted-foreground" title="Score do SDR">{lead.scoreSdr} pts</span>
+          <span className="text-[12px] text-muted-foreground" title="Score do SDR">{lead.scoreSdr} pts</span>
         )}
         {lead.tags?.slice(0, 2).map((tag) => (
           <span
@@ -287,14 +283,14 @@ function LeadCard({
 
       {encerrado ? (
         <p
-          className="text-[11px] mt-2 text-muted-foreground truncate"
+          className="text-[12px] mt-2 text-muted-foreground truncate"
           title={lead.motivoDetalhe ?? undefined}
         >
           {lead.motivoEncerramento ? `Motivo: ${lead.motivoEncerramento.nome}` : "Sem motivo registrado"}
         </p>
       ) : (
         <p
-          className={`text-[11px] mt-2 truncate ${corParado}`}
+          className={`text-[12px] mt-2 truncate ${corParado}`}
           title={`Na etapa desde ${lead.etapaDesdeEm ? new Date(lead.etapaDesdeEm).toLocaleString("pt-BR") : "—"} · criado há ${diasDesde(lead.createdAt)} dia(s)`}
         >
           ⏱ {diasNaEtapa === 0 ? "hoje" : `${diasNaEtapa}d`} na etapa
@@ -330,12 +326,10 @@ function KanbanColumn({
   return (
     <div className={`kanban-column flex-shrink-0 ${isOver ? "ring-2 ring-primary/60 rounded-lg" : ""}`}>
       {/* Column Header */}
-      <div
-        className="flex items-center justify-between px-3 py-2.5 rounded-t-lg text-white"
-        style={{ backgroundColor: column.color }}
-      >
+      {/* Cabeçalho nas cores da marca (etapa 6): marinho 3 no escuro, areia no claro; a cor salva na coluna não pinta mais. */}
+      <div className="flex items-center justify-between px-3 py-2.5 rounded-t-lg bg-secondary text-secondary-foreground">
         <span className="font-semibold text-sm">{column.name}</span>
-        <span className="bg-white/20 text-white text-xs font-bold px-2 py-0.5 rounded-full">
+        <span className="bg-card text-foreground text-xs font-bold px-2 py-0.5 rounded-full">
           {column.totalLeadsCount}
         </span>
       </div>
@@ -492,7 +486,7 @@ export default function KanbanPage() {
         <div className="flex items-center justify-between gap-4">
           <div>
             <h1 className="text-xl font-semibold">Leads (SDR)</h1>
-            <p className="mt-1 text-[13px] text-muted-foreground">Quem chegou pelo WhatsApp e está sendo atendido pelo Vendedor IA. Quando qualifica, vira uma oportunidade.</p>
+            <p className="mt-1 text-[14px] text-muted-foreground">Quem chegou pelo WhatsApp e está sendo atendido pelo Vendedor IA. Quando qualifica, vira uma oportunidade.</p>
           </div>
 
           <div className="flex items-center gap-2">

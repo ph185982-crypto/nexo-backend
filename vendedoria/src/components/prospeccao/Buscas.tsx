@@ -128,7 +128,7 @@ function CardBusca({ busca: b, recemCriada, navegar, recarregar, editar, duplica
 
   return (
     <div className={`rounded-lg border bg-card p-4 flex flex-col gap-3 ${
-      destaque ? "border-primary ring-2 ring-laranja/40" : "border-border"
+      destaque ? "border-primary ring-2 ring-ring/40" : "border-border"
     }`}>
       {/* Cabeçalho */}
       <div className="flex items-start gap-2">
@@ -186,7 +186,7 @@ function CardBusca({ busca: b, recemCriada, navegar, recarregar, editar, duplica
           <button onClick={() => navegar("empresas", { segmentId: b.id })} className="text-sm font-semibold text-foreground hover:text-primary">
             {fmtNum(b.total)} empresas
           </button>
-          <span className="text-[11px] text-muted-foreground">
+          <span className="text-[12px] text-muted-foreground">
             {b.total > 0 ? `${fmtNum(b.etapas.abordar + b.etapas.conversando + b.etapas.ganhos)} aprovadas ou abordadas` : "nenhuma ainda"}
           </span>
         </div>
@@ -202,7 +202,7 @@ function CardBusca({ busca: b, recemCriada, navegar, recarregar, editar, duplica
               const n = b.etapas[s.id];
               if (!n) return null;
               return (
-                <span key={s.id} className="flex items-center gap-1 text-[11px] text-muted-foreground">
+                <span key={s.id} className="flex items-center gap-1 text-[12px] text-muted-foreground">
                   <span className={`w-2 h-2 rounded-full ${s.cor}`} /> {s.label} {fmtNum(n)}
                 </span>
               );

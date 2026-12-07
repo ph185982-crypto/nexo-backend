@@ -1,7 +1,7 @@
-// Visual "vidro" da plataforma Avanteza no Vendedor IA/Comercial (regra do dono, nov/2026): tokens do kit presentes e
-// mapeados no tema do Tailwind, contraste AA calculado no PIOR caso do fundo (pico da orbe + vidro empilhado) nos dois
-// temas, Plus Jakarta Sans, sem hex soltos nas telas, laranja nunca como texto sobre fundo claro, tema sem flash e o
-// menu lateral no desenho da Central.
+// Visual plano da plataforma Avanteza no Vendedor IA/Comercial (etapa 6, dez/2026): tokens do kit (cópia idêntica)
+// mapeados no tema do Tailwind, contraste AA sobre o fundo e o cartão nos dois temas, Manrope, escala 12/14/16/20/28,
+// sem desfoque nem degradê, sem hex soltos nas telas, laranja só na ação principal e no item ativo do menu, tema sem
+// flash, login sem botão de tema e o mesmo menu da Central.
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -28,7 +28,6 @@ function hsl(v: string): RGB {
   return [f(0), f(8), f(4)];
 }
 const rgbTriplet = (v: string): RGB => v.trim().split(/\s+/).map(Number) as RGB;
-const rgbaCor = (v: string): RGB => (v.match(/rgba?\(\s*(\d+),\s*(\d+),\s*(\d+)/)!.slice(1, 4).map(Number) as RGB);
 
 // ── Tokens do kit (cópia em src/styles) ──────────────────────────────────────────────────────────────────────────
 const KIT = "src/styles/avanteza-tokens.css";
@@ -66,10 +65,10 @@ test("kit: cópia presente, com o aviso de não editar, todos os tokens nos dois
     "glow", "blur", "solid", "solid-2", "drawer-bg", "scrim", "radius", "radius-lg", "radius-md", "radius-item", "radius-pill", "sidebar-w",
     "sidebar-w-collapsed", "font"];
   for (const t of ["dark", "light"] as const) for (const n of nomes) avz(t)(n);
-  for (const n of ["bg", "text", "muted", "accent-text", "glass-a", "glass-strong-a", "tint", "shade"]) assert.match(kitClaro, new RegExp(`--avz-${n}:`), `claro redefine --avz-${n}`);
-  assert.match(avz("dark")("font"), /--font-jakarta.*Plus Jakarta Sans/);
-  assert.equal(avz("dark")("radius"), "22px");
-  assert.equal(avz("dark")("radius-md"), "14px");
+  for (const n of ["bg", "text", "muted", "accent-text", "glass-rgb", "solid", "tint", "shade"]) assert.match(kitClaro, new RegExp(`--avz-${n}:`), `claro redefine --avz-${n}`);
+  assert.match(avz("dark")("font"), /--font-manrope.*"Manrope"/);
+  assert.equal(avz("dark")("radius"), "14px");
+  assert.equal(avz("dark")("radius-md"), "8px");
   assert.match(ler("src/app/layout.tsx"), /import "@\/styles\/avanteza-tokens\.css"/);
   // Mesmo arquivo do kit quando o repositório da Central está ao lado (máquina de desenvolvimento).
   const origem = path.resolve("../../agente-bastao-iel/packages/avanteza-kit/tokens.css");
@@ -90,7 +89,7 @@ test("tema do Tailwind mapeado para os tokens do kit (claro e escuro)", () => {
     assert.ok(perto(hsl(v("card")), rgbTriplet(k("glass-rgb"))), `${t} --card é a cor do vidro`);
     const ca = Number(v("card-a"));
     assert.ok(ca >= Number(k("glass-a")) && ca <= Number(k("glass-strong-a")), `${t} --card-a entre glass-a e glass-strong-a`);
-    assert.ok(perto(hsl(v("popover")), rgbaCor(k("solid-2"))), `${t} --popover é o vidro forte (solid-2)`);
+    assert.ok(perto(hsl(v("popover")), hex(k("solid-2"))), `${t} --popover é a superfície de diálogo (solid-2)`);
     assert.ok(Number(v("popover-a")) >= 0.95, `${t} diálogos quase opacos`);
     assert.ok(perto(hsl(v("muted")), rgbTriplet(k("tint"))) && perto(hsl(v("accent")), rgbTriplet(k("tint"))), `${t} realces = --avz-tint`);
   }
@@ -104,12 +103,17 @@ test("tema do Tailwind mapeado para os tokens do kit (claro e escuro)", () => {
   assert.match(cfg, /xl: "var\(--avz-radius\)"/);
   assert.match(cfg, /md: "var\(--avz-radius-md\)"/);
   assert.match(cfg, /vidro: "var\(--avz-shadow\)"/);
-  assert.match(css, /html \{\s*background: var\(--avz-bg\)/, "fundo da página = --avz-bg (as orbes ficam por cima)");
-  assert.match(css, /body::before[\s\S]*--avz-orb-orange-a[\s\S]*body::after[\s\S]*--avz-orb-blue-a/, "orbes de fundo");
+  assert.match(css, /html \{\s*background: var\(--avz-bg\)/, "fundo da página = --avz-bg, liso");
+  assert.doesNotMatch(css, /body::before|body::after|orb-/, "sem orbes de fundo");
+  for (const t of ["dark", "light"] as const) {
+    assert.equal(Number(tw(t)("card-a")), 1, `${t}: cartão sólido`);
+    assert.equal(Number(tw(t)("popover-a")), 1, `${t}: diálogo sólido`);
+  }
+  assert.ok(perto(hsl(tw("light")("card")), [255, 255, 255]), "claro: cartão branco");
 });
 
-// Pior caso do fundo em cada tema: o pico de cada orbe (cantos opostos, nunca se sobrepõem) e o fundo puro; vale o que der
-// MENOS contraste. Por cima: vidro (bg-card), vidro dentro de vidro (cartão no palco), realce e campo afundado.
+// Fundo liso (as orbes têm alfa 0 no kit; o cálculo continua valendo se um dia voltarem). Por cima: cartão (bg-card),
+// cartão dentro de cartão (palco), realce e campo afundado.
 function superficies(t: "dark" | "light") {
   const k = avz(t), v = tw(t);
   const bg = hex(k("bg"));
@@ -125,7 +129,7 @@ function superficies(t: "dark" | "light") {
 }
 
 for (const t of ["dark", "light"] as const) {
-  test(`[${t}] texto sobre vidro, realce e campo: AA (4,5:1) no pior caso do fundo`, () => {
+  test(`[${t}] texto sobre fundo, cartão, realce e campo: AA (4,5:1)`, () => {
     const v = tw(t);
     const textos = ["foreground", "muted-foreground", "destructive-texto", "ok-texto", "aviso-texto"];
     for (const s of superficies(t)) {
@@ -135,7 +139,7 @@ for (const t of ["dark", "light"] as const) {
           assert.ok(r >= 4.5, `${t} --${n} sobre ${nome} (${paraHex(sup)}): ${r.toFixed(2)}`);
         }
       }
-      // laranja como texto (links, ícones de destaque): no vidro, no palco, em realce/hover e em diálogos
+      // laranja-texto (só contorno/ícone de foco): no cartão, no palco, em realce/hover e em diálogos
       for (const nome of ["base", "cartao", "cartaoNoPalco", "popover", "realce", "hover"] as const) {
         const r = contraste(hsl(v("laranja-texto")), s[nome]);
         assert.ok(r >= 4.5, `${t} --laranja-texto sobre ${nome}: ${r.toFixed(2)}`);
@@ -155,11 +159,13 @@ for (const t of ["dark", "light"] as const) {
     par("secondary-foreground", "secondary");
     par("destructive-foreground", "destructive");
     const marinho = hsl(tw("dark")("marinho"));
+    assert.ok(contraste(marinho, hsl(tw("dark")("aviso"))) >= 4.5, "marinho sobre o amarelo de atenção");
+    assert.ok(contraste(marinho, hsl(tw("dark")("areia"))) >= 4.5, "marinho sobre areia (etiquetas)");
     for (const n of ["laranja", "laranja-hover"]) {
       const cor = hsl(t === "light" ? v(n) : tw("dark")(n));
       assert.ok(contraste(marinho, cor) >= 4.5, `marinho sobre --${n}`);
     }
-    // botão padrão sobre o vidro (o botão tem de se destacar do fundo: 3:1)
+    // botão padrão sobre o cartão (o botão tem de se destacar do fundo: 3:1)
     for (const s of superficies(t)) assert.ok(contraste(hsl(v("primary")), s.cartaoNoPalco) >= 3, `${t} botão padrão visível`);
   });
 }
@@ -176,16 +182,43 @@ test("laranja: preenchimento com texto marinho; como texto só --laranja-texto (
   assert.doesNotMatch(css, /(?<![-\w])color:\s*var\(--avz-orange\)/, "CSS: laranja puro como cor de texto");
 });
 
-test("fonte: Plus Jakarta Sans via next/font em tudo (nada de Manrope, Inter ou Poppins)", () => {
+test("fonte: Manrope via next/font em tudo (nada de Jakarta, Inter ou Poppins)", () => {
   const layout = ler("src/app/layout.tsx");
-  assert.match(layout, /import \{ Plus_Jakarta_Sans \} from "next\/font\/google"/);
-  assert.match(layout, /variable: "--font-jakarta"/);
+  assert.match(layout, /import \{ Manrope \} from "next\/font\/google"/);
+  assert.match(layout, /variable: "--font-manrope"/);
   assert.match(css, /font-family: var\(--avz-font\)/);
-  assert.match(ler("tailwind.config.ts"), /sans: \["var\(--font-jakarta\)", "Plus Jakarta Sans"/);
+  assert.match(ler("tailwind.config.ts"), /sans: \["var\(--font-manrope\)", "Manrope"/);
   for (const f of [...telas(), "tailwind.config.ts", "public/manifest.json", "public/offline.html"]) {
     const s = ler(f);
-    for (const p of [/manrope/i, /poppins/i, /font-inter|\bInter\b/]) assert.ok(!p.test(s), `${f}: ${p}`);
+    for (const p of [/jakarta/i, /poppins/i, /font-inter|\bInter\b/]) assert.ok(!p.test(s), `${f}: ${p}`);
   }
+});
+
+test("tipografia: escala 12/14/16/20/28 e nada abaixo de 12 (classes, estilos inline e CSS)", () => {
+  const cfg = ler("tailwind.config.ts");
+  assert.match(cfg, /lg: \["1rem"/, "text-lg = 16");
+  assert.match(cfg, /"2xl": \["1\.75rem"/, "text-2xl = 28");
+  for (const f of telas()) {
+    const s = ler(f);
+    for (const m of s.matchAll(/text-\[([0-9.]+)px\]/g)) assert.ok([12, 14, 16, 20, 28].includes(Number(m[1])), `${f}: text-[${m[1]}px] fora da escala`);
+    for (const m of s.matchAll(/fontSize:\s*"?([0-9.]+)/g)) assert.ok(Number(m[1]) >= 12, `${f}: fontSize ${m[1]}`);
+  }
+  for (const m of css.matchAll(/font-size:\s*([0-9.]+)px/g)) assert.ok([12, 14, 16, 20, 28].includes(Number(m[1])), `globals.css: ${m[1]}px`);
+});
+
+test("laranja: preenchimento só em botões de ação e no item ativo do menu; etiquetas em areia, estados em amarelo/vermelho/verde", () => {
+  const ACAO = new Set(["src/components/ui/button.tsx", "src/components/pwa/InstallBanner.tsx", "src/components/pwa/NotificationPrompt.tsx",
+    "src/components/layout/MobileTabBar.tsx", "src/components/comercial/ficha-contratos.tsx", "src/components/comercial/contratos/ficha-contrato.tsx",
+    "src/components/comercial/contratos/formulario.tsx", "src/app/crm/ofertas/page.tsx", "src/app/comercial/p/[token]/resposta.tsx",
+    "src/app/comercial/(app)/contratos/page.tsx"]);
+  for (const f of telas()) {
+    const s = ler(f);
+    if (!ACAO.has(f)) assert.ok(!/bg-laranja(?![-\w])/.test(s), `${f}: laranja fora de botão de ação/menu`);
+    assert.ok(!/(border|ring|text)-laranja(?![-\w])/.test(s), `${f}: laranja em borda/aba/texto`);
+    assert.ok(!/\b(bg|text|border)-orange-\d/.test(s), `${f}: laranja do Tailwind (use aviso para estado)`);
+  }
+  for (const f of ACAO) assert.ok(fs.existsSync(f) && /bg-laranja/.test(ler(f)), `${f}: tire da lista`);
+  assert.match(ler("src/components/ui/switch.tsx"), /data-\[state=checked\]:bg-primary/);
 });
 
 // Só a interface: rotas de API e bibliotecas de servidor não têm classe de estilo.
@@ -225,20 +258,24 @@ test("sem hex soltos: cores das telas vêm dos tokens (exceções: marcas e grá
   assert.doesNotMatch(css, /#[0-9A-Fa-f]{3,8}\b/, "globals.css: só tokens (hex mora no kit)");
 });
 
-test("superfícies: vidro com fallback sólido, diálogos/menus no vidro forte, nada de hsl() cru em token com alfa", () => {
-  assert.match(css, /@supports not \(\(backdrop-filter: blur\(1px\)\) or \(-webkit-backdrop-filter: blur\(1px\)\)\) \{\s*\.vidro \{ background-color: var\(--avz-solid\)/);
-  assert.match(css, /\.vidro \{[^}]*backdrop-filter: blur\(var\(--avz-blur\)\)/);
+test("superfícies planas: cartão e diálogo sólidos, sem desfoque nem degradê, nada de hsl() cru em token com alfa", () => {
+  assert.doesNotMatch(css, /backdrop-filter|linear-gradient|radial-gradient/, "globals.css sem desfoque nem degradê");
+  assert.match(css, /\.vidro \{\s*background-color: hsl\(var\(--card\) \/ var\(--card-a\)\)/);
   assert.match(css, /\.vidro-forte \{[^}]*hsl\(var\(--popover\) \/ var\(--popover-a\)\)/);
-  assert.match(css, /dialog\.bg-card, \[role="dialog"\]\.bg-card/, "modais usam o vidro forte mesmo com bg-card");
+  assert.match(css, /dialog\.bg-card, \[role="dialog"\]\.bg-card/, "modais usam a superfície de diálogo mesmo com bg-card");
   assert.match(css, /@media print \{\s*html:root\[data-theme\]/, "impressão (proposta em PDF) sempre no claro");
   assert.match(ler("src/components/ui/card.tsx"), /"vidro rounded-xl/);
   assert.match(ler("src/components/ui/dialog.tsx"), /vidro-forte p-6/);
   assert.match(ler("src/components/ui/dropdown-menu.tsx"), /rounded-lg vidro-forte/);
   assert.match(ler("src/components/ui/select.tsx"), /rounded-lg vidro-forte/);
+  const cfg = ler("tailwind.config.ts");
+  assert.match(cfg, /lg: "var\(--avz-radius-md\)"/, "rounded-lg = 8 (campos), não pílula");
+  for (const f of ["src/components/ui/button.tsx", "src/components/ui/input.tsx", "src/components/ui/select.tsx"]) assert.match(ler(f), /\[var\(--avz-tap\)\]/, `${f}: alvo de toque 44/40`);
   for (const f of telas()) {
     const s = ler(f);
+    assert.ok(!/backdrop-blur|bg-gradient-|shadow-brilho/.test(s), `${f}: desfoque/degradê/brilho`);
     assert.ok(!/hsl\(var\(--(card|muted|accent|background)\)\)/.test(s), `${f}: hsl(var(--x)) cru num token com alfa (use / var(--x-a))`);
-    assert.ok(!/(?<![\w:-])shadow-(sm|md|lg|xl|2xl|inner)\b|(?<![\w-])shadow(?=[\s"'`])/.test(s), `${f}: sombra dura (use shadow-vidro/suave/brilho)`);
+    assert.ok(!/(?<![\w:-])shadow-(sm|md|lg|xl|2xl|inner)\b|(?<![\w-])shadow(?=[\s"'`])/.test(s), `${f}: sombra dura (use shadow-vidro/suave)`);
     assert.ok(!/\b(bg|text|border)-(gray|slate|zinc)-\d/.test(s), `${f}: cinza frio (use muted/border/foreground)`);
     assert.ok(!/(?<![\w:-])bg-white(?![\w/-])/.test(s), `${f}: bg-white (use bg-card)`);
   }
@@ -255,7 +292,8 @@ test("tema claro/escuro: mesmo botão sol/lua e mesma chave da Central, aplicado
   const botao = ler("src/components/ui/theme-switcher.tsx");
   assert.match(botao, /aria-label=\{label\}/);
   assert.match(botao, /Mudar para o tema (claro|escuro)/);
-  for (const f of ["src/components/layout/Sidebar.tsx", "src/components/layout/Header.tsx", "src/app/login/form-login.tsx"]) assert.match(ler(f), /<ThemeToggle/, f);
+  for (const f of ["src/components/layout/Sidebar.tsx", "src/components/layout/Header.tsx"]) assert.match(ler(f), /<ThemeToggle/, f);
+  assert.doesNotMatch(ler("src/app/login/form-login.tsx"), /ThemeToggle/, "login sem botão de tema");
   for (const f of telas()) assert.ok(!/from "next-themes"/.test(ler(f)), `${f}: next-themes (o tema é do script do kit)`);
 });
 
@@ -281,20 +319,42 @@ test("script de tema: escolha lembrada vence, sem escolha segue o sistema, stora
   assert.equal(rodar(SIDEBAR_INIT_SCRIPT, {}, "", false).menu, undefined);
 });
 
-test("menu lateral no desenho da Central: grupos, item ativo laranja, recolhível, gaveta, atalho da Central e zona /comercial", () => {
+test("menu lateral = menu da Central: áreas da Central, Comercial aberto com subitens, recolhível, gaveta e zona /comercial", () => {
   const sb = ler("src/components/layout/Sidebar.tsx");
   assert.match(sb, /role="group"/);
+  assert.match(sb, /\$\{CENTRAL\}\/api\/shell\/menu/, "lê as áreas da Central (mesma origem)");
+  assert.match(sb, /window\.location\.origin !== CENTRAL/, "só lê na mesma origem (sem CORS)");
+  for (const a of ["Início", "Hoje", "Clientes", "Aprovações", "Relatórios", "Marketplaces", "Comercial", "Marketing", "Financeiro", "Rotinas", "Ajustes"]) {
+    assert.match(sb, new RegExp(`label: "${a}"`), `área padrão ${a}`);
+  }
   assert.match(sb, /aria-current=\{isActive\(item\.href\) \? "page" : undefined\}/);
   assert.match(sb, /hrefNaZona\(h, pathname\)/, "sob /comercial os links ficam na zona");
-  assert.match(sb, /href=\{api\("\/api\/sso\/central"\)\}[^>]*>[\s\S]{0,80}<span className="sb-text">Central<\/span>/, "atalho Central pelo login único");
   assert.match(sb, /aria-pressed=\{recolhido\}/);
   assert.match(sb, /lembrar\(SIDEBAR_KEY, prox\)/);
   assert.match(css, /\.sb-link\[aria-current="page"\] \{ background: var\(--avz-orange\); color: var\(--avz-navy\)/);
+  assert.match(css, /\.sb-sublink\[aria-current="page"\] \{[^}]*font-weight: 800/);
+  assert.doesNotMatch(css.match(/\.sb-sublink\[aria-current="page"\] \{[^}]*\}/)![0], /orange/, "subitem ativo sem laranja");
   assert.match(css, /:root\[data-sidebar="collapsed"\] \{ --avz-sidebar-w: var\(--avz-sidebar-w-collapsed\); \}/);
   assert.match(css, /\.shell\.open \.sidebar \{ transform: none/, "gaveta no celular");
   const layout = ler("src/app/crm/layout.tsx");
   assert.match(layout, /className="scrim"/);
   assert.match(layout, /e\.key === "Escape"/);
+});
+
+test("login: frase das tarefas de hoje, mostrar senha acessível e Esqueci minha senha", () => {
+  const f = ler("src/app/login/form-login.tsx");
+  assert.match(f, /Entre para ver suas tarefas de hoje/);
+  assert.match(f, /aria-pressed=\{showPassword\}/);
+  assert.match(f, /aria-label=\{showPassword \? "Ocultar senha" : "Mostrar senha"\}/);
+  assert.match(f, />Esqueci minha senha</);
+  assert.match(f, /app\.avanteza\.com\.br\/login\/esqueci/);
+});
+
+test("funil nas cores da marca: cabeçalhos das colunas em secondary (marinho 3/areia), sem a cor salva na coluna", () => {
+  const leads = ler("src/app/crm/lead/kanban/page.tsx");
+  assert.doesNotMatch(leads, /backgroundColor: (column|col)\.color/);
+  assert.match(leads, /rounded-t-lg bg-secondary text-secondary-foreground/);
+  assert.match(ler("src/app/comercial/(app)/oportunidades/page.tsx"), /<header className="[^"]*bg-secondary[^"]*text-secondary-foreground/);
 });
 
 test("marca: logotipo com o ponto laranja, título do app e sem a identidade anterior (NEXO, azul/grafite)", () => {

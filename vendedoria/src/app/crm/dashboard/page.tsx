@@ -85,7 +85,7 @@ export default function DashboardPage() {
         <MetricCard icon={Users} label="Leads hoje" value={String(m?.leadsToday ?? 0)} color="bg-blue-50 text-blue-600" />
         <MetricCard icon={TrendingUp} label="Ativos agora" value={String(m?.ativosAgora ?? 0)} color="bg-green-50 text-green-700 dark:text-green-400" />
         <MetricCard icon={ShoppingBag} label="Pedidos hoje" value={String(m?.pedidosHoje ?? 0)} color="bg-purple-50 text-purple-600" />
-        <MetricCard icon={BarChart2} label="Conversão" value={`${m?.taxaConversao ?? 0}%`} color="bg-orange-50 text-orange-700 dark:text-orange-400" />
+        <MetricCard icon={BarChart2} label="Conversão" value={`${m?.taxaConversao ?? 0}%`} color="bg-aviso/15 text-aviso-texto" />
         <MetricCard icon={DollarSign} label="Receita est." value={`R$${((m?.receitaEstimada ?? 0)).toLocaleString("pt-BR",{minimumFractionDigits:2})}`} color="bg-secondary text-primary" />
       </div>
 
@@ -141,14 +141,14 @@ export default function DashboardPage() {
           <div className="flex items-end gap-2 h-24">
             {data!.conversao7d.map((d) => (
               <div key={d.date} className="flex flex-col items-center flex-1 gap-1">
-                <span className="text-[10px] text-[var(--texto-secundario)]">{d.taxa}%</span>
+                <span className="text-[12px] text-[var(--texto-secundario)]">{d.taxa}%</span>
                 <div className="w-full bg-muted rounded-t overflow-hidden" style={{ height: 64 }}>
                   <div
                     className="bg-[var(--acento)] w-full rounded-t transition-all"
                     style={{ height: `${Math.max(d.taxa, 2)}%`, marginTop: `${100 - Math.max(d.taxa, 2)}%` }}
                   />
                 </div>
-                <span className="text-[10px] text-[var(--texto-terciario)]">{d.date}</span>
+                <span className="text-[12px] text-[var(--texto-terciario)]">{d.date}</span>
               </div>
             ))}
           </div>

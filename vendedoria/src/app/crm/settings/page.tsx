@@ -686,7 +686,7 @@ function AgentTab({ orgs }: { orgs: OrgType[] }) {
                 ["[VIDEO_SLUG]", "Envia vídeo do produto no WhatsApp"],
               ].map(([flag, desc]) => (
                 <div key={flag} className="flex items-start gap-1.5">
-                  <code className="bg-background border border-border px-1 rounded text-[10px] flex-shrink-0">{flag}</code>
+                  <code className="bg-background border border-border px-1 rounded text-[12px] flex-shrink-0">{flag}</code>
                   <span className="opacity-70">{desc}</span>
                 </div>
               ))}

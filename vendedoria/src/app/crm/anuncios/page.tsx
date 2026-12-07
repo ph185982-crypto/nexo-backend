@@ -89,7 +89,7 @@ export default function AnunciosPage() {
                     <tr key={a.adSourceId ?? "sem-id"} className="border-b border-border/50 last:border-0">
                       <td className="p-3">
                         <p className="text-foreground">{a.adHeadline ?? "(sem título)"}</p>
-                        <p className="text-[11px] text-muted-foreground">{a.adSourceId ? `ID ${a.adSourceId}` : "sem ID de anúncio"}</p>
+                        <p className="text-[12px] text-muted-foreground">{a.adSourceId ? `ID ${a.adSourceId}` : "sem ID de anúncio"}</p>
                       </td>
                       <td className="p-3 text-right">{a.leads}</td>
                       <td className="p-3 text-right">{a.qualificados} <span className="text-xs text-muted-foreground">({pct(a.qualificados, a.leads)})</span></td>

@@ -177,7 +177,7 @@ export function ReceitasTab() {
       {/* Totais do filtro */}
       {totais && (
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-          <Resumo titulo="Em aberto" v={totais.abertas} cor="text-orange-700 dark:text-orange-400" />
+          <Resumo titulo="Em aberto" v={totais.abertas} cor="text-aviso-texto" />
           <Resumo titulo="Atrasadas" v={totais.atrasadas} cor="text-red-600 dark:text-red-400" />
           <Resumo titulo="Recebidas" v={totais.recebidas} cor="text-green-700 dark:text-green-400" />
           <Resumo titulo="Perdidas" v={totais.perdidas} cor="text-muted-foreground" />
@@ -291,7 +291,7 @@ export function ReceitasTab() {
                             {c.duracao_meses ? `${c.duracao_meses} meses` : "prazo indeterminado"}
                           </p>
                         </div>
-                        <span className={cn("text-[11px] font-semibold px-2 py-0.5 rounded-full", c.status === "ativo" ? "bg-green-500/10 text-green-700 dark:text-green-400" : "bg-muted text-muted-foreground")}>
+                        <span className={cn("text-[12px] font-semibold px-2 py-0.5 rounded-full", c.status === "ativo" ? "bg-green-500/10 text-green-700 dark:text-green-400" : "bg-muted text-muted-foreground")}>
                           {c.status === "ativo" ? "Ativo" : "Encerrado"}
                         </span>
                       </div>
@@ -302,7 +302,7 @@ export function ReceitasTab() {
                       </p>
                       <div>
                         <div className="h-1.5 rounded-full bg-muted overflow-hidden"><div className="h-full bg-green-500" style={{ width: `${pct}%` }} /></div>
-                        <p className="mt-1 text-[11px] text-muted-foreground">
+                        <p className="mt-1 text-[12px] text-muted-foreground">
                           {c.parcelas.recebidas.quantidade} recebida(s) ({BRL.format(c.parcelas.recebidas.total)}) ·{" "}
                           {c.parcelas.abertas.quantidade} em aberto ({BRL.format(c.parcelas.abertas.total)})
                           {c.parcelas.perdidas.quantidade > 0 && <> · {c.parcelas.perdidas.quantidade} perdida(s)</>}
@@ -384,7 +384,7 @@ function Resumo({ titulo, v, cor }: { titulo: string; v: { quantidade: number; t
       <CardContent className="p-3">
         <p className="text-xs text-muted-foreground">{titulo}</p>
         <p className={cn("text-lg font-semibold", cor)}>{BRL.format(v.total)}</p>
-        <p className="text-[11px] text-muted-foreground">{v.quantidade} lançamento(s)</p>
+        <p className="text-[12px] text-muted-foreground">{v.quantidade} lançamento(s)</p>
       </CardContent>
     </Card>
   );
@@ -512,7 +512,7 @@ function NovaReceitaForm({ onCriada, onErro }: { onCriada: (msg: string) => void
               <span className={cn("shrink-0", modo === m.v ? "text-primary" : "text-muted-foreground")}>{m.icon}</span>
               <span>
                 <span className="block text-sm font-medium text-foreground">{m.label}</span>
-                <span className="block text-[11px] text-muted-foreground">{m.desc}</span>
+                <span className="block text-[12px] text-muted-foreground">{m.desc}</span>
               </span>
             </button>
           ))}

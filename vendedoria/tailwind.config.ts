@@ -23,8 +23,9 @@ const config: Config = {
         // Laranja: preenchimento com texto marinho; como texto/ícone só `laranja-texto` (queimado no claro).
         laranja: { DEFAULT: "hsl(var(--laranja))", hover: "hsl(var(--laranja-hover))", texto: "hsl(var(--laranja-texto))" },
         ok: { texto: "hsl(var(--ok-texto))" },
-        aviso: { texto: "hsl(var(--aviso-texto))" },
-        // Superfícies de vidro: cor + alfa do tema (--x-a); o modificador /NN multiplica o alfa do tema.
+        // Estado "atenção": preenchimento amarelo com texto marinho (aceita /NN); como texto, aviso-texto.
+        aviso: { DEFAULT: "hsl(var(--aviso) / <alpha-value>)", texto: "hsl(var(--aviso-texto))" },
+        // Superfícies: cor + alfa do tema (--x-a); o modificador /NN multiplica o alfa do tema.
         accent: {
           DEFAULT: "hsl(var(--accent) / calc(<alpha-value> * var(--accent-a)))",
           foreground: "hsl(var(--accent-foreground))",
@@ -55,13 +56,20 @@ const config: Config = {
         input: "hsl(var(--input))",
         ring: "hsl(var(--ring))",
       },
-      // Raios do kit (vidro): cartões 22px, diálogos 26px, campos 14px, itens 16px; pílulas em rounded-full.
+      // Raios do kit (etapa 6): cartões e diálogos 14px (xl/2xl), campos 8px (lg/md/sm); botões e etiquetas em rounded-full.
       borderRadius: {
         "2xl": "var(--avz-radius-lg)",
         xl: "var(--avz-radius)",
-        lg: "var(--avz-radius-item)",
+        lg: "var(--avz-radius-md)",
         md: "var(--avz-radius-md)",
         sm: "var(--avz-radius-sm)",
+      },
+      // Escala do kit: 12/14/16/20/28 (xs/sm/base/xl/2xl); lg vira 16 e 3xl/4xl viram 28 para não sair da escala.
+      fontSize: {
+        lg: ["1rem", { lineHeight: "1.5rem" }],
+        "2xl": ["1.75rem", { lineHeight: "2.125rem" }],
+        "3xl": ["1.75rem", { lineHeight: "2.125rem" }],
+        "4xl": ["1.75rem", { lineHeight: "2.125rem" }],
       },
       // Sombras suaves do kit (nada de sombra dura do Tailwind).
       boxShadow: {
@@ -70,9 +78,9 @@ const config: Config = {
         brilho: "var(--avz-glow)",
       },
       fontFamily: {
-        // Plus Jakarta Sans em tudo (kit); `titulo` continua existindo para não caçar classe por classe.
-        sans: ["var(--font-jakarta)", "Plus Jakarta Sans", "system-ui", "sans-serif"],
-        titulo: ["var(--font-jakarta)", "Plus Jakarta Sans", "system-ui", "sans-serif"],
+        // Manrope em tudo (kit); `titulo` continua existindo para não caçar classe por classe.
+        sans: ["var(--font-manrope)", "Manrope", "system-ui", "sans-serif"],
+        titulo: ["var(--font-manrope)", "Manrope", "system-ui", "sans-serif"],
         mono: ["ui-monospace", "monospace"],
       },
       animation: {

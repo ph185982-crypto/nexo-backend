@@ -292,8 +292,8 @@ export default function CampaignsPage() {
           <ResponsiveContainer width="100%" height={160}>
             <BarChart data={chartData} barSize={20}>
               <CartesianGrid strokeDasharray="3 3" vertical={false} />
-              <XAxis dataKey="date" tick={{ fontSize: 11 }} axisLine={false} tickLine={false} />
-              <YAxis tick={{ fontSize: 11 }} axisLine={false} tickLine={false} />
+              <XAxis dataKey="date" tick={{ fontSize: 12 }} axisLine={false} tickLine={false} />
+              <YAxis tick={{ fontSize: 12 }} axisLine={false} tickLine={false} />
               <Tooltip />
               <Bar dataKey="enviados" fill="#0B1B33" radius={[3, 3, 0, 0]} />
             </BarChart>
