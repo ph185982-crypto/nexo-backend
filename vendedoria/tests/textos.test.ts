@@ -54,3 +54,10 @@ test("notificações: idade escrita e paradas no topo", () => {
   assert.match(header, /Sem ação \{idadeTexto/);
   assert.match(ler("src/app/api/notifications/route.ts"), /DIAS_PARADA/);
 });
+
+test("raiz: quem já entrou vai para o sistema (redirect fora do try/catch)", () => {
+  const s = ler("src/app/page.tsx");
+  const tryBloco = s.slice(s.indexOf("try {"), s.indexOf("} catch"));
+  assert.doesNotMatch(tryBloco, /redirect\(/);
+  assert.match(s, /redirect\(logado \? "\/crm" : "\/login"\)/);
+});
