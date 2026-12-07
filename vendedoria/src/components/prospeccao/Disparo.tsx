@@ -11,6 +11,7 @@ import {
   Download, Upload, FileSpreadsheet,
 } from "lucide-react";
 import { apiUrl } from "@/lib/api-url";
+import { rotuloEstado } from "@/lib/rotulos-estado";
 
 interface Org { id: string; name: string }
 
@@ -221,7 +222,7 @@ export default function Disparo({ org }: { org: Org }) {
       });
       const data = await res.json() as { ok?: boolean; error?: string; status?: string; nome?: string };
       if (res.ok && data.ok) {
-        setResultadoCriacao({ ok: true, mensagem: `✓ Enviado pra aprovação da Meta como "${data.nome}" — status inicial: ${data.status}. Verifique o status abaixo em alguns minutos.` });
+        setResultadoCriacao({ ok: true, mensagem: `✓ Enviado pra aprovação da Meta como "${data.nome}" — situação inicial: ${rotuloEstado(data.status)}. Confira a situação abaixo em alguns minutos.` });
         setNovoNome(""); setNovoCorpo(""); setNovoRodape(""); setNovasVariaveis([]);
         await carregar();
       } else {
@@ -692,7 +693,7 @@ export default function Disparo({ org }: { org: Org }) {
                       <div className="min-w-0">
                         <p className="font-medium text-foreground truncate">{t.nomeTemplateMeta}</p>
                         <p className="text-muted-foreground">
-                          {sm ? `status: ${sm.status}${sm.problema ? ` — ${sm.problema}` : ""}` : "status ainda não verificado"}
+                          {sm ? `Situação na Meta: ${rotuloEstado(sm.status)}${sm.problema ? ` — ${sm.problema}` : ""}` : "situação ainda não conferida"}
                         </p>
                       </div>
                       {aprovado && (

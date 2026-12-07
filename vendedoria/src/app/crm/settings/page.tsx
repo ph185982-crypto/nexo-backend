@@ -21,6 +21,7 @@ import { cn } from "@/lib/utils";
 import { apiUrl } from "@/lib/api-url";
 import { mensagemAmigavel } from "@/lib/erros/amigavel";
 import { NotificacoesConfig } from "@/components/pwa/NotificacoesConfig";
+import { rotuloEstado } from "@/lib/rotulos-estado";
 
 // ─── GraphQL ──────────────────────────────────────────────────────────────
 
@@ -166,7 +167,7 @@ function StatusBadge({ status }: { status: string }) {
     ACTIVE: { label: "Ativo", icon: CheckCircle2, className: "bg-green-100 text-green-700" },
     INACTIVE: { label: "Inativo", icon: XCircle, className: "bg-muted text-muted-foreground" },
   };
-  const cfg = config[status] ?? { label: status, icon: Phone, className: "bg-muted text-muted-foreground" };
+  const cfg = config[status] ?? { label: rotuloEstado(status), icon: Phone, className: "bg-muted text-muted-foreground" };
   const Icon = cfg.icon;
   return (
     <span className={cn("inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium", cfg.className)}>
@@ -571,11 +572,10 @@ function AgentTab({ orgs }: { orgs: OrgType[] }) {
             <div>
               <CardTitle className="text-base flex items-center gap-2">
                 <Key className="w-4 h-4 text-amber-700 dark:text-amber-400" />
-                Modo Sandbox (Teste)
+                Modo de teste
               </CardTitle>
               <CardDescription className="mt-1">
-                Quando ativo, o agente só responde ao número de teste configurado em{" "}
-                <code className="bg-muted px-1 rounded text-xs">SANDBOX_TEST_NUMBER</code>.
+                Quando ativo, o agente só responde ao número de teste cadastrado no servidor.
                 Use durante testes para não responder clientes reais.
               </CardDescription>
             </div>
@@ -589,8 +589,7 @@ function AgentTab({ orgs }: { orgs: OrgType[] }) {
           <CardContent className="pt-0">
             <div className="rounded-md bg-amber-100 border border-amber-300 px-3 py-2 text-xs text-amber-800 flex items-center gap-2">
               <CheckCircle2 className="w-3.5 h-3.5 flex-shrink-0" />
-              Modo sandbox ativo — apenas o número em{" "}
-              <code className="bg-amber-200 px-1 rounded">SANDBOX_TEST_NUMBER</code> receberá respostas.
+              Modo de teste ativo — só o número de teste recebe respostas.
             </div>
           </CardContent>
         )}

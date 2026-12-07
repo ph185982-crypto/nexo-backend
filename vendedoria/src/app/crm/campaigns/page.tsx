@@ -18,6 +18,7 @@ import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
 } from "recharts";
 import { cn, formatDateTime } from "@/lib/utils";
+import { rotuloEstado } from "@/lib/rotulos-estado";
 
 const GET_CAMPAIGNS = gql`
   query GetCampaigns($organizationId: String!, $status: String, $search: String, $periodDays: Int) {
@@ -92,7 +93,7 @@ function CampaignCard({
   onStart: () => void;
   onPause: () => void;
 }) {
-  const statusInfo = STATUS_LABELS[campaign.status] ?? { label: campaign.status, variant: "muted" as const };
+  const statusInfo = STATUS_LABELS[campaign.status] ?? { label: rotuloEstado(campaign.status), variant: "muted" as const };
   const successRate = campaign.totalRecipients > 0
     ? Math.round((campaign.sentCount / campaign.totalRecipients) * 100)
     : 0;

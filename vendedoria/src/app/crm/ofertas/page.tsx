@@ -13,6 +13,7 @@ import {
   Calendar,
 } from "lucide-react";
 import { apiUrl } from "@/lib/api-url";
+import { rotuloEstado } from "@/lib/rotulos-estado";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -351,7 +352,7 @@ function OfertaRow({ oferta, onClick }: { oferta: Oferta; onClick: () => void })
       {/* Status badge */}
       <span className={`flex items-center gap-1 px-2 py-1 text-xs rounded-full border ${statusColors[oferta.status]}`}>
         {statusIcons[oferta.status]}
-        {oferta.status}
+        {rotuloEstado(oferta.status)}
       </span>
     </button>
   );
@@ -386,7 +387,7 @@ function OfertaModal({ oferta, onClose }: { oferta: Oferta; onClose: () => void 
               <p className={`font-semibold ${
                 oferta.status === "ENVIADA" ? "text-green-700 dark:text-green-400" :
                 oferta.status === "FALHA" ? "text-red-700 dark:text-red-400" : "text-blue-700 dark:text-blue-400"
-              }`}>{oferta.status}</p>
+              }`}>{rotuloEstado(oferta.status)}</p>
             </div>
           </div>
 

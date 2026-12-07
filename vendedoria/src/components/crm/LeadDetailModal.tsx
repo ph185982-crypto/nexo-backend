@@ -20,6 +20,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
 import { cn, getInitials, getAvatarColor, formatDate, formatDateTime, relativeTime, formatPhone } from "@/lib/utils";
 import { apiUrl } from "@/lib/api-url";
+import { rotuloEstado } from "@/lib/rotulos-estado";
 
 // ─── GraphQL Documents ────────────────────────────────────────────────────────
 
@@ -426,7 +427,7 @@ export function LeadDetailModal({ lead, open, onClose, onOpenChat }: LeadDetailM
                     <div key={esc.id} className="border rounded-lg p-3">
                       <div className="flex items-center justify-between">
                         <Badge variant={esc.status === "RESOLVED" ? "success" : "warning"}>
-                          {esc.status}
+                          {rotuloEstado(esc.status)}
                         </Badge>
                         <span className="text-xs text-muted-foreground">
                           {relativeTime(esc.createdAt)}

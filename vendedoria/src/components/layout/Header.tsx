@@ -17,6 +17,7 @@ import { useQuery, gql } from "@apollo/client";
 import { cn, getInitials } from "@/lib/utils";
 import { apiUrl } from "@/lib/api-url";
 import { useApiUrl } from "@/hooks/useApiUrl";
+import { estaParada, idadeTexto, ordenarNotificacoes } from "@/lib/notificacoes-idade";
 
 const GET_ORG_ID = gql`
   query GetOrgIdForNotifications {
@@ -184,17 +185,20 @@ export function Header({ onToggleSidebar, menuAberto = false }: HeaderProps) {
                 Nenhuma notificação
               </div>
             ) : (
-              notifications.slice(0, 8).map(n => {
+              ordenarNotificacoes(notifications).slice(0, 8).map(n => {
                 const Icon = TYPE_ICON[n.type] ?? Bell;
+                const parada = estaParada(n);
                 return (
-                  <DropdownMenuItem key={n.id} className="flex items-start gap-3 p-3 cursor-default">
+                  <DropdownMenuItem key={n.id} className={cn("flex items-start gap-3 p-3 cursor-default", parada && "border-l-[3px] border-aviso")}>
                     <div className={cn("mt-0.5 flex-shrink-0", TYPE_COLOR[n.type] ?? "text-primary")}>
                       <Icon className="w-4 h-4" />
                     </div>
                     <div className="flex-1 min-w-0">
                       <p className="text-sm font-medium leading-tight truncate">{n.title}</p>
                       <p className="text-xs text-muted-foreground mt-0.5 line-clamp-2">{n.body.slice(0, 100)}</p>
-                      <p className="text-[12px] text-muted-foreground mt-1">{timeAgo(n.createdAt)}</p>
+                      {parada
+                        ? <p className="mt-1"><span className="inline-flex rounded-full border border-aviso px-2 text-[12px] font-semibold text-aviso-texto">Sem ação {idadeTexto(n.createdAt)}</span></p>
+                        : <p className="text-[12px] text-muted-foreground mt-1">{timeAgo(n.createdAt)}</p>}
                     </div>
                   </DropdownMenuItem>
                 );

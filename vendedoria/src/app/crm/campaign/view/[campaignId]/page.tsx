@@ -15,6 +15,7 @@ import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
 } from "recharts";
 import { cn, formatDateTime } from "@/lib/utils";
+import { rotuloEstado } from "@/lib/rotulos-estado";
 
 const GET_CAMPAIGN = gql`
   query GetCampaignDetail($id: String!) {
@@ -114,7 +115,7 @@ export default function CampaignViewPage() {
 
   if (!campaign) return <div className="p-6">Campanha não encontrada</div>;
 
-  const statusInfo = STATUS_CONFIG[campaign.status] ?? { label: campaign.status, className: "" };
+  const statusInfo = STATUS_CONFIG[campaign.status] ?? { label: rotuloEstado(campaign.status), className: "" };
   const progressPercent = campaign.totalRecipients > 0
     ? Math.round((campaign.sentCount / campaign.totalRecipients) * 100)
     : 0;
@@ -295,7 +296,7 @@ export default function CampaignViewPage() {
               </thead>
               <tbody>
                 {recipients.map((r: { id: string; phoneNumber: string; name?: string; status: string; sentAt?: string }) => {
-                  const statusInfo = RECIPIENT_STATUS[r.status] ?? { label: r.status, className: "" };
+                  const statusInfo = RECIPIENT_STATUS[r.status] ?? { label: rotuloEstado(r.status), className: "" };
                   return (
                     <tr key={r.id} className="border-b border-border hover:bg-muted/30">
                       <td className="px-4 py-3">
