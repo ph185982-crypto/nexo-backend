@@ -55,3 +55,14 @@ test("migração das duplicatas de dezembro: 12 cópias, confere cada uma, nunca
   assert.match(sql, /'Transacao', t\."id", 'excluido', to_jsonb\(t\)/);
   assert.match(sql, /UPDATE "max_contas_pagar" AS k SET "transacao_id" = par\.manter/);
 });
+
+test("migração das respostas do Pedro: estacionamento, Arquiplam e empréstimo do Fernando, com as mesmas travas", () => {
+  const sql = readFileSync(new URL("../prisma/migrations/20261208010000_pessoal_respostas_pedro/migration.sql", import.meta.url), "utf8");
+  const linhas = sql.match(/\('[0-9a-f-]{36}', '(despesa|receita)', '[0-9a-f-]{36}'/g) ?? [];
+  assert.equal(linhas.length, 3);
+  assert.match(sql, /'Estacionamento shopping', 6, DATE '2026-12-07'/);
+  assert.match(sql, /'Recebimento da Arquiplam', 1200, DATE '2026-09-13'/);
+  assert.match(sql, /'empréstimo com Fernando', 450, DATE '2026-10-21'/);
+  assert.match(sql, /registro que fica % não existe/);
+  assert.match(sql, /'excluido', to_jsonb\(t\)/);
+});
