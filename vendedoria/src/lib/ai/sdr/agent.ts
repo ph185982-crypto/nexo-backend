@@ -23,7 +23,7 @@ import { buildSdrSystemPrompt } from "./prompt";
 import { aplicarPersona, carregarPersona, personaAtual } from "./julia/persona";
 import { turnoAbertura, turnoJulia, turnoRespostaAutomatica, type SaidaTurno } from "./julia/motor";
 import { agendarFollowup, efetivarPassagem, encerrarFollowups, enviarBaloes, marcarPrioridade, tratarPosPassagem } from "./julia/efeitos";
-import { ehPrioridade } from "./julia/icp";
+import { cnpjAtivo, ehPrioridade, lojaOuEstoque } from "./julia/icp";
 import { TEXTO_OPT_OUT } from "./julia/roteiro";
 import { MENSAGEM_FALHA_SDR } from "./fallback";
 import { deepseekAtivo, deepseekChat } from "@/lib/ai/deepseek";
@@ -639,7 +639,25 @@ async function runSdrResponse(
     }
     const parsed = raw ? parseSdrResponse(raw) : null;
     if (!parsed) console.error(`[Júlia] Modelo sem resposta válida — seguindo com os textos fixos do roteiro | conv=${conversationId}`);
-    saida = turnoJulia({ sessao: session, mensagem: userMessage, llm: parsed, slotsLivres: slots, agora: now, nomePerfil: lead.profileName, persona: personaAtual() });
+    const turno = (sessao: SDRSession) => turnoJulia({ sessao, mensagem: userMessage, llm: parsed, slotsLivres: slots, agora: now, nomePerfil: lead.profileName, persona: personaAtual() });
+    saida = turno(session);
+
+    // O modelo escreveu a despedida (acha que o lead já respondeu tudo), mas o código ainda não sabe loja/estoque ou
+    // CNPJ: lê da conversa o que o lead já disse e o modelo não gravou, em vez de perguntar de novo (casos Eloisa e
+    // Daniela, 17/11). A despedida em si nunca sai (limparMensagensDoModelo) — quem decide a passagem é o código.
+    if (saida.icp === "PENDENTE" && parsed && (parsed.action === "handoff" || parsed.messages.some((m) => pareceFechamento(m.text)))) {
+      const faltando: ItemHandoff[] = [];
+      if (lojaOuEstoque(saida.sessao) === null) faltando.push("loja_fisica");
+      if (cnpjAtivo(saida.sessao) === null) faltando.push("cnpj");
+      const conversa = recentMessages.map((m) => ({ role: (m.role === "USER" ? "user" : "assistant") as "user" | "assistant", content: m.content }));
+      const extra = await extrairDadosFaltantes(faltando, conversa).catch(() => ({} as Partial<SDRSession>));
+      if (Object.keys(extra).length > 0) {
+        const completa: SDRSession = { ...session, ...extra };
+        if (extra.loja_fisica) completa.tem_loja_fisica = extra.loja_fisica === "sim";
+        saida = turno(completa);
+        console.log(`[Júlia] Recuperado da conversa: ${Object.keys(extra).join(", ")} | conv=${conversationId}`);
+      }
+    }
   }
 
   // ── Ligação escolhida → passagem para o Pedro ─────────────────────────────────────────────────────────
@@ -650,11 +668,21 @@ async function runSdrResponse(
   }
 
   // ── Nunca repete ao lead o que acabou de dizer (texto fixo repetido vira "Só pra confirmar: …") ────────
+  // (compara já na persona em uso: o que está gravado na conversa saiu com aplicarPersona)
   const jaEnviadas = ultimasDaIA(recentMessages, 6);
-  let mensagens = filtrarRepetidas(saida.mensagens.map((text) => ({ text, delay: 0 })), jaEnviadas).map((m) => m.text);
-  if (!mensagens.length && saida.mensagens.length) {
-    const ult = saida.mensagens[saida.mensagens.length - 1];
-    mensagens = [`Só pra confirmar: ${ult.charAt(0).toLowerCase()}${ult.slice(1)}`];
+  const propostas = saida.mensagens.map((t) => aplicarPersona(t, personaAtual()));
+  let mensagens = filtrarRepetidas(propostas.map((text) => ({ text, delay: 0 })), jaEnviadas).map((m) => m.text);
+  if (!mensagens.length && propostas.length) {
+    const ult = propostas[propostas.length - 1];
+    const confirmar = `Só pra confirmar: ${ult.charAt(0).toLowerCase()}${ult.slice(1)}`;
+    if (filtrarRepetidas([{ text: confirmar }], jaEnviadas).length === 0) {
+      // Já confirmou uma vez e o lead seguiu sem responder: a IA não tem nada novo a dizer. Em vez de mandar a mesma
+      // mensagem de novo (loop do caso Ana, 28/10), o Pedro assume a conversa.
+      await saveSdrSession(conversationId, saida.sessao).catch(() => {});
+      await transferirParaHumano({ conversationId, motivo: "ia_travou", session: saida.sessao, lead, provider, ultimaMensagem: userMessage });
+      return;
+    }
+    mensagens = [confirmar];
   }
   await saveSdrSession(conversationId, saida.sessao).catch((e) => console.error("[SDR] Falha ao salvar sessão parcial:", e));
   await enviarBaloes(conversationId, p, phone, mensagens, incomingMessageId, sandbox);

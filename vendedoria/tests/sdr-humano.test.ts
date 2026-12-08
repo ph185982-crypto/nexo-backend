@@ -1,7 +1,8 @@
 // P0.1 (30/10): a IA travava numa pergunta e repetia até o lead desistir.
 // Cobre: detecção de pedido de humano/frustração, janela do filtro de repetição,
 // "não tenho loja" contando como resposta, prompt pedindo os campos do portão,
-// e a saída de emergência de ponta a ponta (IA sem nada novo → Pedro assume).
+// e a saída de emergência de ponta a ponta (IA sem nada novo → Pedro assume). No roteiro da Júlia
+// (25/11) "sem nada novo" = a pergunta do roteiro já saiu e o "Só pra confirmar: …" também.
 import test from "node:test";
 import assert from "node:assert/strict";
 
@@ -44,7 +45,7 @@ test("'não tenho loja física' conta como resposta no portão; prompt pede os c
 
 async function fixture(prisma: Awaited<typeof import("@/lib/prisma/client")>["prisma"], sufixo: string, sdr: Record<string, unknown>) {
   const org = await prisma.whatsappBusinessOrganization.create({ data: { name: `h${sufixo}${Date.now()}`, documentId: "1", documentType: "CNPJ", tipo: "PROSPECCAO" } });
-  for (const [i, [name, type]] of ([["Novos", "TRIAGE"], ["Em qualificação", "CUSTOM"], ["Handoff enviado", "ESCALATED"]] as const).entries()) {
+  for (const [i, [name, type]] of ([["Novos", "TRIAGE"], ["Em qualificação", "CUSTOM"], ["Ligação marcada", "ESCALATED"]] as const).entries()) {
     await prisma.kanbanColumn.create({ data: { name, order: i, type, color: "#000", organizationId: org.id, isDefaultEntry: i === 0 } });
   }
   const col = (await prisma.kanbanColumn.findFirst({ where: { organizationId: org.id, type: "TRIAGE" } }))!;
@@ -87,20 +88,22 @@ function fetchFalso(enviados: string[], respostaIA: () => unknown, contador: { n
 test("caso Ana (28/10): IA sem resposta nova → Pedro assume, lead escalado, follow-up cancelado", { skip: !temBanco, timeout: 60_000 }, async () => {
   process.env.SDR_DEBOUNCE_MS = "0";
   process.env.OPENAI_API_KEY = "fake-openai-key";
+  delete process.env.DEEPSEEK_API_KEY;
   delete process.env.ANTHROPIC_API_KEY;
   delete process.env.GOOGLE_AI_API_KEY;
   const { prisma } = await import("@/lib/prisma/client");
   const { processSdrResponse } = await import("@/lib/ai/sdr/agent");
-  const f = await fixture(prisma, "71", { cnpj: "sim", faturamento_total: "30 mil", tem_loja_fisica: false, problema_principal: "quer vender na Shopee e Mercado Livre, mas não obteve sucesso", etapa: "handoff", status: "em_qualificacao", canais_atuais: ["sandálias"] });
+  const { PERGUNTA_LOJA } = await import("@/lib/ai/sdr/julia/roteiro");
+  // Roteiro da Júlia: CNPJ respondido, falta loja/estoque — a pergunta do roteiro já foi feita E já foi confirmada uma vez.
+  const f = await fixture(prisma, "71", { cnpj: "tem", status: "em_qualificacao", etapa: "qualificacao", ultima_pergunta: "loja", abertura: "outra", segmento: "peças de moto" });
   const enviados: string[] = [];
   const contador = { n: 0 };
-  // O modelo insiste na mesma pergunta que a IA já fez duas vezes.
+  // O modelo insiste numa pergunta fora do roteiro (o código a troca pela do roteiro, que já foi feita).
   const restaurar = fetchFalso(enviados, () => ({ messages: [{ text: "Qual o nome da sua empresa?", delay: 0 }], updateSession: {}, action: "continue" }), contador);
   const t0 = Date.now() - 60_000;
   const seq = [
-    ["ASSISTANT", "Qual o nome da empresa ou loja e se você tem loja física?"], ["USER", "Das peças de moto Vg injetados"],
-    ["ASSISTANT", "Qual o nome da sua empresa?"], ["USER", "O cnpj Vg injetados"],
-    ["ASSISTANT", "Qual o nome da sua empresa?"],
+    ["ASSISTANT", PERGUNTA_LOJA], ["USER", "Das peças de moto Vg injetados"],
+    ["ASSISTANT", `Só pra confirmar: ${PERGUNTA_LOJA.charAt(0).toLowerCase()}${PERGUNTA_LOJA.slice(1)}`], ["USER", "O cnpj Vg injetados"],
   ] as const;
   for (const [i, [role, content]] of seq.entries()) {
     await prisma.whatsappMessage.create({ data: { content, type: "TEXT", role, sentAt: new Date(t0 + i * 1000), conversationId: f.conv.id } });
@@ -112,17 +115,27 @@ test("caso Ana (28/10): IA sem resposta nova → Pedro assume, lead escalado, fo
     await processSdrResponse(f.conv.id, "https://www.instagram.com/vg_injetados", { id: "a", aiProvider: "OPENAI", aiModel: "gpt-4o" }, msgId);
     const paraLead = enviados.filter((m) => m.startsWith(f.phone));
     assert.equal(paraLead.length, 1, `lead deveria receber só a transferência: ${JSON.stringify(paraLead)}`);
-    assert.match(paraLead[0], /Pedro/);
-    assert.ok(!paraLead[0].includes("nome da sua empresa"), "não repete a pergunta");
+    assert.match(paraLead[0], /pra não te fazer repetir nada/);
+    assert.ok(!/loja física|nome da sua empresa/.test(paraLead[0]), "não repete a pergunta");
     const conv = await prisma.whatsappConversation.findUnique({ where: { id: f.conv.id } });
     assert.equal(conv?.humanTakeover, true);
     const l = await prisma.lead.findUnique({ where: { id: f.lead.id }, include: { kanbanColumn: true } });
     assert.equal(l?.status, "ESCALATED");
-    assert.equal(l?.kanbanColumn.name, "Handoff enviado");
+    // "Ligação marcada" é só de quem marcou a ligação; quem não foi qualificado fica onde está
+    assert.notEqual(l?.kanbanColumn.name, "Ligação marcada");
     const n = await prisma.ownerNotification.findFirst({ where: { leadId: f.lead.id, type: "ESCALATION" } });
     assert.ok(n && /IA TRAVOU/.test(n.body) && /Vg injetados/.test(n.body), n?.body);
+    assert.ok(enviados.some((m) => m.startsWith("5562900000001") && /IA TRAVOU/.test(m)), "Pedro avisado no WhatsApp");
     const fu = await prisma.conversationFollowUp.findUnique({ where: { conversationId: f.conv.id } });
     assert.equal(fu?.status, "DONE");
+
+    // Depois disso a IA não fala mais: a próxima mensagem do lead fica com o Pedro.
+    const msg2 = `wamid.H71b${Date.now()}`;
+    await prisma.whatsappMessage.create({ data: { id: msg2, content: "oi?", type: "TEXT", role: "USER", sentAt: new Date(Date.now() + 1000), conversationId: f.conv.id } });
+    const chamadas = contador.n;
+    await processSdrResponse(f.conv.id, "oi?", { id: "a", aiProvider: "OPENAI", aiModel: "gpt-4o" }, msg2);
+    assert.equal(enviados.filter((m) => m.startsWith(f.phone)).length, 1, "nada novo ao lead");
+    assert.equal(contador.n, chamadas, "modelo não é chamado");
   } finally {
     restaurar();
     await f.limpar();

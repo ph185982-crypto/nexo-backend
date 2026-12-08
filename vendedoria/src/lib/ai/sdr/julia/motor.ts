@@ -90,12 +90,23 @@ export function citaPreco(t: string): boolean {
   return /R\$\s?\d|\d[\d.,]*\s?(reais|mil reais)\b|\bpor m[eê]s\b.*\d|\bmensalidade\b.*\d/i.test(semCase);
 }
 
-/** Mensagens do modelo que podem sair: sem Nexo/600, sem pergunta de faturamento futuro, no máximo 3. */
+/**
+ * O modelo anunciando uma rota — que só o código decide e escreve: passagem para o Pedro / ligação combinada, ou
+ * desqualificação. Caso Ozias (31/10): "não faz sentido te passar pro especialista — falta capital" para quem respondeu
+ * tudo. Casos Eloisa/Daniela (17/11): "vou te conectar com o Pedro… salva o contato dele" sem passagem nenhuma — o lead
+ * ficava esperando uma ligação que o Pedro não sabia que existia.
+ */
+const ANUNCIA_ROTA = /(vou te (conectar|passar|encaminhar)|te (conectar|passar|encaminhar) (com|pro|pra|para)\b|ja passei (o )?(seu|teu) contato|salv[ae]r? o contato|contato dele|(pedro|ele|especialista|fundador) (vai|ira) te (ligar|chamar)|(pedro|ele) te (liga|chama)\b|ficou (combinado|agendado|marcado)|deixar agendado|nao faz sentido|nao e (o|um bom) momento|falta (um )?minimo|falta de (capital|experiencia))/;
+export function anunciaRota(t: string): boolean {
+  return ANUNCIA_ROTA.test(sem(t));
+}
+
+/** Mensagens do modelo que podem sair: sem Nexo/600, sem pergunta de faturamento futuro, sem anunciar rota, no máximo 3. */
 export function limparMensagensDoModelo(msgs: Array<{ text: string }> | undefined, persona: Persona = "julia"): string[] {
   const nome = proibidoDaPersona(persona);
   return (msgs ?? [])
     .map((m) => String(m?.text ?? "").replace(/\*\*/g, "").trim())
-    .filter((t) => t && !PROIBIDO_SEMPRE.test(t) && !nome.test(t) && !FATURAMENTO_FUTURO.test(t) && !citaPreco(t))
+    .filter((t) => t && !PROIBIDO_SEMPRE.test(t) && !nome.test(t) && !FATURAMENTO_FUTURO.test(t) && !citaPreco(t) && !anunciaRota(t))
     .slice(0, 3);
 }
 

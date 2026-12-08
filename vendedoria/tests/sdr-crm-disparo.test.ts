@@ -86,11 +86,16 @@ test("sincronizarQualificacaoNoLead grava no Lead e troca apelido por nome real"
   const col = await prisma.kanbanColumn.create({ data: { name: "Novos", order: 0, type: "TRIAGE", color: "#000", organizationId: org.id } });
   const lead = await prisma.lead.create({ data: { phoneNumber: "5562911112222", profileName: "💨", leadOrigin: "INBOUND", organizationId: org.id, kanbanColumnId: col.id } });
   try {
+    // Roteiro da Júlia: o faturamento é a FAIXA respondida ("80 mil" → faixa 3) e vai para o Lead pelo ponto médio (75 mil).
     await sincronizarQualificacaoNoLead(lead.id, {
-      ...SDR_EMPTY_SESSION, nome: "Rafael Lima", empresa: "RL Autopeças", faturamento_total: "80 mil", loja_fisica: "sim", cnpj: "tem", score: 90,
+      ...SDR_EMPTY_SESSION, nome: "Rafael Lima", empresa: "RL Autopeças", faturamento_total: "80 mil", faixa_faturamento: 3, loja_fisica: "sim", cnpj: "tem", score: 90,
     });
     const l = await prisma.lead.findUnique({ where: { id: lead.id } });
-    assert.deepEqual([l?.profileName, l?.empresa, l?.faturamentoMensal, l?.icpStatus], ["Rafael Lima", "RL Autopeças", 80000, "QUALIFICADO"]);
+    assert.deepEqual([l?.profileName, l?.empresa, l?.faturamentoMensal, l?.lojaFisica, l?.cnpjStatus, l?.icpStatus], ["Rafael Lima", "RL Autopeças", 75000, "SIM", "TEM", "QUALIFICADO"]);
+    // Turno seguinte sem nome nem faixa: não apaga o que o Lead já tem
+    await sincronizarQualificacaoNoLead(lead.id, { ...SDR_EMPTY_SESSION, loja_fisica: "sim", cnpj: "tem" });
+    const l2 = await prisma.lead.findUnique({ where: { id: lead.id } });
+    assert.deepEqual([l2?.profileName, l2?.empresa, l2?.faturamentoMensal], ["Rafael Lima", "RL Autopeças", 75000]);
   } finally {
     await prisma.lead.delete({ where: { id: lead.id } });
     await prisma.kanbanColumn.deleteMany({ where: { organizationId: org.id } });
