@@ -66,3 +66,10 @@ test("migração das respostas do Pedro: estacionamento, Arquiplam e empréstimo
   assert.match(sql, /registro que fica % não existe/);
   assert.match(sql, /'excluido', to_jsonb\(t\)/);
 });
+
+test("salário de novembro: R$ 2.365,69, pessoal, só se ainda não houver salário no mês", () => {
+  const sql = readFileSync(new URL("../prisma/migrations/20261208020000_pessoal_salario_novembro/migration.sql", import.meta.url), "utf8");
+  assert.match(sql, /'receita', 2365\.69, 'Salário IEL', 'Salário', 'pessoal'/);
+  assert.match(sql, /DATE '2026-11-05', '2026-11'/);
+  assert.match(sql, /salário de novembro já existe: nada feito/);
+});
