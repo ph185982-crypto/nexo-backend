@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma/client";
 import { getBrasiliaNow, getBrasiliaDateOnly, formatMesUTC } from "../config";
+import { ehPossivelRepetido, janelaDeBusca } from "../repetido";
 
 const BRL = new Intl.NumberFormat("pt-BR", {
   style: "currency",
@@ -38,6 +39,27 @@ export async function registrarTransacao(args: Record<string, unknown>): Promise
   });
   if (dup) {
     return `Já registrei "${descricao}" de ${BRL.format(valor)} agora há pouco — não vou duplicar.`;
+  }
+
+  // Possível repetido (mesmo valor e descrição parecida no mesmo dia, ou no dia vizinho gravado nas últimas 36 h):
+  // não grava; o Max pergunta. Só grava se o Pedro confirmar que é um gasto novo (confirmar_repetido=true).
+  if (args.confirmar_repetido !== true) {
+    const tipoNegocio = (args.tipo_negocio as string) ?? "pessoal";
+    const vizinhos = await prisma.transacao.findMany({
+      where: { tipo: args.tipo as string, valor, tipo_negocio: tipoNegocio, data_transacao: janelaDeBusca(dataTransacao) },
+      orderBy: { criado_em: "desc" },
+      take: 20,
+    });
+    const novo = { tipo: args.tipo as string, valor, descricao, tipo_negocio: tipoNegocio, data_transacao: dataTransacao };
+    const igual = vizinhos.find((t) => ehPossivelRepetido(novo, t));
+    if (igual) {
+      const quando = igual.criado_em.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+      return [
+        `NAO REGISTREI: possivel lancamento repetido.`,
+        `Ja existe "${igual.descricao}" de ${BRL.format(igual.valor)} em ${fmtDate(igual.data_transacao)} (gravado em ${quando}, ID ${igual.id}).`,
+        `Pergunte ao Pedro se e um gasto NOVO. So se ele confirmar, chame registrar_transacao de novo com confirmar_repetido=true. Nao diga que registrou.`,
+      ].join("\n");
+    }
   }
 
   const tx = await prisma.transacao.create({
