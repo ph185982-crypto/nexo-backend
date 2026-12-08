@@ -82,3 +82,18 @@ test("lotes reprocessados de 24/09 e 28-29/11: 10 cópias, fica o primeiro lote 
   assert.match(sql, /registro que fica % não existe/);
   assert.match(sql, /'excluido', to_jsonb\(t\)/);
 });
+
+test("manutenção do carro: saem os 2 lançamentos de 16/11 só se as 2 parcelas estiverem nas contas a pagar", () => {
+  const sql = readFileSync(new URL("../prisma/migrations/20261208040000_pessoal_manutencao_carro/migration.sql", import.meta.url), "utf8");
+  assert.match(sql, /'Manutenção do carro 2x cartão', 438/);
+  assert.match(sql, /'Manutenção do carro \(parcela 1\/2 no cartão\)', 219/);
+  assert.match(sql, /<> 2 THEN\s+RAISE NOTICE 'parcelas da manutenção não estão nas contas a pagar: nada apagado'/);
+  assert.match(sql, /'excluido', to_jsonb\(t\)/);
+});
+
+test("prévia da Vercel não aplica migração (mesmo banco da produção)", () => {
+  const src = readFileSync(new URL("../scripts/db-deploy.mjs", import.meta.url), "utf8");
+  const corte = src.indexOf('process.env.VERCEL_ENV === "preview"');
+  assert.ok(corte > 0 && corte < src.indexOf('run(["migrate", "deploy"') || corte < src.indexOf("migrate"), "o corte vem antes de qualquer migração");
+  assert.ok(corte < src.indexOf("const url ="), "sai antes até de ler a URL do banco");
+});
