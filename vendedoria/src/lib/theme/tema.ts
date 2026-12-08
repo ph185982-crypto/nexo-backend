@@ -23,6 +23,11 @@ export const SIDEBAR_INIT_SCRIPT = `(function(){var d=document.documentElement,v
 if(v!=="collapsed"&&v!=="expanded"){v=null;try{var m=document.cookie.match(/(?:^|; )${SIDEBAR_KEY}=(collapsed|expanded)/);if(m)v=m[1]}catch(e){}}
 if(v==="collapsed")d.setAttribute("data-sidebar","collapsed")})();`;
 
+// Dentro da Central (app.avanteza.com.br/comercial abre estas telas num quadro, com as abas da Central no topo):
+// data-embutido no <html> esconde o menu lateral, a barra superior e a barra do celular deste app (globals.css).
+// Só quando quem emoldura é a mesma origem (a Central); emoldurado por outro site, nada muda.
+export const EMBED_INIT_SCRIPT = `(function(){try{if(window.self!==window.top&&window.top.location.origin===location.origin)document.documentElement.setAttribute("data-embutido","1")}catch(e){}})();`;
+
 export function lembrar(chave: string, valor: string) {
   try { localStorage.setItem(chave, valor); } catch { /* navegação privada: vale só nesta aba */ }
   try { document.cookie = `${chave}=${valor}; path=/; max-age=31536000; samesite=lax`; } catch { /* sem cookie */ }

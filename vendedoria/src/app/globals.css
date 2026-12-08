@@ -368,3 +368,13 @@
 
 /* Textos de estado: tons que passam em AA sobre o vidro nos dois temas. */
 .text-destructive { color: hsl(var(--destructive-texto)); }
+
+/* Dentro da Central (data-embutido, src/lib/theme/tema.ts): a Central já tem o menu e as abas do Comercial no topo,
+   então este app mostra só a tela, sem o próprio menu lateral, barra superior e barra do celular. */
+:root[data-embutido] .sidebar,
+:root[data-embutido] .scrim,
+:root[data-embutido] .shell-body > header,
+:root[data-embutido] .mobile-tab-bar,
+:root[data-embutido] [data-aviso-notificacao] { display: none !important; }
+:root[data-embutido] .shell-body { margin-left: 0 !important; }
+:root[data-embutido] .palco { margin: 0 !important; border-radius: 0 !important; padding-bottom: 0 !important; box-shadow: none !important; border: 0 !important; }
