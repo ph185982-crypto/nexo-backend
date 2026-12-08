@@ -73,3 +73,12 @@ test("salário de novembro: R$ 2.365,69, pessoal, só se ainda não houver salá
   assert.match(sql, /DATE '2026-11-05', '2026-11'/);
   assert.match(sql, /salário de novembro já existe: nada feito/);
 });
+
+test("lotes reprocessados de 24/09 e 28-29/11: 10 cópias, fica o primeiro lote e a oferta como despesa", () => {
+  const sql = readFileSync(new URL("../prisma/migrations/20261208030000_pessoal_duplicatas_set_nov/migration.sql", import.meta.url), "utf8");
+  const linhas = sql.match(/\('[0-9a-f-]{36}', '(despesa|receita)', '[0-9a-f-]{36}'/g) ?? [];
+  assert.equal(linhas.length, 10);
+  assert.match(sql, /'receita', '21ab8b9f-b673-4556-80de-8613e4cc6791', 'despesa', 'Oferta Pastor Fábio', 500/);
+  assert.match(sql, /registro que fica % não existe/);
+  assert.match(sql, /'excluido', to_jsonb\(t\)/);
+});
