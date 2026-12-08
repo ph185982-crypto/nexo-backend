@@ -28,6 +28,10 @@ export const MAX_TOOLS: Array<{
             type: "string",
             description: "Descricao curta da transacao",
           },
+          confirmar_repetido: {
+            type: "boolean",
+            description: "Use true SO quando o registro anterior foi recusado como 'possivel lancamento repetido' e o Pedro confirmou que e um gasto/recebimento NOVO.",
+          },
           categoria: {
             type: "string",
             enum: [
