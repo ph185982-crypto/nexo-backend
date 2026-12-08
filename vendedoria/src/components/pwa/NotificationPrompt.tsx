@@ -37,6 +37,7 @@ export function NotificationPrompt() {
 
   return (
     <div
+      data-aviso-notificacao
       role="dialog"
       aria-modal="true"
       aria-label="Ativar notificações"

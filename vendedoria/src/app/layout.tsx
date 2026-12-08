@@ -5,7 +5,7 @@ import "./globals.css";
 import { ApolloProvider } from "@/lib/graphql/ApolloProvider";
 import { InstallBanner } from "@/components/pwa/InstallBanner";
 import { ativo } from "@/lib/zona-comercial";
-import { THEME_INIT_SCRIPT, SIDEBAR_INIT_SCRIPT, THEME_COLORS } from "@/lib/theme/tema";
+import { THEME_INIT_SCRIPT, SIDEBAR_INIT_SCRIPT, EMBED_INIT_SCRIPT, THEME_COLORS } from "@/lib/theme/tema";
 
 // Visual "vidro" da plataforma Avanteza (kit): Plus Jakarta Sans em tudo, como na Central.
 const jakarta = Plus_Jakarta_Sans({ subsets: ["latin"], weight: ["400", "500", "600", "700", "800"], variable: "--font-jakarta", display: "swap" });
@@ -50,7 +50,7 @@ export default function RootLayout({
     >
       <head>
         {/* Tema e menu recolhido antes da pintura (sem flash): mesmas chaves da Central (src/lib/theme/tema.ts). */}
-        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT + SIDEBAR_INIT_SCRIPT }} />
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT + SIDEBAR_INIT_SCRIPT + EMBED_INIT_SCRIPT }} />
         {/* PWA — Service Worker registration. Sob /comercial a origem é a da Central (app.avanteza.com.br):
             um service worker do Vendedor IA com escopo "/" tomaria conta das páginas da Central, então não registra. */}
         <script
