@@ -86,6 +86,20 @@ Definições:
 
 Teste local: `DATABASE_URL=... npx tsx --test tests/avanteza-metricas.test.ts`.
 
+## Funil por anúncio (Marketing da Central)
+
+```
+GET /api/integracoes/avanteza/marketing-funil?from=YYYY-MM-DD&to=YYYY-MM-DD
+Authorization: Bearer <AVANTEZA_METRICS_KEY>     (mesma chave; sem a variável → 503; errada → 401)
+```
+
+Somente leitura, só agregados (nenhum nome, telefone ou conversa). Uma linha por anúncio (`Lead.adSourceId`, o
+`referral.source_id` do Click-to-WhatsApp) e dia de chegada em Brasília (`adReferralAt`, senão `createdAt`):
+`leads, responderam, qualificados, reunioes, ganhos, receita (soma de valorContrato dos ganhos), perdidos, perdidosPorMotivo`.
+A etapa mais avançada já alcançada conta (quem foi à reunião e hoje está perdido conta como reunião). Definições no
+payload (`definicoes`) e em `src/lib/integracoes/avanteza-marketing-funil.ts`. Respeita `AVANTEZA_METRICS_ORG_ID`.
+Teste: `tests/avanteza-marketing-funil.test.ts`.
+
 ---
 
 # API de serviço do Financeiro (Central Avanteza → Vendedor IA)

@@ -13,6 +13,7 @@ export const PREFIXOS_PUBLICOS = [
   "/api/sso/",                  // login único: o callback confere o token assinado pela Central; /central só redireciona
   "/api/health",                // monitoramento externo
   "/api/integracoes/avanteza/metricas", // só leitura, agregados; a rota confere Bearer AVANTEZA_METRICS_KEY (503 sem a variável)
+  "/api/integracoes/avanteza/marketing-funil", // funil por anúncio (só agregados); a rota confere Bearer AVANTEZA_METRICS_KEY (503 sem a variável)
   "/api/integracoes/avanteza/financeiro", // API de serviço do financeiro; a rota confere Bearer AVANTEZA_FINANCE_KEY (503 sem a variável)
   "/api/integracoes/avanteza/entregas", // Funil de Entrega da Central (mesmo contrato do CRM antigo); a rota confere Bearer AVANTEZA_CRM_KEY (503 sem a variável)
   "/api/integracoes/avanteza/busca", // busca global da Central (só leitura); a rota confere Bearer AVANTEZA_CRM_KEY (503 sem a variável)
