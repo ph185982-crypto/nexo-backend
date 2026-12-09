@@ -142,3 +142,40 @@ export async function ocupadosDaCentral(de: Date, ate: Date, o: OpcoesCentral = 
     return null;
   }
 }
+
+// ─── Consultoria marcada pela IA: evento no Google do dono, com Meet (e convite, se houver e-mail) ───────────────────
+// POST {CENTRAL_URL}/api/agenda/ligacoes → { google_evento_id, meet }. Mesma chave AVANTEZA_CAPTURE_KEY. Idempotente por
+// ligacao_id (o id do CalendarEvent daqui): chamar de novo com `convidado` só acrescenta o convidado e manda o convite.
+// Falha (sem chave, Google desconectado, timeout) devolve null: a consultoria fica marcada aqui e a Central copia para o
+// Google na próxima sincronização; o lembrete de 1 h tenta de novo pegar o link.
+const consultoriaSchema = z.object({ google_evento_id: z.string(), meet: z.string().nullable() });
+export type ConsultoriaCentral = z.infer<typeof consultoriaSchema>;
+
+export interface PedidoConsultoria {
+  ligacao_id: string; lead_id: string; inicio: string; fim: string;
+  nome: string; empresa: string | null; telefone: string | null; faturamento: number | null; card: string | null;
+  convidado?: string | null;
+}
+
+export async function consultoriaNaCentral(p: PedidoConsultoria, o: OpcoesCentral = opcoesDoAmbiente()): Promise<ConsultoriaCentral | null> {
+  if (!o.chave) return null;
+  const base = (o.baseUrl || CENTRAL_URL_PADRAO).replace(/\/+$/, "");
+  try {
+    const res = await (o.fetchImpl ?? fetch)(`${base}/api/agenda/ligacoes`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${o.chave}`, Accept: "application/json", "Content-Type": "application/json" },
+      body: JSON.stringify({ ...p, tipo: "consultoria" }),
+      signal: AbortSignal.timeout(o.timeoutMs ?? 10_000), cache: "no-store",
+    });
+    if (!res.ok) {
+      console.warn(`[Agenda] Central não criou a consultoria (${res.status}).`);
+      return null;
+    }
+    const v = consultoriaSchema.safeParse(await res.json().catch(() => null));
+    if (!v.success) return null;
+    const meet = v.data.meet && /^https:\/\/meet\.google\.com\//.test(v.data.meet) ? v.data.meet : null;
+    return { google_evento_id: v.data.google_evento_id, meet };
+  } catch {
+    return null;
+  }
+}

@@ -9,7 +9,7 @@ import { prisma } from "@/lib/prisma/client";
 import { sendWhatsAppMessage, sendWhatsAppTemplate } from "@/lib/whatsapp/send";
 import { planejarEnvio } from "@/lib/followup/janela";
 import { dataDoToque } from "@/lib/followup/cadencia";
-import { buscarSlotsLigacao } from "@/lib/agenda/reuniao";
+import { buscarSlotsConsultoria } from "@/lib/agenda/reuniao";
 import { moverLeadPorTipo } from "@/lib/crm/pipeline-mover";
 import { MOTIVO } from "@/lib/crm/motivos";
 import { emTentativa, etapaDaColuna, tentativaDoFollowup } from "@/lib/crm/funil-unico";
@@ -32,7 +32,7 @@ export async function followupJulia(fu: ItemFollowup, sessao: SDRSession, ultima
     return "encerrado";
   }
   const slots = classificar(sessao) === "QUALIFICADO" && fu.step <= 1 && !sessao.auto_resposta
-    ? await buscarSlotsLigacao(conv.provider.organizationId, 2, agora).catch(() => []) : [];
+    ? await buscarSlotsConsultoria(conv.provider.organizationId, agora).catch(() => []) : [];
   const plano = planoFollowup(sessao, fu.step, slots, conv.lead?.profileName ?? fu.leadName);
   if (plano.acao === "pular") {
     await prisma.conversationFollowUp.update({ where: { id: fu.id }, data: { status: "DONE" } }).catch(() => {});

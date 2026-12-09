@@ -29,6 +29,12 @@ export function pediuTrocarHorario(mensagem: string): boolean {
   return TROCA.test(sem(mensagem)) || TROCA.test(mensagem);
 }
 
+/** E-mail na mensagem (o lead manda para receber o convite da consultoria). */
+export function extrairEmail(mensagem: string): string | null {
+  const m = mensagem.match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/);
+  return m ? m[0].toLowerCase().replace(/\.$/, "") : null;
+}
+
 const DIAS = ["domingo", "segunda", "terca", "quarta", "quinta", "sexta", "sabado"];
 
 /**
@@ -60,8 +66,13 @@ export function escolherSlot(mensagem: string, oferecidos: string[], agora: Date
   if (hm) {
     const h = Number(hm[1]); const m = hm[2] ? Number(hm[2]) : null;
     algum = pega((c) => (c.hora === h || c.hora === h + 12) && (m === null || c.minuto === m)) || algum;
-  } else if (/meio ?dia|almoco|12/.test(t)) algum = pega((c) => c.hora === 12) || algum;
-  else if (/(a )?noite|fim da tarde|final da tarde|18|seis e meia/.test(t)) algum = pega((c) => c.hora >= 17) || algum;
+  } else if (/(?:^|\bas\s+|\bpode ser\s+)(\d{1,2})\b(?!\s*\/)/.test(t) && Number(t.match(/(?:^|\bas\s+|\bpode ser\s+)(\d{1,2})\b/)![1]) >= 3) {
+    const h = Number(t.match(/(?:^|\bas\s+|\bpode ser\s+)(\d{1,2})\b/)![1]); // "13", "às 17", "pode ser 9"
+    algum = pega((c) => c.hora === h || c.hora === h + 12) || algum;
+  } else if (/meio ?dia|12/.test(t)) algum = pega((c) => c.hora === 12) || algum;
+  else if (/almoco|hora do almoco/.test(t)) algum = pega((c) => c.hora >= 11 && c.hora <= 13) || algum;
+  else if (/(a )?noite|fim da tarde|final da tarde|tardezinha|18|seis e meia|cinco/.test(t)) algum = pega((c) => c.hora >= 17) || algum;
+  else if (/manha/.test(t)) algum = pega((c) => c.hora < 12) || algum;
   // dia
   if (/\bhoje\b/.test(t)) algum = pega((c) => c.ehHoje) || algum;
   else if (/\bamanha\b/.test(t)) algum = pega((c) => c.ehAmanha) || algum;

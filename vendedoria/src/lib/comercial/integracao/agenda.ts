@@ -17,6 +17,8 @@ export interface LigacaoParaCentral {
   card: string | null;
   no_google: boolean;
   meet: string | null;
+  /** consultoria gratuita (desde 09/12, com Meet) ou ligação (as antigas). */
+  tipo: "consultoria" | "ligacao";
 }
 
 const MAX_DIAS = 62;
@@ -46,7 +48,7 @@ export async function ligacoesParaCentral(de: Date, ate: Date): Promise<LigacaoP
     orderBy: { startTime: "asc" },
     take: 500,
     select: {
-      id: true, startTime: true, endTime: true, status: true, provider: true, externalEventId: true, googleMeetLink: true, leadId: true,
+      id: true, title: true, startTime: true, endTime: true, status: true, provider: true, externalEventId: true, googleMeetLink: true, leadId: true,
       lead: { select: { profileName: true, empresa: true, phoneNumber: true, faturamentoMensal: true } },
     },
   });
@@ -65,6 +67,7 @@ export async function ligacoesParaCentral(de: Date, ate: Date): Promise<LigacaoP
       card: `/comercial/funil?${new URLSearchParams({ ...(tel && { q: tel }), lead: e.leadId! })}`,
       no_google: e.provider === "GOOGLE" && Boolean(e.externalEventId),
       meet: e.googleMeetLink ?? null,
+      tipo: e.title.startsWith("Consultoria Avanteza") ? "consultoria" : "ligacao",
     };
   });
 }

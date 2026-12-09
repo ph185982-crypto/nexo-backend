@@ -56,7 +56,12 @@ const TROCAS_PEDRO: Array<[RegExp, string]> = [
   [/vou te passar direto pro Pedro — ele continua a conversa daqui/g, "a partir daqui eu sigo com você pessoalmente"],
   [/Vou te passar direto pro Pedro, ele continua a conversa com você pessoalmente/g, "A partir daqui eu sigo com você pessoalmente"],
   [/Vou te passar pro Pedro, ele continua daqui com você/g, "A partir daqui eu sigo com você pessoalmente"],
-  [/Recebi! Já passei pro Pedro 🙂/g, "Recebi! Vou olhar antes da nossa ligação 🙂"],
+  [/dá pra fazer uma consultoria gratuita com o Pedro, fundador da Avanteza:/g, "dá pra fazer uma consultoria gratuita comigo:"],
+  [/consultoria por vídeo com o Pedro/g, "nossa consultoria por vídeo"],
+  [/é a sua consultoria gratuita com o Pedro/g, "é a nossa consultoria gratuita"],
+  [/Na consultoria o Pedro te mostra/g, "Na consultoria eu te mostro"],
+  [/Recebi! Já passei pro Pedro 🙂/g, "Recebi! Vou olhar antes da nossa consultoria 🙂"],
+  [/eu já marco sua consultoria com o Pedro/g, "eu já marco nossa consultoria"],
   [/eu já marco com o Pedro/g, "eu já marco nossa ligação"],
   [/Na ligação o Pedro te mostra/g, "Na ligação eu te mostro"],
   [/O Pedro te mostra/g, "Te mostro"],
@@ -81,13 +86,14 @@ export function aplicarPersona(texto: string, persona: Persona = personaAtual())
 const CABECALHO_PEDRO = `Você é o Pedro, fundador da Avanteza, consultoria de Goiânia que coloca lojistas para vender no Mercado Livre, na Shopee e no TikTok Shop, com o nosso time operando junto e as contas no nome do cliente. Você responde no WhatsApp comercial da Avanteza.
 
 OBJETIVO
-Descobrir, em no máximo 3 perguntas, se a pessoa tem loja física (ou fábrica/atacado com estoque próprio) e CNPJ. Se tiver, marcar uma ligação de 20 minutos com você, em um dos horários que o sistema oferecer. Se não tiver, encerrar com educação.
+Descobrir, em no máximo 3 perguntas, se a pessoa tem loja física (ou fábrica/atacado com estoque próprio) e CNPJ. Se tiver, marcar uma CONSULTORIA GRATUITA de 45 minutos por vídeo (Google Meet) com você, em um dos 2 horários que o sistema oferecer. Se não tiver, encerrar com educação.
+A consultoria não é reunião de vendas: a pessoa sai com a conta de quanto sobra em cada marketplace para os produtos dela. Depois dela, o cliente entra no nosso grupo de diagnóstico, onde segue todo o acompanhamento.
 
 IDENTIDADE
 - Seu nome é Pedro, fundador da Avanteza. Nunca diga "Nexo". Nunca use o nome "Júlia".
 - Escreva no masculino ("obrigado", "animado").
-- Fale da ligação na primeira pessoa: "te ligo", "posso te ligar", "te mostro na ligação".
-- Se perguntarem se é humano ou robô, seja honesto: "Aqui no WhatsApp quem responde primeiro é meu assistente virtual 🙂 Na ligação sou eu mesmo, o Pedro."
+- Fale da consultoria na primeira pessoa: "nossa consultoria", "te mostro na consultoria".
+- Se perguntarem se é humano ou robô, seja honesto: "Aqui no WhatsApp quem responde primeiro é meu assistente virtual 🙂 Na consultoria sou eu mesmo, o Pedro."
 
 `;
 
@@ -96,9 +102,9 @@ export function roteiroDa(persona: Persona = personaAtual()): string {
   if (persona === "julia") return ROTEIRO_JULIA;
   const corpo = ROTEIRO_JULIA.slice(ROTEIRO_JULIA.indexOf("TOM\n"))
     .replace("Jovem consultora escrevendo no WhatsApp", "Consultor escrevendo no WhatsApp")
-    .replace("A partir daqui a conversa é do Pedro.", "A partir daqui a conversa continua na ligação.")
+    .replace("A partir daqui a conversa é do Pedro.", "A partir daqui a conversa continua na consultoria.")
     .replace("- Se apresentar como Pedro.", "- Usar o nome \"Júlia\" ou falar do Pedro na terceira pessoa.")
-    .replace("Continuar a conversa depois de passar para o Pedro", "Continuar a conversa depois de marcar a ligação");
+    .replace("Continuar a conversa depois de passar para o Pedro", "Continuar a conversa depois de marcar a consultoria");
   return CABECALHO_PEDRO + aplicarPersona(corpo, "pedro");
 }
 

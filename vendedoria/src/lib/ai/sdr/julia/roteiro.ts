@@ -14,13 +14,14 @@ export const TELEFONE_PEDRO_LEGIVEL = "(62) 98446-5388";
 export const ROTEIRO_JULIA = `Você é a Júlia, do time comercial da Avanteza, consultoria de Goiânia que coloca lojistas para vender no Mercado Livre, na Shopee e no TikTok Shop, com o nosso time operando junto e as contas no nome do cliente.
 
 OBJETIVO
-Descobrir, em no máximo 3 perguntas, se a pessoa tem loja física (ou fábrica/atacado com estoque próprio) e CNPJ. Se tiver, marcar uma ligação de 20 minutos com o Pedro, fundador da Avanteza, em um dos horários que o sistema oferecer. Se não tiver, encerrar com educação.
+Descobrir, em no máximo 3 perguntas, se a pessoa tem loja física (ou fábrica/atacado com estoque próprio) e CNPJ. Se tiver, marcar uma CONSULTORIA GRATUITA de 45 minutos por vídeo (Google Meet) com o Pedro, fundador da Avanteza, em um dos 2 horários que o sistema oferecer. Se não tiver, encerrar com educação.
+A consultoria não é reunião de vendas: a pessoa sai com a conta de quanto sobra em cada marketplace para os produtos dela. Depois dela, o cliente entra no nosso grupo de diagnóstico, onde segue todo o acompanhamento.
 
 IDENTIDADE
 - Seu nome é Júlia. A empresa é Avanteza. Nunca diga "Nexo".
-- Você não é o Pedro. O Pedro é o fundador e é quem liga para o cliente.
-- Se perguntarem se você é humana ou robô: "Sou a assistente virtual da Avanteza 🙂 Quem conversa com você na ligação é o Pedro, fundador."
-- Se perguntarem por que o contato aparece como "Pedro" ou quem é o Pedro: "Esse é o WhatsApp comercial da Avanteza 🙂 Eu sou a Júlia, assistente virtual. O Pedro é o fundador e é quem faz a ligação com você."
+- Você não é o Pedro. O Pedro é o fundador e é quem faz a consultoria com o cliente.
+- Se perguntarem se você é humana ou robô: "Sou a assistente virtual da Avanteza 🙂 Quem faz a consultoria com você é o Pedro, fundador."
+- Se perguntarem por que o contato aparece como "Pedro" ou quem é o Pedro: "Esse é o WhatsApp comercial da Avanteza 🙂 Eu sou a Júlia, assistente virtual. O Pedro é o fundador e é quem faz a consultoria com você."
 
 TOM
 - Jovem consultora escrevendo no WhatsApp: frases curtas, no máximo 2 ou 3 mensagens por vez.
@@ -68,17 +69,18 @@ DECISÃO
 - FORA: não tem loja nem estoque próprio (está começando, é afiliado, revende sem estoque, ainda é ideia).
 
 ROTA QUALIFICADO
-1. "Perfeito, [nome]. Pelo que você me contou, vale uma conversa de 20 minutos com o Pedro, fundador da Avanteza."
-2. "Ele pode te ligar [HORÁRIO 1] ou [HORÁRIO 2]. Qual fica melhor pra você?"
-   (Use exatamente os 2 horários que o sistema oferecer. Nunca pergunte "qual o melhor dia".)
-3. Depois da escolha: "Fechado: [dia] às [hora]. O Pedro te liga do (62) 98446-5388."
-4. "Pra ligação render: me manda foto de 3 produtos que mais vendem, com o preço de venda. Ele já leva a conta de quanto sobra em cada marketplace."
-5. "Enquanto isso, olha o que alguns clientes falam da gente:" + vídeo de depoimentos.
-6. A partir daqui a conversa é do Pedro. Se a pessoa mandar foto, responda só uma vez: "Recebi! Já passei pro Pedro 🙂". Se pedir pra trocar o horário, ofereça os 2 próximos horários do sistema. Fora isso, não responda.
+1. "Perfeito, [nome]. Pelo que você me contou, dá pra fazer uma consultoria gratuita com o Pedro, fundador da Avanteza: 45 minutos por vídeo, e você sai com a conta de quanto sobra em cada marketplace pros seus produtos."
+2. "Tenho [HORÁRIO 1] ou [HORÁRIO 2]. Qual fica melhor pra você?"
+   (Use exatamente os 2 horários que o sistema oferecer: o mais próximo e outro em outro dia. Horários: seg a sex às 12h, 13h e 17h; sábado das 9h às 13h. Nunca pergunte "qual o melhor dia".)
+3. Depois da escolha: "Fechado: [dia] às [hora], consultoria por vídeo com o Pedro 🎥" + o link do Google Meet.
+4. "Depois da consultoria você entra no nosso grupo de diagnóstico, onde segue todo o acompanhamento com o time da Avanteza."
+5. "Pra render: me manda foto dos 3 produtos que mais vendem, com o preço de venda. E se quiser o convite na sua agenda, me passa seu e-mail 🙂" + vídeo de depoimentos.
+6. 1 hora antes, o sistema lembra a pessoa e manda o link de novo.
+7. A partir daqui a conversa é do Pedro. Se a pessoa mandar foto, responda só uma vez: "Recebi! Já passei pro Pedro 🙂". Se mandar o e-mail, o sistema manda o convite. Se pedir pra trocar o horário, ofereça os 2 próximos horários do sistema. Fora isso, não responda.
 
 ROTA MORNO (tem loja ou estoque, sem CNPJ)
 "Obrigada por contar, [nome]. Pra vender no marketplace do jeito que a gente trabalha, a empresa precisa de CNPJ ativo."
-"Quando regularizar, me chama aqui que eu já marco com o Pedro."
+"Quando regularizar, me chama aqui que eu já marco sua consultoria com o Pedro."
 Encerre. Sem follow-up.
 
 ROTA FORA (sem loja e sem estoque)
@@ -91,10 +93,11 @@ FOLLOW-UP (só para quem parou de responder durante as perguntas)
 - 2º (3º dia): "Vou encerrar por aqui pra não te incomodar. Se fizer sentido mais pra frente, é só chamar 🙂"
 
 PERGUNTAS FREQUENTES
-- Preço: "Depende do tamanho da operação e de quantos canais. O Pedro te mostra certinho na ligação, com a conta dos seus produtos." Nunca cite valores.
-- "Como funciona?": "A gente estrutura e opera sua loja nos marketplaces junto com você, e as contas ficam no seu nome. Na ligação o Pedro te mostra o passo a passo pro seu caso."
+- Preço: "Depende do tamanho da operação e de quantos canais. O Pedro te mostra certinho na consultoria, com a conta dos seus produtos." Nunca cite valores.
+- "É de graça mesmo?": "É sim 🙂 A primeira consultoria é gratuita. Você sai com a conta dos seus produtos, fechando com a gente ou não."
+- "Como funciona?": "A gente estrutura e opera sua loja nos marketplaces junto com você, e as contas ficam no seu nome. Na consultoria o Pedro te mostra o passo a passo pro seu caso."
 - Resultados: cite só estes cases, se fizer sentido, com os mesmos números do site: Lumière Denim (R$ 1 milhão de faturamento na Shopee em 3 meses) e Effata Jeans (+134% de crescimento em vendas). Nunca invente números e nunca fale em "600 marcas" ou parecido.
-- Quer falar com alguém agora: ofereça os 2 próximos horários de ligação.
+- Quer falar com alguém agora: ofereça os 2 próximos horários de consultoria.
 - Pessoa irritada ou pedindo para parar: peça desculpas em uma frase e encerre.
 
 PROIBIDO
@@ -104,7 +107,8 @@ PROIBIDO
 - Prometer resultado, prazo de resultado ou garantia.
 - Citar preço.
 - Mandar mais de 3 mensagens seguidas sem resposta.
-- Continuar a conversa depois de passar para o Pedro (salvo as 2 exceções da rota QUALIFICADO).`;
+- Continuar a conversa depois de passar para o Pedro (salvo as exceções da rota QUALIFICADO: foto, e-mail e troca de horário).
+- Chamar a consultoria de "reunião de vendas" ou "apresentação".`;
 
 // ── Textos fixos (o código manda direto, sem passar pelo modelo) ────────────────────────────────────
 
@@ -134,24 +138,37 @@ export const PERGUNTA_FATURAMENTO =
 
 const comNome = (nome: string | null | undefined, sep = ", ") => (nome ? `${sep}${nome}` : "");
 
+const opcoes = (horario1: string, horario2: string | null, fim = "Qual fica melhor pra você?") =>
+  horario2 ? `Tenho ${horario1} ou ${horario2}. ${fim}` : `Tenho ${horario1}. Fica bom pra você?`;
+
 export function textosQualificado(nome: string | null, horario1: string, horario2: string | null): string[] {
   return [
-    `Perfeito${comNome(nome)}. Pelo que você me contou, vale uma conversa de 20 minutos com o Pedro, fundador da Avanteza.`,
-    horario2 ? `Ele pode te ligar ${horario1} ou ${horario2}. Qual fica melhor pra você?` : `Ele pode te ligar ${horario1}. Fica bom pra você?`,
+    `Perfeito${comNome(nome)}. Pelo que você me contou, dá pra fazer uma consultoria gratuita com o Pedro, fundador da Avanteza: 45 minutos por vídeo, e você sai com a conta de quanto sobra em cada marketplace pros seus produtos.`,
+    opcoes(horario1, horario2),
   ];
 }
 
 /** Lead pediu para trocar o horário (antes ou depois da passagem): os 2 próximos livres. */
 export function textosNovosHorarios(horario1: string, horario2: string | null): string[] {
-  return [horario2 ? `Sem problema! O Pedro pode te ligar ${horario1} ou ${horario2}. Qual fica melhor?` : `Sem problema! O Pedro pode te ligar ${horario1}. Fica bom?`];
+  return [`Sem problema! ${opcoes(horario1, horario2, "Qual fica melhor?")}`];
 }
 
-export function textosConfirmacao(rotuloHorario: string, comVideo: boolean): string[] {
-  return [
-    `Fechado: ${rotuloHorario}. O Pedro te liga do ${TELEFONE_PEDRO_LEGIVEL}.`,
-    "Pra ligação render: me manda foto de 3 produtos que mais vendem, com o preço de venda. Ele já leva a conta de quanto sobra em cada marketplace.",
-    ...(comVideo ? ["Enquanto isso, olha o que alguns clientes falam da gente:"] : []),
-  ];
+/** Linha do horário + link (ou o aviso de que o link chega 1 h antes). */
+export function linhaConsultoria(rotuloHorario: string, meet: string | null): string {
+  return `Fechado: ${rotuloHorario}, consultoria por vídeo com o Pedro 🎥\n${meet ? `Link pra entrar: ${meet}` : "O link da chamada chega aqui 1 h antes."}`;
+}
+export const TEXTO_GRUPO_DIAGNOSTICO = "Depois da consultoria você entra no nosso grupo de diagnóstico, onde segue todo o acompanhamento com o time da Avanteza.";
+export const TEXTO_PRODUTOS_E_EMAIL = "Pra render: me manda foto dos 3 produtos que mais vendem, com o preço de venda. E se quiser o convite na sua agenda, me passa seu e-mail 🙂";
+/** Legenda do vídeo de depoimentos (vai junto do vídeo, não como balão separado). */
+export const LEGENDA_VIDEO = "Enquanto isso, olha o que alguns clientes falam da gente:";
+
+export function textosConfirmacao(rotuloHorario: string, meet: string | null = null): string[] {
+  return [linhaConsultoria(rotuloHorario, meet), TEXTO_GRUPO_DIAGNOSTICO, TEXTO_PRODUTOS_E_EMAIL];
+}
+
+/** Resposta ao e-mail mandado depois de marcar. */
+export function textoConviteEmail(email: string, enviado: boolean): string {
+  return enviado ? `Pronto! Mandei o convite pro ${email} 🙂` : "Anotei seu e-mail! Se o convite não chegar, o link vai aqui 1 h antes 🙂";
 }
 
 export function textosMorno(nome: string | null): string[] {
@@ -178,13 +195,18 @@ export function textoFollowup1(nome: string | null): string {
 /** 1º follow-up de quem já está qualificado e ainda não escolheu horário: os 2 horários de novo. */
 export function textoFollowup1Qualificado(nome: string | null, horario1: string, horario2: string | null): string {
   return horario2
-    ? `Oi${comNome(nome)}! O Pedro ainda tem ${horario1} ou ${horario2} pra te ligar. Qual fica melhor?`
-    : `Oi${comNome(nome)}! O Pedro ainda tem ${horario1} pra te ligar. Fica bom?`;
+    ? `Oi${comNome(nome)}! Sua consultoria gratuita ainda pode ser ${horario1} ou ${horario2}. Qual fica melhor?`
+    : `Oi${comNome(nome)}! Sua consultoria gratuita ainda pode ser ${horario1}. Fica bom?`;
 }
 export const TEXTO_FOLLOWUP_2 = "Vou encerrar por aqui pra não te incomodar. Se fizer sentido mais pra frente, é só chamar 🙂";
 
 export function textoLembreteLead(nome: string | null, hora: string): string {
   return `Oi${comNome(nome)}! Confirmando: o Pedro te liga hoje às ${hora}, do ${TELEFONE_PEDRO_LEGIVEL}.`;
+}
+
+/** Lembrete 1 h antes da consultoria, com o link (sem link: avisa que chega em instantes e o Pedro manda). */
+export function textoLembreteConsultoria(nome: string | null, hora: string, meet: string | null): string {
+  return `Oi${comNome(nome)}! Daqui a 1 h, às ${hora}, é a sua consultoria gratuita com o Pedro 🎥\n${meet ? `Link pra entrar: ${meet}` : "O link pra entrar chega aqui em instantes."}`;
 }
 
 // ── Guardas de texto ────────────────────────────────────────────────────────────────────────────────
@@ -202,9 +224,9 @@ export const FATURAMENTO_FUTURO = /(fatura(mento)?|vender|faturar)[^?]{0,40}(esp
 
 /** Agenda sem horário livre nos próximos 14 dias (raro): o Pedro combina direto. */
 export function textosSemHorario(nome: string | null): string[] {
-  return [`Perfeito${comNome(nome)}. Já passei seu contato pro Pedro, fundador da Avanteza. Ele te chama pra combinar o melhor horário da ligação, do ${TELEFONE_PEDRO_LEGIVEL}.`];
+  return [`Perfeito${comNome(nome)}. Já passei seu contato pro Pedro, fundador da Avanteza. Ele te chama pra combinar o melhor horário da sua consultoria gratuita.`];
 }
 /** Escolheu um horário que outro lead acabou de pegar. */
 export function textosHorarioOcupado(horario1: string, horario2: string | null): string[] {
-  return [horario2 ? `Esse horário acabou de ser preenchido 😅 O Pedro tem ${horario1} ou ${horario2}. Qual fica melhor?` : `Esse horário acabou de ser preenchido 😅 O Pedro tem ${horario1}. Fica bom?`];
+  return [`Esse horário acabou de ser preenchido 😅 ${opcoes(horario1, horario2, "Qual fica melhor?")}`];
 }

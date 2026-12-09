@@ -12,7 +12,7 @@ import {
 } from "./roteiro";
 import { proibidoDaPersona, type Persona } from "./persona";
 import { classificar, cnpjAtivo, lerFaixa, lojaOuEstoque, proximaPergunta, simOuNao, type Icp, type Pergunta } from "./icp";
-import { ehMidia, ehRespostaAutomatica, escolherSlot, pediuTrocarHorario } from "./sinais";
+import { ehMidia, ehRespostaAutomatica, escolherSlot, extrairEmail, pediuTrocarHorario } from "./sinais";
 
 export type AcaoTurno =
   | "abertura" | "perguntar" | "oferecer_horarios" | "marcar_ligacao" | "morno" | "fora"
@@ -42,7 +42,7 @@ export function perguntaDoTexto(t: string): Pergunta | "horario" | null {
   if (/cnpj/.test(x)) return "cnpj";
   if (/fatura/.test(x)) return "faturamento";
   if (/loja fisica|estoque proprio|fabrica|atacado|algum dos dois/.test(x)) return "loja";
-  if (/te ligar|horario|qual fica melhor/.test(x)) return "horario";
+  if (/te ligar|horario|qual fica melhor|fica bom pra voce/.test(x)) return "horario";
   return null;
 }
 
@@ -224,11 +224,13 @@ export function turnoRespostaAutomatica(sessao: SDRSession, mensagem: string, an
   return { acao: "auto_resposta_pausa", mensagens: [], sessao: { ...sessao, auto_resposta: { detectada_em: agora.toISOString() } }, icp };
 }
 
-export type AcaoPosPassagem = "silencio" | "recebi_foto" | "oferecer_novos_horarios" | "remarcar";
+export type AcaoPosPassagem = "silencio" | "recebi_foto" | "oferecer_novos_horarios" | "remarcar" | "convite_email";
 
-/** Depois da passagem a Júlia fica em silêncio, com 2 exceções: foto (uma vez) e troca de horário. */
-export function turnoPosPassagem(e: { sessao: SDRSession; mensagem: string; slotsLivres: Slot[]; agora?: Date }): { acao: AcaoPosPassagem; mensagens: string[]; sessao: SDRSession; slotEscolhido?: string } {
+/** Depois da passagem a Júlia fica em silêncio, com 3 exceções: foto (uma vez), e-mail (convite) e troca de horário. */
+export function turnoPosPassagem(e: { sessao: SDRSession; mensagem: string; slotsLivres: Slot[]; agora?: Date }): { acao: AcaoPosPassagem; mensagens: string[]; sessao: SDRSession; slotEscolhido?: string; email?: string } {
   const s = { ...e.sessao };
+  const email = extrairEmail(e.mensagem);
+  if (email && s.reuniao_evento_id && s.email_convite !== email) return { acao: "convite_email", mensagens: [], sessao: { ...s, email_convite: email }, email };
   if (s.etapa === "remarcando") {
     const escolhido = escolherSlot(e.mensagem, s.slots_oferecidos ?? [], e.agora);
     if (escolhido) return { acao: "remarcar", mensagens: [], sessao: { ...s, horario_reuniao: escolhido, etapa: "ligacao_marcada" }, slotEscolhido: escolhido };

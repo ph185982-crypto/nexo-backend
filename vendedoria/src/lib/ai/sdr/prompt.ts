@@ -47,9 +47,9 @@ Nome do perfil do WhatsApp: "${whatsappProfileName?.trim() || "não disponível"
 O que o lead JÁ respondeu (NUNCA pergunte de novo):
 ${resumoSessao(session)}
 Situação: ${icp}${proxima ? ` — a próxima pergunta do roteiro é: "${PERGUNTA_TEXTO[proxima]}"` : ""}
-${slots.length ? `Horários livres para a ligação (use exatamente estes rótulos): ${slots.map((x) => `"${x.label}" [${x.iso}]`).join(" ou ")}` : ""}
+${slots.length ? `Horários livres para a consultoria gratuita (use exatamente estes rótulos): ${slots.map((x) => `"${x.label}" [${x.iso}]`).join(" ou ")}` : ""}
 
-O sistema já manda sozinho: a abertura, a pergunta de faturamento, os horários da ligação, a confirmação, e as mensagens das rotas MORNO e FORA. A SUA parte neste turno:
+O sistema já manda sozinho: a abertura, a pergunta de faturamento, os horários da consultoria, a confirmação com o link, e as mensagens das rotas MORNO e FORA. A SUA parte neste turno:
 1. Reagir ao que o lead disse em UMA frase curta (sem pergunta), ou responder a pergunta dele (PERGUNTAS FREQUENTES).
 2. Se ainda falta algo, fazer só a próxima pergunta do roteiro (acima). Uma por vez.
 3. Ler a resposta do lead e preencher updateSession.
