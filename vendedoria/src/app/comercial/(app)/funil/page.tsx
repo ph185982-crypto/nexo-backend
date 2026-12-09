@@ -171,6 +171,25 @@ function Funil() {
 
   useEffect(() => { const t = setTimeout(() => void carregar(), busca ? 300 : 0); return () => clearTimeout(t); }, [carregar, busca]);
 
+  // Link vindo da Agenda da Central (ligação marcada pela IA): ?q=<telefone>&lead=<id> filtra e abre o card.
+  const [alvo, setAlvo] = useState<string | null>(null);
+  useEffect(() => {
+    try {
+      const u = new URLSearchParams(window.location.search);
+      const q = u.get("q")?.trim();
+      if (q && q.length >= 2) setBusca(q.slice(0, 80));
+      setAlvo(u.get("lead"));
+    } catch { /* sem endereço */ }
+  }, []);
+  useEffect(() => {
+    if (!alvo || !quadro) return;
+    for (const e of quadro.etapas) {
+      const c = e.cartoes.find((x) => x.id === alvo);
+      if (c) { setAberto({ c, etapa: e.chave }); break; }
+    }
+    setAlvo(null);
+  }, [alvo, quadro]);
+
   const mover = useCallback(async (c: CartaoFunil, para: EtapaFunil, motivoId?: string, detalhe?: string | null) => {
     const r = await fetch(apiUrl("/api/comercial/funil/mover"), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ leadId: c.id, para, motivoId: motivoId ?? null, motivoDetalhe: detalhe ?? null }) });
     if (!r.ok) setErro((await r.json().catch(() => ({}))).erro ?? "Não foi possível mover.");
