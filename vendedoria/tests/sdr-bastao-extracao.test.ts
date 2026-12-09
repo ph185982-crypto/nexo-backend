@@ -1,6 +1,8 @@
 // Caso Eloisa/LYON DIESEL e Daniela (17/11/2026): o lead respondeu tudo, a IA escreveu a despedida
 // ("vou te conectar com o Pedro…"), mas um campo (CNPJ) não foi gravado na sessão. O portão bloqueava o
 // bastão e a despedida saía assim mesmo — o Pedro nunca soube do lead. Agora o dado é recuperado da conversa.
+// Roteiro da Júlia (25/11): a despedida do modelo nunca sai (a passagem é do código, ao marcar a ligação); o dado
+// recuperado evita perguntar de novo e o lead segue o roteiro até a ligação marcada.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { pareceFechamento } from "@/lib/ai/sdr/anti-repeticao";
@@ -71,41 +73,64 @@ test("SDR: despedida escrita pelo modelo com CNPJ não gravado → recupera da c
 
   const { prisma } = await import("@/lib/prisma/client");
   const { processSdrResponse } = await import("@/lib/ai/sdr/agent");
-  const { saveSdrSession } = await import("@/lib/ai/sdr/session");
+  const { saveSdrSession, loadSdrSession } = await import("@/lib/ai/sdr/session");
   const { SDR_EMPTY_SESSION } = await import("@/lib/ai/sdr/types");
   const org = await prisma.whatsappBusinessOrganization.create({ data: { name: `b${Date.now()}`, documentId: "1", documentType: "CNPJ", tipo: "PROSPECCAO" } });
-  for (const [i, [name, type]] of ([["Novos", "TRIAGE"], ["Em qualificação", "CUSTOM"], ["Handoff enviado", "ESCALATED"], ["Fora do ICP", "LOST"]] as const).entries()) {
+  for (const [i, [name, type]] of ([["Novos", "TRIAGE"], ["Em qualificação", "CUSTOM"], ["Qualificados", "CUSTOM"], ["Ligação marcada", "ESCALATED"], ["Fora do ICP", "JUNK"]] as const).entries()) {
     await prisma.kanbanColumn.create({ data: { name, order: i, type, color: "#000", organizationId: org.id, isDefaultEntry: i === 0 } });
   }
   const col = (await prisma.kanbanColumn.findFirst({ where: { organizationId: org.id, type: "TRIAGE" } }))!;
   const cfg = await prisma.whatsappProviderConfig.create({ data: { organizationId: org.id, businessPhoneNumberId: `PB${Date.now()}`, accessToken: "fake-wa-token", accountName: "t", displayPhoneNumber: "1" } });
   const lead = await prisma.lead.create({ data: { phoneNumber: "5562977778888", profileName: "Eloisa", leadOrigin: "INBOUND", organizationId: org.id, kanbanColumnId: col.id } });
   const conv = await prisma.whatsappConversation.create({ data: { customerWhatsappBusinessId: "5562977778888", leadOrigin: "INBOUND", leadId: lead.id, whatsappProviderConfigId: cfg.id } });
-  // Tudo respondido, exceto o CNPJ, que o lead disse por texto e o modelo não gravou.
+  // Loja respondida; o CNPJ o lead disse por texto e o modelo não gravou.
   await saveSdrSession(conv.id, {
     ...SDR_EMPTY_SESSION, mode: "SDR", nome: "Eloisa", empresa: "LYON DIESEL", segmento: "cosméticos",
-    problema_principal: "loja física vende pouco e quer migrar para o online", faturamento_total: "54 reais no primeiro dia",
-    loja_fisica: "sim", tem_loja_fisica: true, disponibilidade: "amanhã às 9h", status: "em_qualificacao", etapa: "qualificacao",
+    problema_principal: "loja física vende pouco e quer migrar para o online",
+    loja_fisica: "sim", tem_loja_fisica: true, status: "em_qualificacao", etapa: "qualificacao",
   });
   const hist: Array<[string, string]> = [
     ["USER", "Sim tem cnpj na verdade tenho uma loja física com estoque e presencial não vendo muito não"],
-    ["ASSISTANT", "Qual o melhor dia e horário pra você?"],
+    ["ASSISTANT", "Boa! E vocês vendem o quê hoje?"],
   ];
   for (const [i, [role, content]] of hist.entries()) {
     await prisma.whatsappMessage.create({ data: { id: `wamid.H${Date.now()}${i}`, content, type: "TEXT", role: role as "USER" | "ASSISTANT", sentAt: new Date(Date.now() - 60_000 + i * 1000), conversationId: conv.id } });
   }
-  const msgId = `wamid.B${Date.now()}`;
-  await prisma.whatsappMessage.create({ data: { id: msgId, content: "Poderia ser amanhã às 9 horas", type: "TEXT", role: "USER", sentAt: new Date(), conversationId: conv.id } });
+  const agent = { id: "a", aiProvider: "OPENAI", aiModel: "gpt-4o" };
+  let n = 0;
+  const msg = async (texto: string) => {
+    const id = `wamid.B${Date.now()}${n++}`;
+    await prisma.whatsappMessage.create({ data: { id, content: texto, type: "TEXT", role: "USER", sentAt: new Date(Date.now() + n), conversationId: conv.id } });
+    await processSdrResponse(conv.id, texto, agent, id);
+  };
+  const paraLead = () => enviados.filter((m) => m.startsWith("5562977778888"));
 
   try {
-    await processSdrResponse(conv.id, "Poderia ser amanhã às 9 horas", { id: "a", aiProvider: "OPENAI", aiModel: "gpt-4o" }, msgId);
+    // 1) O modelo escreve a despedida sem gravar o CNPJ: o código lê o CNPJ da conversa, não promete o Pedro
+    //    sem passagem e não pergunta de novo o que o lead já disse — segue para a próxima pergunta do roteiro.
+    await msg("Cosméticos, a loja é no centro");
     assert.ok(extracoes >= 1, "leu a conversa para recuperar o dado que faltava");
+    assert.equal((await loadSdrSession(conv.id))?.cnpj, "tem");
+    const t1 = paraLead();
+    assert.ok(!t1.some((m) => /conectar com o Pedro|salva o contato/i.test(m)), `despedida sem passagem não sai: ${t1.join(" | ")}`);
+    assert.ok(!t1.some((m) => /CNPJ/.test(m)), `não pergunta o CNPJ de novo: ${t1.join(" | ")}`);
+    assert.match(t1.at(-1) ?? "", /fatura mais ou menos quanto por mês/);
+    assert.equal((await prisma.lead.findUnique({ where: { id: lead.id } }))?.icpStatus, "QUALIFICADO");
+
+    // 2) Faixa respondida → 2 horários; 3) escolheu → passagem: lead ESCALATED, card "Ligação marcada", bastão ao Pedro.
+    await msg("2");
+    const ofertas = paraLead().slice(t1.length);
+    assert.ok(ofertas.some((m) => /Qual fica melhor/.test(m)), `ofereceu os horários: ${ofertas.join(" | ")}`);
+    assert.equal((await prisma.lead.findUnique({ where: { id: lead.id }, include: { kanbanColumn: true } }))?.kanbanColumn.name, "Qualificados");
+    await msg("o primeiro");
     const l = await prisma.lead.findUnique({ where: { id: lead.id }, include: { kanbanColumn: true } });
     assert.equal(l?.status, "ESCALATED", "o handoff foi executado");
-    assert.ok(enviados.some((m) => m.startsWith("5562900000001")), `o Pedro recebeu o bastão: ${enviados.join(" | ")}`);
-    assert.ok(enviados.some((m) => m.startsWith("5562977778888") && /Pedro/.test(m)), "o lead recebeu o fechamento");
+    assert.equal(l?.kanbanColumn.name, "Ligação marcada");
+    assert.ok(enviados.some((m) => m.startsWith("5562900000001") && /LYON DIESEL/.test(m) && /CNPJ: sim/.test(m)), `o Pedro recebeu o bastão: ${enviados.join(" | ")}`);
+    assert.ok(paraLead().some((m) => /^5562977778888: Fechado: /.test(m)), "o lead recebeu a confirmação da ligação");
   } finally {
     globalThis.fetch = fetchOriginal;
+    await prisma.calendarEvent.deleteMany({ where: { organizationId: org.id } });
     await prisma.conversationFollowUp.deleteMany({ where: { conversationId: conv.id } });
     await prisma.whatsappMessage.deleteMany({ where: { conversationId: conv.id } });
     await prisma.whatsappConversation.delete({ where: { id: conv.id } });

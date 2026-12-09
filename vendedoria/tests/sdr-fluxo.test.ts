@@ -1,7 +1,7 @@
-// Fluxo do SDR de ponta a ponta com a IA e a Meta SIMULADAS (fetch falso):
-// 1) o modelo tenta encerrar antes de saber o horário — o código barra e pergunta;
-// 2) o lead diz "agora" e o modelo tenta DESQUALIFICAR (caso Ozias, 31/10) — o
-//    código passa o lead para o Pedro mesmo assim, sem enviar a desqualificação.
+// Fluxo do SDR de ponta a ponta com a IA e a Meta SIMULADAS (fetch falso), no roteiro da Júlia (25/11):
+// 1) o modelo tenta DESQUALIFICAR/encerrar em todo turno (caso Ozias, 31/10) — o código segue o roteiro
+//    (loja → CNPJ → faixa), a desqualificação nunca sai, e quem tem loja + CNPJ vai para o Pedro (faturamento baixo não elimina);
+// 2) lead qualificado escolhe um dos horários oferecidos → ligação marcada, card movido, aviso completo pro Pedro.
 import test from "node:test";
 import assert from "node:assert/strict";
 
@@ -13,85 +13,79 @@ const temBanco = Boolean(process.env.DATABASE_URL);
 test("SDR: quem responde todas as perguntas vai para o Pedro, mesmo se o modelo tentar desqualificar", { skip: !temBanco, timeout: 90_000 }, async () => {
   process.env.SDR_DEBOUNCE_MS = "0";
   process.env.OPENAI_API_KEY = "fake-openai-key";
+  delete process.env.DEEPSEEK_API_KEY;
   delete process.env.ANTHROPIC_API_KEY;
   delete process.env.GOOGLE_AI_API_KEY;
   process.env.META_CAPI_DRY_RUN = "true";
 
   const enviadosMeta: string[] = [];
+  // Em TODOS os turnos o modelo tenta desqualificar e encerrar.
   const DESQUALIFICA = { messages: [{ text: "Entendi o seu momento", delay: 0 },
     { text: "Nesse momento ainda não faz sentido eu te passar pro especialista — falta um mínimo de capital ou experiência", delay: 0 }],
-    updateSession: { disponibilidade: "agora" }, action: "close" };
-  const respostasIA = [
-    // Turno 1: o modelo tenta encerrar (handoff) sem saber o horário (R$ 5 mil, sem loja)
-    { messages: [{ text: "Maravilha, ficou combinado", delay: 0 }, { text: "O Pedro vai te ligar amanhã", delay: 0 }],
-      updateSession: { nome: "Geovana Martins", empresa: "Gê Acessórios", segmento: "acessórios", faturamento_total: "5 mil por mês",
-        loja_fisica: "nao", tem_loja_fisica: false, cnpj: "tem", problema_principal: "Vendeu na Shopee um mês e depois parou de vender" },
-      action: "handoff" },
-    // Turno 1, refeito: o modelo insiste em mandar para nutrição
-    { messages: [{ text: "Posso te mandar uns conteúdos", delay: 0 }], updateSession: {}, action: "nurture" },
-    // Turno 2 ("agora"): o modelo desqualifica — e de novo na resposta refeita
-    DESQUALIFICA,
-    DESQUALIFICA,
-  ];
+    updateSession: {}, action: "close" };
   let chamadasIA = 0;
-  const promptsIA: string[] = [];
   const fetchOriginal = globalThis.fetch;
   globalThis.fetch = (async (url: string | URL, init?: RequestInit) => {
     const u = String(url);
     if (u.includes("api.openai.com")) {
-      const corpo = JSON.parse(String(init?.body)) as { messages: Array<{ role: string; content: string }> };
-      promptsIA.push(corpo.messages[0].content);
-      const r = respostasIA[Math.min(chamadasIA++, respostasIA.length - 1)];
-      return new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify(r) } }] }), { status: 200 });
+      chamadasIA++;
+      return new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify(DESQUALIFICA) } }] }), { status: 200 });
     }
     if (u.includes("graph.facebook.com")) {
       const corpo = init?.body ? JSON.parse(String(init.body)) as { text?: { body?: string }; to?: string } : {};
       if (corpo.text?.body) enviadosMeta.push(`${corpo.to}: ${corpo.text.body}`);
       return new Response(JSON.stringify({ messages: [{ id: `wamid.T${Math.random()}` }], success: true }), { status: 200 });
     }
+    if (u.includes("googleapis.com")) return new Response("{}", { status: 401 });
     return fetchOriginal(url, init);
   }) as typeof fetch;
 
   const { prisma } = await import("@/lib/prisma/client");
   const { processSdrResponse } = await import("@/lib/ai/sdr/agent");
   const org = await prisma.whatsappBusinessOrganization.create({ data: { name: `f${Date.now()}`, documentId: "1", documentType: "CNPJ", tipo: "PROSPECCAO" } });
-  for (const [i, [name, type]] of ([["Novos", "TRIAGE"], ["Em qualificação", "CUSTOM"], ["Qualificados", "CUSTOM"], ["Mornos", "CUSTOM"], ["Handoff enviado", "ESCALATED"], ["Fora do ICP", "LOST"]] as const).entries()) {
+  for (const [i, [name, type]] of ([["Novos", "TRIAGE"], ["Em qualificação", "CUSTOM"], ["Qualificados", "CUSTOM"], ["Ligação marcada", "ESCALATED"], ["Mornos", "CUSTOM"], ["Fora do ICP", "JUNK"], ["Perdido", "LOST"]] as const).entries()) {
     await prisma.kanbanColumn.create({ data: { name, order: i, type, color: "#000", organizationId: org.id, isDefaultEntry: i === 0 } });
   }
   const col = (await prisma.kanbanColumn.findFirst({ where: { organizationId: org.id, type: "TRIAGE" } }))!;
   const cfg = await prisma.whatsappProviderConfig.create({ data: { organizationId: org.id, businessPhoneNumberId: `PN${Date.now()}`, accountName: "t", displayPhoneNumber: "1", accessToken: "fake-wa-token" } });
   const lead = await prisma.lead.create({ data: { phoneNumber: "5562933334444", profileName: "Geovana Martins", leadOrigin: "INBOUND", organizationId: org.id, kanbanColumnId: col.id } });
   const conv = await prisma.whatsappConversation.create({ data: { customerWhatsappBusinessId: "5562933334444", leadOrigin: "INBOUND", leadId: lead.id, whatsappProviderConfigId: cfg.id } });
-  const msgId = `wamid.IN${Date.now()}`;
-  await prisma.whatsappMessage.create({ data: { id: msgId, content: "é isso, faturo uns 5 mil por mês e não tenho loja física", type: "TEXT", role: "USER", sentAt: new Date(), conversationId: conv.id } });
+  const agent = { id: "a", aiProvider: "OPENAI", aiModel: "gpt-4o" };
+  let n = 0;
+  const msg = async (texto: string) => {
+    const id = `wamid.IN${Date.now()}${n++}`;
+    await prisma.whatsappMessage.create({ data: { id, content: texto, type: "TEXT", role: "USER", sentAt: new Date(Date.now() + n), conversationId: conv.id } });
+    await processSdrResponse(conv.id, texto, agent, id);
+  };
+  const paraLead = () => enviadosMeta.filter((m) => m.startsWith("5562933334444"));
+  const status = async () => (await prisma.lead.findUnique({ where: { id: lead.id }, include: { kanbanColumn: true } }))!;
 
   try {
-    // ── Turno 1: falta o horário → pergunta, não encerra nem descarta ──
-    await processSdrResponse(conv.id, "é isso, faturo uns 5 mil por mês e não tenho loja física", { id: "a", aiProvider: "OPENAI", aiModel: "gpt-4o" }, msgId);
-    assert.equal(chamadasIA, 2, "pediu para o modelo refazer a resposta");
-    assert.match(promptsIA[1], /NÃO encerre/);
-    const turno1 = enviadosMeta.filter((m) => m.startsWith("5562933334444"));
-    assert.ok(turno1.some((m) => /hor[aá]rio|liga[cç][aã]o|\bdia\b/i.test(m)), `perguntou o horário: ${turno1.join(" | ")}`);
-    assert.ok(!enviadosMeta.some((m) => /Pedro vai te ligar|conteúdos|NOVO LEAD/.test(m)), "nem handoff, nem nutrição no turno 1");
-    assert.notEqual((await prisma.lead.findUnique({ where: { id: lead.id } }))?.status, "ESCALATED");
+    await msg("Tenho loja e quero vender no Mercado Livre e na Shopee"); // abertura (texto fixo, sem modelo)
+    await msg("Vendo acessórios, tenho uma loja no centro");
+    assert.match(paraLead().at(-1)!, /CNPJ ativo\?/, "seguiu para o CNPJ");
+    await msg("tenho cnpj sim");
+    assert.match(paraLead().at(-1)!, /fatura mais ou menos quanto por mês/, "seguiu para a faixa");
+    await msg("1"); // até 20 mil: faturamento não elimina
+    assert.ok(paraLead().some((m) => /Qual fica melhor/.test(m)), `ofereceu os horários: ${paraLead().join(" | ")}`);
+    assert.equal((await status()).kanbanColumn.name, "Qualificados");
+    assert.notEqual((await status()).status, "ESCALATED", "passagem só quando escolher o horário");
+    await msg("o primeiro");
 
-    // ── Turno 2: "agora" → o modelo desqualifica, o código passa para o Pedro ──
-    const msg2 = `wamid.IN2${Date.now()}`;
-    await prisma.whatsappMessage.create({ data: { id: msg2, content: "Agora", type: "TEXT", role: "USER", sentAt: new Date(), conversationId: conv.id } });
-    await processSdrResponse(conv.id, "Agora", { id: "a", aiProvider: "OPENAI", aiModel: "gpt-4o" }, msg2);
-    assert.equal(chamadasIA, 4, "pediu para o modelo refazer a desqualificação");
-    assert.match(promptsIA[3], /QUALIFICADO/);
-    assert.ok(!enviadosMeta.some((m) => /não faz sentido|capital/.test(m)), "a desqualificação nunca é enviada");
-    const turno2 = enviadosMeta.filter((m) => m.startsWith("5562933334444")).slice(turno1.length);
-    assert.ok(turno2.some((m) => /Pedro/.test(m)), `fechamento do handoff para o lead: ${turno2.join(" | ")}`);
-    assert.ok(enviadosMeta.some((m) => m.startsWith("5562900000001") && /agora/i.test(m)), "bastão para o Pedro com a disponibilidade");
-
-    const l = await prisma.lead.findUnique({ where: { id: lead.id }, include: { kanbanColumn: true } });
-    assert.equal(l?.status, "ESCALATED");
-    assert.equal(l?.kanbanColumn.name, "Handoff enviado");
+    assert.ok(chamadasIA >= 3, "o modelo foi consultado (e tentou desqualificar) nos turnos");
+    assert.ok(!enviadosMeta.some((m) => /não faz sentido|capital|experiência/.test(m)), `a desqualificação nunca é enviada: ${paraLead().join(" | ")}`);
+    assert.ok(paraLead().some((m) => /Fechado: /.test(m)), "confirmação da ligação para o lead");
+    const l = await status();
+    assert.equal(l.status, "ESCALATED");
+    assert.equal(l.kanbanColumn.name, "Ligação marcada");
+    assert.equal(l.icpStatus, "QUALIFICADO");
+    assert.equal((await prisma.whatsappConversation.findUnique({ where: { id: conv.id } }))?.humanTakeover, true);
     assert.ok(await prisma.ownerNotification.count({ where: { leadId: lead.id, type: "ESCALATION" } }) >= 1);
+    assert.ok(enviadosMeta.some((m) => m.startsWith("5562900000001") && /Qualificado: Geovana Martins/.test(m) && /até 20 mil/.test(m)), "aviso ao Pedro");
   } finally {
     globalThis.fetch = fetchOriginal;
+    await prisma.calendarEvent.deleteMany({ where: { organizationId: org.id } });
+    await prisma.leadTag.deleteMany({ where: { leadId: lead.id } });
     await prisma.conversationFollowUp.deleteMany({ where: { conversationId: conv.id } });
     await prisma.whatsappMessage.deleteMany({ where: { conversationId: conv.id } });
     await prisma.whatsappConversation.delete({ where: { id: conv.id } });
@@ -101,6 +95,7 @@ test("SDR: quem responde todas as perguntas vai para o Pedro, mesmo se o modelo 
     await prisma.lead.delete({ where: { id: lead.id } });
     await prisma.whatsappProviderConfig.delete({ where: { id: cfg.id } });
     await prisma.kanbanColumn.deleteMany({ where: { organizationId: org.id } });
+    await prisma.tag.deleteMany({ where: { organizationId: org.id } });
     await prisma.whatsappBusinessOrganization.delete({ where: { id: org.id } });
     await prisma.$disconnect();
   }
@@ -109,19 +104,22 @@ test("SDR: quem responde todas as perguntas vai para o Pedro, mesmo se o modelo 
 test("SDR: lead no ICP que escolheu horário → ligação marcada, card movido, bastão completo pro Pedro", { skip: !temBanco, timeout: 60_000 }, async () => {
   process.env.SDR_DEBOUNCE_MS = "0";
   process.env.OPENAI_API_KEY = "fake-openai-key";
-  const { gerarSlots } = await import("@/lib/agenda/slots");
-  const slot = gerarSlots()[0];
+  delete process.env.DEEPSEEK_API_KEY;
+  const { prisma } = await import("@/lib/prisma/client");
+  const { processSdrResponse } = await import("@/lib/ai/sdr/agent");
+  const { saveSdrSession } = await import("@/lib/ai/sdr/session");
+  const { SDR_EMPTY_SESSION } = await import("@/lib/ai/sdr/types");
+  const { buscarSlotsLigacao } = await import("@/lib/agenda/reuniao");
+  const { textosQualificado } = await import("@/lib/ai/sdr/julia/roteiro");
 
   const enviados: string[] = [];
+  let slot = { iso: "", label: "" };
   const fetchOriginal = globalThis.fetch;
   globalThis.fetch = (async (url: string | URL, init?: RequestInit) => {
     const u = String(url);
     if (u.includes("api.openai.com")) {
-      const r = { messages: [{ text: `Fechado então, ${slot.label}`, delay: 0 }, { text: "O Pedro, fundador da Avanteza, vai te ligar no horário", delay: 0 }],
-        updateSession: { nome: "Rafael Lima", empresa: "RL Autopeças", segmento: "autopeças", faturamento_total: "80 mil por mês",
-          loja_fisica: "sim", tem_loja_fisica: true, cnpj: "tem", problema_principal: "Loja vende bem mas no Mercado Livre não passa de 10 pedidos por mês",
-          horario_reuniao: slot.iso, score: 90 },
-        action: "handoff" };
+      // "nesse primeiro horário" o código não lê sozinho: o modelo devolve o ISO do horário escolhido (horario_escolhido).
+      const r = { messages: [{ text: "Fechado então!", delay: 0 }], updateSession: { horario_escolhido: slot.iso }, action: "continue" };
       return new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify(r) } }] }), { status: 200 });
     }
     if (u.includes("graph.facebook.com")) {
@@ -133,16 +131,26 @@ test("SDR: lead no ICP que escolheu horário → ligação marcada, card movido,
     return fetchOriginal(url, init);
   }) as typeof fetch;
 
-  const { prisma } = await import("@/lib/prisma/client");
-  const { processSdrResponse } = await import("@/lib/ai/sdr/agent");
   const org = await prisma.whatsappBusinessOrganization.create({ data: { name: `g${Date.now()}`, documentId: "1", documentType: "CNPJ", tipo: "PROSPECCAO" } });
-  for (const [i, [name, type]] of ([["Novos", "TRIAGE"], ["Qualificados", "CUSTOM"], ["Handoff enviado", "ESCALATED"], ["Reunião Agendada", "REUNIAO_AGENDADA"]] as const).entries()) {
+  for (const [i, [name, type]] of ([["Novos", "TRIAGE"], ["Qualificados", "CUSTOM"], ["Ligação marcada", "ESCALATED"], ["Reunião Agendada", "REUNIAO_AGENDADA"]] as const).entries()) {
     await prisma.kanbanColumn.create({ data: { name, order: i, type, color: "#000", organizationId: org.id, isDefaultEntry: i === 0 } });
   }
-  const col = (await prisma.kanbanColumn.findFirst({ where: { organizationId: org.id, type: "TRIAGE" } }))!;
+  const col = (await prisma.kanbanColumn.findFirst({ where: { organizationId: org.id, name: "Qualificados" } }))!;
   const cfg = await prisma.whatsappProviderConfig.create({ data: { organizationId: org.id, businessPhoneNumberId: `PQ${Date.now()}`, accountName: "t", displayPhoneNumber: "1", accessToken: "fake-wa-token" } });
   const lead = await prisma.lead.create({ data: { phoneNumber: "5562955556666", profileName: "Rafa 🚗", leadOrigin: "INBOUND", organizationId: org.id, kanbanColumnId: col.id } });
   const conv = await prisma.whatsappConversation.create({ data: { customerWhatsappBusinessId: "5562955556666", leadOrigin: "INBOUND", leadId: lead.id, whatsappProviderConfigId: cfg.id } });
+  // Qualificado pelo roteiro (loja + CNPJ, faixa 3 = "80 mil") e com os 2 horários já oferecidos.
+  const [a, b] = await buscarSlotsLigacao(org.id, 2);
+  slot = a;
+  await saveSdrSession(conv.id, {
+    ...SDR_EMPTY_SESSION, mode: "SDR", nome: "Rafael Lima", empresa: "RL Autopeças", segmento: "autopeças", tipo_estoque: "loja física",
+    loja_fisica: "sim", tem_loja_fisica: true, cnpj: "tem", faixa_faturamento: 3, faturamento_total: "80 mil", faturamento_perguntado: true,
+    frase_chave: "Loja vende bem mas no Mercado Livre não passa de 10 pedidos por mês", score: 90,
+    slots_oferecidos: [a.iso, b.iso], ultima_pergunta: "horario", status: "qualificado", etapa: "qualificacao", qualificado_em: new Date().toISOString(),
+  });
+  for (const [i, t] of textosQualificado("Rafael", a.label, b.label).entries()) {
+    await prisma.whatsappMessage.create({ data: { content: t, type: "TEXT", role: "ASSISTANT", sentAt: new Date(Date.now() - 60_000 + i * 1000), conversationId: conv.id } });
+  }
   const msgId = `wamid.IQ${Date.now()}`;
   await prisma.whatsappMessage.create({ data: { id: msgId, content: "pode ser nesse primeiro horário", type: "TEXT", role: "USER", sentAt: new Date(), conversationId: conv.id } });
 
@@ -150,18 +158,22 @@ test("SDR: lead no ICP que escolheu horário → ligação marcada, card movido,
     await processSdrResponse(conv.id, "pode ser nesse primeiro horário", { id: "a", aiProvider: "OPENAI", aiModel: "gpt-4o" }, msgId);
     const l = await prisma.lead.findUnique({ where: { id: lead.id }, include: { kanbanColumn: true } });
     assert.equal(l?.status, "ESCALATED");
-    assert.equal(l?.kanbanColumn.name, "Reunião Agendada");
+    assert.equal(l?.kanbanColumn.name, "Ligação marcada");
     assert.equal(l?.profileName, "Rafael Lima");
     assert.equal(l?.icpStatus, "QUALIFICADO");
+    assert.equal(l?.faturamentoMensal, 75000);
     assert.equal(l?.reuniaoEm?.toISOString(), slot.iso);
+    assert.equal((await prisma.whatsappConversation.findUnique({ where: { id: conv.id } }))?.humanTakeover, true);
     const ev = await prisma.calendarEvent.findFirst({ where: { leadId: lead.id } });
     assert.equal(ev?.startTime.toISOString(), slot.iso);
     assert.equal(ev?.provider, "LOCAL"); // Google não conectado no teste
+    assert.ok(enviados.some((m) => m.startsWith("5562955556666: Fechado: ") && m.includes(slot.label)), `confirmação ao lead: ${enviados.join(" | ")}`);
     const bastao = enviados.find((m) => m.startsWith("5562900000001"));
-    assert.ok(bastao && /LIGAÇÃO MARCADA/.test(bastao) && /RL Autopeças/.test(bastao) && /80\.000/.test(bastao), bastao);
+    assert.ok(bastao && /Qualificado: Rafael Lima – RL Autopeças/.test(bastao) && /50 a 100 mil/.test(bastao) && bastao.includes(`Ligação: ${slot.label}`), bastao);
   } finally {
     globalThis.fetch = fetchOriginal;
     await prisma.calendarEvent.deleteMany({ where: { leadId: lead.id } });
+    await prisma.leadTag.deleteMany({ where: { leadId: lead.id } });
     await prisma.conversationFollowUp.deleteMany({ where: { conversationId: conv.id } });
     await prisma.whatsappMessage.deleteMany({ where: { conversationId: conv.id } });
     await prisma.whatsappConversation.delete({ where: { id: conv.id } });
@@ -171,6 +183,7 @@ test("SDR: lead no ICP que escolheu horário → ligação marcada, card movido,
     await prisma.lead.delete({ where: { id: lead.id } });
     await prisma.whatsappProviderConfig.delete({ where: { id: cfg.id } });
     await prisma.kanbanColumn.deleteMany({ where: { organizationId: org.id } });
+    await prisma.tag.deleteMany({ where: { organizationId: org.id } });
     await prisma.whatsappBusinessOrganization.delete({ where: { id: org.id } });
     await prisma.$disconnect();
   }

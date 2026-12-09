@@ -274,3 +274,20 @@ test("persona padrão é Pedro até o nome valer; SDR_PERSONA força", () => {
   if (antes === undefined) delete process.env.SDR_PERSONA; else process.env.SDR_PERSONA = antes;
   _definirPersona(null);
 });
+
+test("modelo não anuncia rota: passagem pro Pedro e desqualificação são do código; respostas de FAQ passam", () => {
+  const barradas = [
+    "Vou te conectar com o Pedro, fundador da Avanteza", "Já salva o contato dele aí", "O Pedro vai te ligar amanhã",
+    "Maravilha, ficou combinado", "Nesse momento ainda não faz sentido eu te passar pro especialista — falta um mínimo de capital ou experiência",
+    "Ainda não é o momento pra você",
+  ];
+  const passam = [
+    "Depende do tamanho da operação e de quantos canais. O Pedro te mostra certinho na ligação, com a conta dos seus produtos.",
+    "Sou a assistente virtual da Avanteza 🙂 Quem conversa com você na ligação é o Pedro, fundador.",
+    "Esse é o WhatsApp comercial da Avanteza 🙂 Eu sou a Júlia, assistente virtual. O Pedro é o fundador e é quem faz a ligação com você.",
+    "O Pedro pode te ligar hoje às 12h15 ou hoje às 18h30.", "Boa, moda feminina sai muito no marketplace.", "Entendi o seu momento",
+  ];
+  assert.deepEqual(limparMensagensDoModelo([...barradas, ...passam].map((text) => ({ text })), "julia"), passam.slice(0, 3));
+  for (const t of passam) assert.deepEqual(limparMensagensDoModelo([{ text: t }], "julia"), [t], t);
+  for (const t of barradas) assert.deepEqual(limparMensagensDoModelo([{ text: t }], "julia"), [], t);
+});
