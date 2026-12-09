@@ -32,7 +32,9 @@ export const ALVOS_COLUNA: Record<string, AlvoColuna> = {
   MORNO:           { tipos: ["MORNO"], nomes: ["mornos", "mornos (nutricao)", "morno"] },
   ESCALATED:       { tipos: ["ESCALATED"], nomes: ["ligacao marcada", "handoff enviado"] },
   QUALIFICADO:     { tipos: ["QUALIFICADO", "PROPOSTA_NEGOCIACAO"], nomes: ["qualificados", "qualificado"] },
-  PROPOSTA_NEGOCIACAO: { tipos: ["PROPOSTA_NEGOCIACAO", "QUALIFICADO"], nomes: ["qualificados", "qualificado", "proposta e negociacao"] },
+  // "Proposta e negociação" do Comercial (kanbanColumnType PROPOSTA_NEGOCIACAO) cai na coluna "Proposta" do layout
+  // legado — antes caía em "Qualificados" e o lead voltava para Qualificação no funil único (09/12/2026).
+  PROPOSTA_NEGOCIACAO: { tipos: ["PROPOSTA_NEGOCIACAO", "PROPOSTA", "QUALIFICADO"], nomes: ["proposta e negociacao", "proposta", "qualificados", "qualificado"] },
 };
 
 /**

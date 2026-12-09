@@ -2,15 +2,15 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { MessageSquare, Kanban, Briefcase, ListChecks, Bot } from "lucide-react";
+import { MessageSquare, Kanban, Users, ListChecks, Bot } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { hrefNaZona } from "@/lib/zona-comercial";
 
 // Cinco atalhos; o resto (Prospecções, Disparos, Contatos, Agenda, Propostas, Financeiro na Central…) fica no menu lateral.
 const tabs = [
   { href: "/crm/conversations",       label: "Conversas",     icon: MessageSquare },
-  { href: "/crm/lead/kanban",         label: "Leads",         icon: Kanban },
-  { href: "/comercial/oportunidades", label: "Oportunidades", icon: Briefcase },
+  { href: "/comercial/funil",         label: "Funil",         icon: Kanban },
+  { href: "/comercial/contatos",      label: "Contatos",      icon: Users },
   { href: "/comercial/tarefas",       label: "Tarefas",       icon: ListChecks },
   { href: "/crm/configure-agent",     label: "Agente",        icon: Bot },
 ];

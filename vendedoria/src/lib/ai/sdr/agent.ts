@@ -5,6 +5,7 @@ import { detectDesinteresse } from "@/lib/ai/agent";
 import { cancelFollowUpJobs } from "@/lib/queue/followup-queue";
 import { moverLeadPorTipo } from "@/lib/crm/pipeline-mover";
 import { MOTIVO } from "@/lib/crm/motivos";
+import { destinoDoTurno } from "@/lib/crm/funil-unico";
 import { loadSdrSession, saveSdrSession } from "./session";
 import { avaliarQualificacao } from "./qualificacao";
 import { decidirHandoff, faltandoParaHandoff, pareceNomeDePessoa, temHorario, type ItemHandoff } from "./handoff-gate";
@@ -48,6 +49,12 @@ const DEBOUNCE_MS = Number(process.env.SDR_DEBOUNCE_MS ?? 1200);
 // Falha do LLM (sem resposta ou JSON inválido) nunca deve deixar o cliente sem
 // retorno nem passar em silêncio para o dono — manda uma mensagem de espera pro
 // cliente e um alerta pro dono no WhatsApp + registro no CRM.
+/** Coluna atual do lead (nome e tipo) — o funil único decide pela etapa em que ele está. */
+async function colunaDoLead(leadId: string): Promise<{ name: string; type: string } | null> {
+  const l = await prisma.lead.findUnique({ where: { id: leadId }, select: { kanbanColumn: { select: { name: true, type: true } } } }).catch(() => null);
+  return l?.kanbanColumn ?? null;
+}
+
 async function notifySdrFailure(
   conversationId: string,
   phoneNumberId: string,
@@ -696,7 +703,9 @@ async function runSdrResponse(
       await encerrarFollowups(conversationId);
       break;
     case "morno":
-      await moverLeadPorTipo(lead.id, p.organizationId, "MORNO", "Tem loja/estoque, sem CNPJ — rota MORNO", undefined, { dadosCrm: dadosParaEventoCrm(s) });
+      // Funil único (09/12): morno encerra como Perdido, motivo "Sem interesse agora".
+      await moverLeadPorTipo(lead.id, p.organizationId, "LOST", "Tem loja/estoque, sem CNPJ — rota MORNO", undefined,
+        { motivoEncerramento: MOTIVO.SEM_INTERESSE_AGORA, ator: "AI_AGENT", origem: "IA", dadosCrm: dadosParaEventoCrm(s) });
       await encerrarFollowups(conversationId);
       break;
     case "oferecer_horarios":
@@ -706,11 +715,15 @@ async function runSdrResponse(
       if (ehPrioridade(s)) await marcarPrioridade(lead.id, p.organizationId).catch(() => {});
       await agendarFollowup(conversationId, p, leadRef, now).catch(() => {});
       break;
-    default:
-      // abertura / perguntar: em qualificação (quem já foi qualificado não volta)
-      if (!s.qualificado_em) await moverLeadPorTipo(lead.id, p.organizationId, "EM_QUALIFICACAO");
+    default: {
+      // Funil único (09/12): a abertura (1ª mensagem da IA) leva de "Leads" para "1ª tentativa"; o lead respondeu
+      // depois de uma mensagem da IA → "Qualificação". Quem já foi qualificado, ou já está numa etapa que o dono move
+      // (Reunião em diante), não volta.
+      const destino = destinoDoTurno({ primeira, qualificado: Boolean(s.qualificado_em), coluna: await colunaDoLead(lead.id) });
+      if (destino) await moverLeadPorTipo(lead.id, p.organizationId, destino, destino === "CONTATO_1" ? "A IA respondeu — aguardando o lead" : "O lead respondeu à IA");
       await agendarFollowup(conversationId, p, leadRef, now).catch(() => {});
       break;
+    }
   }
 
   await saveSdrSession(conversationId, s);

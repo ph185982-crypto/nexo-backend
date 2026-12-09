@@ -109,13 +109,16 @@ test("4. Loja sem CNPJ → MORNO; sem follow-up", () => {
   assert.equal(planoFollowup(r.sessao, 1, SLOTS).acao, "pular");
 });
 
-test("5. Some depois da 1ª pergunta → follow-up em 24 h e 72 h, depois 'Perdido' (sem resposta)", () => {
+test("5. Some depois da 1ª pergunta → follow-up em 24 h e 72 h, depois 'Perdido' 24 h após o último (sem resposta)", () => {
   const r = simular("Cenário 5 — sumiu", [{ lead: "Já vendo nos marketplaces e quero crescer" }]);
   const f1 = planoFollowup(r.sessao, 1, SLOTS);
   assert.equal(f1.acao, "enviar"); assert.match(f1.texto!, /me responde só com o número: 1\) tenho loja ou estoque 2\) vendo só online 3\) estou começando/);
   assert.equal(f1.encerrar, false);
   const f2 = planoFollowup(f1.sessao, 2, SLOTS);
-  assert.match(f2.texto!, /Vou encerrar por aqui/); assert.equal(f2.encerrar, true); assert.equal(f2.perdido, MOTIVO_SEM_RESPOSTA);
+  // Funil único: o 2º follow-up vai e o lead fica na 3ª tentativa; 24 h depois, sem resposta, vira 'Perdido' (sem nova mensagem).
+  assert.equal(f2.acao, "enviar"); assert.match(f2.texto!, /Vou encerrar por aqui/); assert.equal(f2.encerrar, false); assert.equal(f2.perdido, undefined);
+  const f3 = planoFollowup(f2.sessao, 3, SLOTS);
+  assert.equal(f3.acao, "perder"); assert.equal(f3.texto, undefined); assert.equal(f3.encerrar, true); assert.equal(f3.perdido, MOTIVO_SEM_RESPOSTA);
   // e a resposta "1" ao 1º follow-up vale como "tenho loja ou estoque"
   const volta = turnoJulia({ sessao: f1.sessao, mensagem: "1", llm: null, slotsLivres: SLOTS, agora: AGORA });
   assert.equal(volta.sessao.loja_fisica, "sim");

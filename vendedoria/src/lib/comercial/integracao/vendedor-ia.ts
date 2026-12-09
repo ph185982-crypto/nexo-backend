@@ -213,3 +213,21 @@ async function intencaoDetectada(lead: Lead, intencao?: string | null, texto?: s
   });
   return { status: "PROCESSADO", oportunidadeId: op.id };
 }
+
+/**
+ * Funil único: o dono moveu à mão para Proposta, Contrato ou Ganho um lead que ainda não tem oportunidade. Abre a
+ * oportunidade como o evento lead.qualificado abriria (contato, empresa, criarOportunidade em mover.ts) e devolve o id.
+ */
+export async function garantirOportunidadeDoLead(leadId: string): Promise<string> {
+  const l = await prisma.lead.findUnique({
+    where: { id: leadId },
+    select: { id: true, phoneNumber: true, profileName: true, email: true, empresa: true, segmento: true, faturamentoMensal: true, dorPrincipal: true, scoreSdr: true, adSourceId: true, ctwaClid: true },
+  });
+  if (!l) throw new Error("Lead não encontrado");
+  const r = await garantirAberta({
+    id: l.id, telefone: l.phoneNumber, nome: l.profileName, email: l.email, empresa: l.empresa, segmento: l.segmento,
+    faturamentoMensal: l.faturamentoMensal, dorPrincipal: l.dorPrincipal, scoreSdr: l.scoreSdr,
+    origem: l.adSourceId || l.ctwaClid ? "Tráfego (anúncio)" : "Vendedor IA",
+  });
+  return r.id;
+}

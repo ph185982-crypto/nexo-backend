@@ -245,8 +245,8 @@ export function turnoPosPassagem(e: { sessao: SDRSession; mensagem: string; slot
 }
 
 export interface PlanoFollowup {
-  /** pular = não manda nada e encerra a sequência. */
-  acao: "pular" | "enviar";
+  /** pular = não manda nada e encerra a sequência; perder = não manda nada e vai para Perdido (24 h sem resposta à 3ª tentativa). */
+  acao: "pular" | "enviar" | "perder";
   texto?: string;
   /** Depois de mandar, move para Perdido com este motivo. */
   perdido?: string;
@@ -258,7 +258,10 @@ export interface PlanoFollowup {
 export const MOTIVO_SEM_RESPOSTA = "Sem resposta";
 export const MOTIVO_RESPOSTA_AUTOMATICA = "Resposta automática";
 
-/** Follow-up do roteiro: 1º (dia seguinte) e 2º (3º dia, encerra e vai para Perdido). Nunca para Fora/Morno/passado. */
+/**
+ * Follow-up do roteiro: 1º (dia seguinte) e 2º (3º dia). Funil único (09/12): o 2º NÃO encerra na hora — o lead fica
+ * em "3ª tentativa" e, 24 h depois sem resposta, o passo 3 (sem mensagem) leva para Perdido. Nunca para Fora/Morno/passado.
+ */
 export function planoFollowup(sessao: SDRSession, step: number, slotsLivres: Slot[], nomePerfil?: string | null): PlanoFollowup {
   const s = { ...sessao };
   if (s.auto_resposta && !s.auto_resposta.retomada_em) {
@@ -273,7 +276,8 @@ export function planoFollowup(sessao: SDRSession, step: number, slotsLivres: Slo
     }
     return { acao: "enviar", texto: textoFollowup1(nome), encerrar: false, sessao: { ...s, ultima_pergunta: "loja" } };
   }
-  return { acao: "enviar", texto: TEXTO_FOLLOWUP_2, encerrar: true, perdido: MOTIVO_SEM_RESPOSTA, sessao: { ...s, status: "inativo" } };
+  if (step === 2) return { acao: "enviar", texto: TEXTO_FOLLOWUP_2, encerrar: false, sessao: s };
+  return { acao: "perder", encerrar: true, perdido: MOTIVO_SEM_RESPOSTA, sessao: { ...s, status: "inativo" } };
 }
 
 /** Resposta ao 1º follow-up ("1", "2", "3"): 1 = tem loja/estoque; 2 = só online (fora); 3 = começando (fora). */

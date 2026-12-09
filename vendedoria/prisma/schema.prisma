@@ -350,6 +350,9 @@ model MotivoEncerramento {
   nome           String
   ordem          Int      @default(0)
   ativo          Boolean  @default(true)
+  /// Funil único: etapas (chaves de src/lib/crm/funil-unico.ts) em que o motivo aparece no seletor de perda.
+  /// Vazio = vale para todas (motivos antigos e de ganho).
+  etapas         String[] @default([])
   createdAt      DateTime @default(now())
   leads          Lead[]
   comOportunidades ComOportunidade[]
