@@ -89,13 +89,16 @@ async function resolverColuna(organizationId: string, tipo: string) {
   });
   const porTipo = (t: string) => colunas.find((c) => c.type === t);
 
-  // "Fora do ICP" tem coluna própria (JUNK); "Perdido" fica com o LOST. Sem a coluna, cai no LOST como antes.
+  // Funil único (09/12/2026): "Fora do ICP" vira Perdido com motivo "Fora do perfil" — a coluna JUNK antiga só
+  // recebe o lead se a organização não tiver "Perdido" (LOST).
   if (tipo === "FORA_ICP") {
-    return porTipo("JUNK") ?? colunas.find((c) => normalizarNome(c.name) === "fora do icp") ?? porTipo("LOST") ?? null;
+    return porTipo("LOST") ?? porTipo("JUNK") ?? colunas.find((c) => normalizarNome(c.name) === "fora do icp") ?? null;
   }
 
   const alvo = canonicalizarTipo(tipo);
-  const direta = porTipo(alvo) ?? porTipo(tipo);
+  // Tentativas (1ª/2ª/3ª): a coluna do tipo pedido vem primeiro. O canônico delas é TRIAGE ("Novos"/"Leads"), e
+  // buscar pelo canônico primeiro devolvia o lead para a entrada (diagnóstico de 30/10, funil único de 09/12).
+  const direta = tipo.startsWith("CONTATO_") ? porTipo(tipo) ?? porTipo(alvo) : porTipo(alvo) ?? porTipo(tipo);
   if (direta) return direta;
 
   const cfg = ALVOS_COLUNA[tipo] ?? ALVOS_COLUNA[alvo];

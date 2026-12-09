@@ -13,7 +13,9 @@ export function Dialogo({ titulo, onFechar, children }: { titulo: string; onFech
   return (
     <dialog
       ref={ref}
-      onClose={onFechar}
+      // Em desenvolvimento (React StrictMode) o efeito roda, fecha e reabre: o evento "close" dessa volta chega com o
+      // diálogo já aberto de novo e não deve fechar a tela.
+      onClose={() => { if (!ref.current?.open) onFechar(); }}
       onClick={(e) => { if (e.target === ref.current) onFechar(); }}
       className="w-[min(420px,92vw)] rounded-2xl border border-border bg-card p-0 text-foreground"
     >

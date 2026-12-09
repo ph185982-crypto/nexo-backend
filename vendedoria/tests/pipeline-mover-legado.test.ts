@@ -69,8 +69,9 @@ test("layout legado: leads chegam em Em qualificação / Qualificados / Ganho e 
     assert.equal(await colunaDe(x.id), "Mornos");
     await moverLeadPorTipo(x.id, org.id, "LOST");
     assert.equal(await colunaDe(x.id), "Fora do ICP");
-    await moverLeadPorTipo(x.id, org.id, "CONTATO_1"); // comportamento original: canônico TRIAGE
-    assert.equal(await colunaDe(x.id), "Novos");
+    // Funil único: havendo a coluna "1º Contato" (tipo CONTATO_1), o lead vai para ela (antes caía no canônico TRIAGE).
+    await moverLeadPorTipo(x.id, org.id, "CONTATO_1");
+    assert.equal(await colunaDe(x.id), "1º Contato");
   } finally {
     const leads = await prisma.lead.findMany({ where: { organizationId: org.id }, select: { id: true } });
     const ids = leads.map((l) => l.id);

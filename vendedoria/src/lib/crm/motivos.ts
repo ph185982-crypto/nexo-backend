@@ -9,6 +9,16 @@ import type { TipoEncerramento } from "@/lib/crm/encerramento";
 
 export const MOTIVO = {
   SEM_INTERESSE: "Sem interesse",
+  // Funil único (09/12/2026). Criados pelo scripts/funil-unico.mjs em produção (com a etapa de cada um); aqui só o nome
+  // que os fluxos automáticos procuram. Sem o motivo no catálogo, o lead vai para Perdido sem motivo (nunca falha).
+  /** Rota MORNO da Júlia (tem loja/estoque, sem CNPJ). */
+  SEM_INTERESSE_AGORA: "Sem interesse agora",
+  /** Sumiu no meio da qualificação: fim da cadência de follow-up sem resposta. */
+  PAROU_DE_RESPONDER: "Parou de responder",
+  SEM_CAPITAL: "Sem capital para investir",
+  NAO_COMPARECEU: "Não compareceu",
+  DESMARCOU_E_SUMIU: "Desmarcou e sumiu",
+  DESISTIU_ANTES_DE_ASSINAR: "Desistiu antes de assinar",
   FORA_ICP: "Fora do perfil (ICP)",
   OPT_OUT: "Pediu para não receber mensagens",
   SEM_RESPOSTA: "Sem resposta",

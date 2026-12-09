@@ -10,7 +10,7 @@ import { usePathname } from "next/navigation";
 import {
   Kanban, Calendar, MessageSquare, Bot,
   Settings, X, Radar, Wallet, ChevronsLeft, ChevronsRight,
-  PhoneCall, Send, Briefcase, Users, ListChecks, CalendarClock, FileText, FileSignature, ArrowUpRight, LayoutGrid,
+  PhoneCall, Send, Users, ListChecks, CalendarClock, FileText, FileSignature, ArrowUpRight, LayoutGrid,
 } from "lucide-react";
 import { Logo } from "@/components/ui/logo";
 import { ThemeToggle } from "@/components/ui/theme-switcher";
@@ -42,7 +42,8 @@ interface SidebarProps {
 
 type ItemMenu = { href: string; label: string; icon: React.ComponentType<{ className?: string }>; externo?: boolean };
 
-// Fora do menu (as rotas continuam existindo): Funil de Entrega antigo (/crm/delivery), Anúncios (/crm/anuncios,
+// Fora do menu (as rotas continuam existindo): Leads (SDR) (/crm/lead/kanban) e Oportunidades (/comercial/oportunidades),
+// juntos no Funil único (/comercial/funil, 09/12/2026); Funil de Entrega antigo (/crm/delivery), Anúncios (/crm/anuncios,
 // vai para o Marketing da Central), Pedidos e Checkout. O Financeiro mora na Central (as rotas daqui seguem para o
 // Max e para a API de serviço).
 export const gruposMenu: Array<{ titulo: string | null; itens: ItemMenu[] }> = [
@@ -51,7 +52,6 @@ export const gruposMenu: Array<{ titulo: string | null; itens: ItemMenu[] }> = [
     itens: [
       { href: "/crm/conversations",   label: "Conversas",    icon: MessageSquare },
       { href: "/crm/ligacoes",        label: "Ligações",     icon: PhoneCall },
-      { href: "/crm/lead/kanban",     label: "Leads (SDR)",  icon: Kanban },
       { href: "/crm/prospeccao",      label: "Prospecções",  icon: Radar },
       { href: "/crm/disparos",        label: "Disparos",     icon: Send },
       { href: "/crm/calendar",        label: "Calendário",   icon: Calendar },
@@ -61,7 +61,7 @@ export const gruposMenu: Array<{ titulo: string | null; itens: ItemMenu[] }> = [
   {
     titulo: "Comercial",
     itens: [
-      { href: "/comercial/oportunidades", label: "Oportunidades", icon: Briefcase },
+      { href: "/comercial/funil",         label: "Funil",         icon: Kanban },
       { href: "/comercial/contatos",      label: "Contatos",      icon: Users },
       { href: "/comercial/tarefas",       label: "Tarefas",       icon: ListChecks },
       { href: "/comercial/agenda",        label: "Agenda",        icon: CalendarClock },
