@@ -246,7 +246,7 @@ test("persona Pedro: nenhum texto fixo cita a Júlia nem fala do Pedro na 3ª pe
     "Fechado: hoje às 13h, nossa consultoria por vídeo 🎥\nLink pra entrar: https://meet.google.com/abc-defg-hij",
   ]);
   assert.equal(aplicarPersona(R.textosQualificado("Ana", "hoje às 13h", "amanhã às 17h")[0], "pedro"),
-    "Perfeito, Ana. Pelo que você me contou, dá pra fazer uma consultoria gratuita comigo: 45 minutos por vídeo, e você sai com a conta de quanto sobra em cada marketplace pros seus produtos.");
+    "Perfeito, Ana. Pelo que você me contou, dá pra fazer uma consultoria gratuita comigo: 45 minutos por vídeo, olhando a sua loja. Você sai com um plano de 3 ações pra vender mais nos marketplaces nos próximos 30 dias, sem vender no prejuízo.");
   if (process.env.JULIA_MOSTRAR) console.log(`\n── Persona Pedro (textos fixos) ──\n${saida.map((t) => `  ${t}`).join("\n")}\n`);
 });
 
