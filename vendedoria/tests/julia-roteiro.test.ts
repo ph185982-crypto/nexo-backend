@@ -39,7 +39,7 @@ function simular(nome: string, passos: Passo[]): Resultado {
     acoes.push(o.acao); s = o.sessao;
     if (o.acao === "marcar_ligacao") {
       const rotulo = rotuloSlot(new Date(o.slotEscolhido!), AGORA);
-      textosConfirmacao(rotulo, true).forEach(julia); julia("[vídeo de depoimentos]");
+      textosConfirmacao(rotulo, "https://meet.google.com/abc-defg-hij").forEach(julia); julia("[vídeo de depoimentos]");
       s = { ...s, status: "handoff_enviado", etapa: "ligacao_marcada" };
       conversa.push("  (sistema: humanTakeover=true · card → Ligação marcada · aviso ao Pedro · LeadSubmitted)");
     } else o.mensagens.forEach(julia);
@@ -64,9 +64,12 @@ test("1. Tenho loja + moda + CNPJ + faixa 3 → 2 horários, escolhe, confirmaç
   assert.equal(faturamentoParaLead(r.sessao), 75_000);
   assert.ok(ehPrioridade(r.sessao), "≥ 50 mil → tag Prioridade");
   assert.equal(classificar(r.sessao), "QUALIFICADO");
-  assert.match(r.todasDaJulia.join("\n"), /Ele pode te ligar hoje às 12h15 ou hoje às 18h30\. Qual fica melhor pra você\?/);
-  assert.match(r.todasDaJulia.join("\n"), /Fechado: hoje às 18h30\. O Pedro te liga do \(62\) 98446-5388\./);
-  assert.match(r.todasDaJulia.join("\n"), /foto de 3 produtos/);
+  assert.match(r.todasDaJulia.join("\n"), /consultoria gratuita com o Pedro, fundador da Avanteza: 45 minutos por vídeo/);
+  assert.match(r.todasDaJulia.join("\n"), /Tenho hoje às 12h15 ou hoje às 18h30\. Qual fica melhor pra você\?/);
+  assert.match(r.todasDaJulia.join("\n"), /Fechado: hoje às 18h30, consultoria por vídeo com o Pedro 🎥\nLink pra entrar: https:\/\/meet\.google\.com\/abc-defg-hij/);
+  assert.match(r.todasDaJulia.join("\n"), /grupo de diagnóstico/);
+  assert.match(r.todasDaJulia.join("\n"), /foto dos 3 produtos/);
+  assert.match(r.todasDaJulia.join("\n"), /me passa seu e-mail/);
   assert.deepEqual(r.acoes.slice(5), ["recebi_foto", "silencio", "silencio"]);
   assert.equal(r.todasDaJulia.filter((t) => t === "Recebi! Já passei pro Pedro 🙂").length, 1);
   // "Ligação marcada" (ESCALATED) dispara LeadSubmitted; "Ganho" dispara Purchase
@@ -141,7 +144,7 @@ test("6. Resposta automática repetida (com U+200E) → não responde, retoma 1 
 test("7. 'Quanto custa?' → responde sem valores (preço do modelo é barrado) e volta ao roteiro", () => {
   const r = simular("Cenário 7 — preço", [
     { lead: "Tenho loja e quero vender no Mercado Livre e na Shopee" },
-    { lead: "Quanto custa?", llm: llm(["Depende do tamanho da operação e de quantos canais. O Pedro te mostra certinho na ligação, com a conta dos seus produtos.", "A mensalidade é R$ 2.500 por mês."]) },
+    { lead: "Quanto custa?", llm: llm(["Depende do tamanho da operação e de quantos canais. O Pedro te mostra certinho na consultoria, com a conta dos seus produtos.", "A mensalidade é R$ 2.500 por mês."]) },
   ]);
   const saida = r.todasDaJulia.slice(-3).join("\n");
   assert.match(saida, /Depende do tamanho da operação/);
@@ -150,12 +153,12 @@ test("7. 'Quanto custa?' → responde sem valores (preço do modelo é barrado) 
 });
 
 test("8 e 11. 'Você é robô?' / 'Por que aparece Pedro?' → resposta de assistente virtual, a Júlia segue o roteiro", () => {
-  assert.match(ROTEIRO_JULIA, /Sou a assistente virtual da Avanteza 🙂 Quem conversa com você na ligação é o Pedro, fundador\./);
-  assert.match(ROTEIRO_JULIA, /Esse é o WhatsApp comercial da Avanteza 🙂 Eu sou a Júlia, assistente virtual\. O Pedro é o fundador e é quem faz a ligação com você\./);
+  assert.match(ROTEIRO_JULIA, /Sou a assistente virtual da Avanteza 🙂 Quem faz a consultoria com você é o Pedro, fundador\./);
+  assert.match(ROTEIRO_JULIA, /Esse é o WhatsApp comercial da Avanteza 🙂 Eu sou a Júlia, assistente virtual\. O Pedro é o fundador e é quem faz a consultoria com você\./);
   const r = simular("Cenário 8/11 — robô e Pedro", [
     { lead: "Olá! Vi o anúncio da Nexo e quero saber como estruturar minha loja na Shopee" },
-    { lead: "Você é robô?", llm: llm(["Sou a assistente virtual da Avanteza 🙂 Quem conversa com você na ligação é o Pedro, fundador."]) },
-    { lead: "E por que aparece Pedro aqui?", llm: llm(["Esse é o WhatsApp comercial da Avanteza 🙂 Eu sou a Júlia, assistente virtual. O Pedro é o fundador e é quem faz a ligação com você."]) },
+    { lead: "Você é robô?", llm: llm(["Sou a assistente virtual da Avanteza 🙂 Quem faz a consultoria com você é o Pedro, fundador."]) },
+    { lead: "E por que aparece Pedro aqui?", llm: llm(["Esse é o WhatsApp comercial da Avanteza 🙂 Eu sou a Júlia, assistente virtual. O Pedro é o fundador e é quem faz a consultoria com você."]) },
   ]);
   assert.match(r.todasDaJulia.join("\n"), /assistente virtual da Avanteza/);
   assert.match(r.todasDaJulia.join("\n"), /WhatsApp comercial da Avanteza/);
@@ -220,9 +223,11 @@ function todosOsTextosFixos(): string[] {
   return [
     ...Object.values(R.ABERTURAS).flat(), R.PERGUNTA_LOJA, R.PERGUNTA_CNPJ, R.PERGUNTA_FATURAMENTO,
     ...R.textosQualificado("Ana", h1, h2), ...R.textosNovosHorarios(h1, h2), ...R.textosNovosHorarios(h1, null),
-    ...R.textosConfirmacao(h1, true), ...R.textosMorno("Ana"), ...R.textosFora("Ana"), R.TEXTO_RECEBI_FOTO,
+    ...R.textosConfirmacao(h1, "https://meet.google.com/abc-defg-hij"), ...R.textosConfirmacao(h1, null), ...R.textosMorno("Ana"), ...R.textosFora("Ana"), R.TEXTO_RECEBI_FOTO,
     R.TEXTO_RESPOSTA_AUTOMATICA, R.TEXTO_OPT_OUT, R.textoFollowup1("Ana"), R.textoFollowup1Qualificado("Ana", h1, h2),
     R.textoFollowup1Qualificado("Ana", h1, null), R.TEXTO_FOLLOWUP_2, R.textoLembreteLead("Ana", "12h15"),
+    R.textoLembreteConsultoria("Ana", "13h", "https://meet.google.com/abc-defg-hij"), R.textoLembreteConsultoria("Ana", "13h", null),
+    R.textoConviteEmail("ana@loja.com", true), R.textoConviteEmail("ana@loja.com", false),
     ...R.textosSemHorario("Ana"), ...R.textosHorarioOcupado(h1, h2), ...R.textosHorarioOcupado(h1, null),
     mensagemDeTransferencia("frustrado", "Ana"), mensagemDeTransferencia("pediu_humano" as never, "Ana"),
   ];
@@ -237,10 +242,11 @@ test("persona Pedro: nenhum texto fixo cita a Júlia nem fala do Pedro na 3ª pe
     assert.ok(!R.PROIBIDO_SEMPRE.test(t), `Nexo/600: ${t}`);
   }
   assert.equal(aplicarPersona(R.ABERTURAS.tenho_loja[0], "pedro"), "Oi! Aqui é o Pedro, da Avanteza 👋");
-  assert.deepEqual(R.textosConfirmacao("hoje às 18h30", false).map((t) => aplicarPersona(t, "pedro")).slice(0, 2), [
-    "Fechado: hoje às 18h30. Te ligo do (62) 98446-5388.",
-    "Pra ligação render: me manda foto de 3 produtos que mais vendem, com o preço de venda. Já levo a conta de quanto sobra em cada marketplace.",
+  assert.deepEqual(R.textosConfirmacao("hoje às 13h", "https://meet.google.com/abc-defg-hij").map((t) => aplicarPersona(t, "pedro")).slice(0, 1), [
+    "Fechado: hoje às 13h, nossa consultoria por vídeo 🎥\nLink pra entrar: https://meet.google.com/abc-defg-hij",
   ]);
+  assert.equal(aplicarPersona(R.textosQualificado("Ana", "hoje às 13h", "amanhã às 17h")[0], "pedro"),
+    "Perfeito, Ana. Pelo que você me contou, dá pra fazer uma consultoria gratuita comigo: 45 minutos por vídeo, e você sai com a conta de quanto sobra em cada marketplace pros seus produtos.");
   if (process.env.JULIA_MOSTRAR) console.log(`\n── Persona Pedro (textos fixos) ──\n${saida.map((t) => `  ${t}`).join("\n")}\n`);
 });
 
@@ -285,9 +291,9 @@ test("modelo não anuncia rota: passagem pro Pedro e desqualificação são do c
     "Ainda não é o momento pra você",
   ];
   const passam = [
-    "Depende do tamanho da operação e de quantos canais. O Pedro te mostra certinho na ligação, com a conta dos seus produtos.",
-    "Sou a assistente virtual da Avanteza 🙂 Quem conversa com você na ligação é o Pedro, fundador.",
-    "Esse é o WhatsApp comercial da Avanteza 🙂 Eu sou a Júlia, assistente virtual. O Pedro é o fundador e é quem faz a ligação com você.",
+    "Depende do tamanho da operação e de quantos canais. O Pedro te mostra certinho na consultoria, com a conta dos seus produtos.",
+    "Sou a assistente virtual da Avanteza 🙂 Quem faz a consultoria com você é o Pedro, fundador.",
+    "Esse é o WhatsApp comercial da Avanteza 🙂 Eu sou a Júlia, assistente virtual. O Pedro é o fundador e é quem faz a consultoria com você.",
     "O Pedro pode te ligar hoje às 12h15 ou hoje às 18h30.", "Boa, moda feminina sai muito no marketplace.", "Entendi o seu momento",
   ];
   assert.deepEqual(limparMensagensDoModelo([...barradas, ...passam].map((text) => ({ text })), "julia"), passam.slice(0, 3));

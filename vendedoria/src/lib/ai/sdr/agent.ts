@@ -17,7 +17,7 @@ import { detectarPedidoHumano, mensagemDeTransferencia, type MotivoHumano } from
 import { dadosParaEventoCrm, sincronizarQualificacaoNoLead } from "./sincronizar-crm";
 import { emitirEventoCrm, emitirIntencoesDaMensagem } from "@/lib/crm-externo/eventos";
 import { horarioAceitavel, rotuloSlot, type Slot } from "@/lib/agenda/slots";
-import { buscarSlotsLigacao } from "@/lib/agenda/reuniao";
+import { buscarSlotsConsultoria } from "@/lib/agenda/reuniao";
 import { proximoEnvio } from "@/lib/followup/janela";
 import { dataDoToque } from "@/lib/followup/cadencia";
 import { buildSdrSystemPrompt } from "./prompt";
@@ -636,7 +636,7 @@ async function runSdrResponse(
   if (primeira) {
     saida = turnoAbertura(session, userMessage);
   } else {
-    const slots: Slot[] = await buscarSlotsLigacao(p.organizationId, 2, now).catch(() => []);
+    const slots: Slot[] = await buscarSlotsConsultoria(p.organizationId, now).catch(() => []);
     const systemPrompt = buildSdrSystemPrompt(session, lead.profileName, { slots });
     const llmDeadline = Date.now() + 30_000;
     let raw: string | null = null;

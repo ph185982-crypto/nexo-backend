@@ -102,6 +102,7 @@ export function horarioAceitavel(iso: string | null | undefined, agora: Date = n
   if (d.getTime() < agora.getTime() + 60 * 60_000) return null;
   if (d.getTime() > agora.getTime() + 14 * 86_400_000) return null;
   const p = partesBRT(d);
+  if (p.diaSemana === 6 && horariosConsultoria().sabado.includes(p.hora)) return d; // consultoria de sábado
   if (!DIAS_SEMANA_UTEIS.includes(p.diaSemana)) return null;
   const horas = horariosAgenda();
   const ultima = Math.max(...horas);
@@ -150,4 +151,71 @@ export function gerarSlotsLigacao(opts: { agora?: Date; ocupados?: Intervalo[]; 
 export function horaBRT(d: Date): string {
   const p = partesBRT(d);
   return p.minuto ? `${p.hora}h${String(p.minuto).padStart(2, "0")}` : `${p.hora}h`;
+}
+
+// ── Consultoria gratuita com o Pedro (roteiro de 09/12/2026) ────────────────────────────────────────────────────
+// Videochamada de 45 min (Google Meet). Seg a sex às 12h, 13h e 17h; sábado das 9h às 14h (início até 13h).
+// A IA oferece SEMPRE 2 horários: o 1º é o livre mais próximo; o 2º é o próximo livre em OUTRO dia e em OUTRO período
+// (almoço × fim de tarde × sábado), ex.: quinta de manhã → "hoje às 13h ou amanhã às 17h". Trocar por env:
+// CONSULTORIA_HORARIOS_SEMANA="12,13,17" e CONSULTORIA_HORARIOS_SABADO="9,10,11,12,13".
+export const DURACAO_CONSULTORIA_MIN = 45;
+const ANTECEDENCIA_CONSULTORIA_MIN = 30; // quinta 12h20 ainda pega as 13h (exemplo do dono)
+
+function listaHoras(bruto: string | undefined, padrao: number[]): number[] {
+  const h = (bruto ?? "").split(",").map((x) => Number(x.trim())).filter((x) => Number.isInteger(x) && x >= 6 && x <= 22);
+  return h.length ? Array.from(new Set(h)).sort((a, b) => a - b) : padrao;
+}
+
+export function horariosConsultoria(env: Record<string, string | undefined> = process.env): { semana: number[]; sabado: number[] } {
+  return {
+    semana: listaHoras(env.CONSULTORIA_HORARIOS_SEMANA, [12, 13, 17]),
+    sabado: listaHoras(env.CONSULTORIA_HORARIOS_SABADO, [9, 10, 11, 12, 13]),
+  };
+}
+
+export type PeriodoConsultoria = "almoco" | "fim_de_tarde" | "sabado";
+export function periodoConsultoria(d: Date): PeriodoConsultoria {
+  const p = partesBRT(d);
+  if (p.diaSemana === 6) return "sabado";
+  return p.hora < 15 ? "almoco" : "fim_de_tarde";
+}
+
+/** Todos os horários livres de consultoria, em ordem, nos próximos `dias` dias. */
+export function horariosLivresConsultoria(opts: { agora?: Date; ocupados?: Intervalo[]; dias?: number; horarios?: { semana: number[]; sabado: number[] } } = {}): Slot[] {
+  const agora = opts.agora ?? new Date();
+  const ocupados = opts.ocupados ?? [];
+  const h = opts.horarios ?? horariosConsultoria();
+  const limite = agora.getTime() + ANTECEDENCIA_CONSULTORIA_MIN * 60_000;
+  const duracao = DURACAO_CONSULTORIA_MIN * 60_000;
+  const out: Slot[] = [];
+  for (let d = 0; d <= (opts.dias ?? 14); d++) {
+    const ref = partesBRT(new Date(agora.getTime() + d * 86_400_000));
+    const horas = ref.diaSemana === 6 ? h.sabado : DIAS_SEMANA_UTEIS.includes(ref.diaSemana) ? h.semana : [];
+    for (const hora of horas) {
+      const inicio = deBRT(ref.ano, ref.mes, ref.dia, hora);
+      if (inicio.getTime() < limite) continue;
+      const fim = new Date(inicio.getTime() + duracao);
+      if (ocupados.some((o) => inicio.getTime() < o.end && fim.getTime() > o.start)) continue;
+      out.push({ inicio, fim, label: rotuloSlot(inicio, agora), iso: inicio.toISOString() });
+    }
+  }
+  return out;
+}
+
+const mesmoDia = (a: Date, b: Date) => { const x = partesBRT(a), y = partesBRT(b); return x.ano === y.ano && x.mes === y.mes && x.dia === y.dia; };
+
+/**
+ * Os 2 horários que a IA oferece: o mais próximo e o próximo em outro dia e outro período (se não houver, outro dia;
+ * se não houver, o seguinte). `excluir` tira horários (ex.: o horário atual, numa remarcação).
+ */
+export function gerarSlotsConsultoria(opts: { agora?: Date; ocupados?: Intervalo[]; excluir?: string[]; horarios?: { semana: number[]; sabado: number[] } } = {}): Slot[] {
+  const livres = horariosLivresConsultoria(opts).filter((s) => !(opts.excluir ?? []).includes(s.iso));
+  const [primeiro] = livres;
+  if (!primeiro) return [];
+  const resto = livres.slice(1);
+  const segundo =
+    resto.find((s) => !mesmoDia(s.inicio, primeiro.inicio) && periodoConsultoria(s.inicio) !== periodoConsultoria(primeiro.inicio)) ??
+    resto.find((s) => !mesmoDia(s.inicio, primeiro.inicio)) ??
+    resto[0];
+  return segundo ? [primeiro, segundo] : [primeiro];
 }

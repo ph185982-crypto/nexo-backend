@@ -109,7 +109,7 @@ test("SDR: lead no ICP que escolheu horário → ligação marcada, card movido,
   const { processSdrResponse } = await import("@/lib/ai/sdr/agent");
   const { saveSdrSession } = await import("@/lib/ai/sdr/session");
   const { SDR_EMPTY_SESSION } = await import("@/lib/ai/sdr/types");
-  const { buscarSlotsLigacao } = await import("@/lib/agenda/reuniao");
+  const { buscarSlotsConsultoria } = await import("@/lib/agenda/reuniao");
   const { textosQualificado } = await import("@/lib/ai/sdr/julia/roteiro");
 
   const enviados: string[] = [];
@@ -140,7 +140,7 @@ test("SDR: lead no ICP que escolheu horário → ligação marcada, card movido,
   const lead = await prisma.lead.create({ data: { phoneNumber: "5562955556666", profileName: "Rafa 🚗", leadOrigin: "INBOUND", organizationId: org.id, kanbanColumnId: col.id } });
   const conv = await prisma.whatsappConversation.create({ data: { customerWhatsappBusinessId: "5562955556666", leadOrigin: "INBOUND", leadId: lead.id, whatsappProviderConfigId: cfg.id } });
   // Qualificado pelo roteiro (loja + CNPJ, faixa 3 = "80 mil") e com os 2 horários já oferecidos.
-  const [a, b] = await buscarSlotsLigacao(org.id, 2);
+  const [a, b] = await buscarSlotsConsultoria(org.id);
   slot = a;
   await saveSdrSession(conv.id, {
     ...SDR_EMPTY_SESSION, mode: "SDR", nome: "Rafael Lima", empresa: "RL Autopeças", segmento: "autopeças", tipo_estoque: "loja física",
@@ -169,7 +169,7 @@ test("SDR: lead no ICP que escolheu horário → ligação marcada, card movido,
     assert.equal(ev?.provider, "LOCAL"); // Google não conectado no teste
     assert.ok(enviados.some((m) => m.startsWith("5562955556666: Fechado: ") && m.includes(slot.label)), `confirmação ao lead: ${enviados.join(" | ")}`);
     const bastao = enviados.find((m) => m.startsWith("5562900000001"));
-    assert.ok(bastao && /Qualificado: Rafael Lima – RL Autopeças/.test(bastao) && /50 a 100 mil/.test(bastao) && bastao.includes(`Ligação: ${slot.label}`), bastao);
+    assert.ok(bastao && /Qualificado: Rafael Lima – RL Autopeças/.test(bastao) && /50 a 100 mil/.test(bastao) && bastao.includes(`Consultoria gratuita: ${slot.label}`) && /grupo de diagnóstico/.test(bastao), bastao);
   } finally {
     globalThis.fetch = fetchOriginal;
     await prisma.calendarEvent.deleteMany({ where: { leadId: lead.id } });

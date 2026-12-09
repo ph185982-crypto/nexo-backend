@@ -58,6 +58,8 @@ export interface SDRSession {
   auto_resposta?: { detectada_em: string; retomada_em?: string };
   /** A Júlia já respondeu "Recebi! Já passei pro Pedro" depois da passagem. */
   foto_respondida?: boolean;
+  /** E-mail que o lead mandou depois de marcar a consultoria (convite do Google Agenda). */
+  email_convite?: string;
 }
 
 export interface SDRMessage {
