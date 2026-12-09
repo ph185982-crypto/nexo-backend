@@ -3,18 +3,22 @@
 
 import { prisma } from "@/lib/prisma/client";
 import { buscarOcupados, criarEventoReuniao } from "@/lib/integrations/google-calendar";
+import { ocupadosDaCentral } from "@/lib/integracoes/avanteza-central";
 import { gerarSlots, gerarSlotsLigacao, DURACAO_REUNIAO_MIN, DURACAO_LIGACAO_MIN, rotuloSlot, type Intervalo, type Slot } from "./slots";
 
+// Ocupados = Google do próprio Vendedor IA (se conectado) + Google do dono na Central (agenda integrada; null/[] se a
+// Central não responder em 4 s ou não estiver configurada) + o que já está marcado aqui.
 async function ocupadosDaOrg(organizationId: string, agora: Date): Promise<Intervalo[]> {
   const fim = new Date(agora.getTime() + 15 * 86_400_000);
-  const [google, locais] = await Promise.all([
+  const [google, central, locais] = await Promise.all([
     buscarOcupados(agora, fim).catch(() => null),
+    ocupadosDaCentral(agora, fim).catch(() => null),
     prisma.calendarEvent.findMany({
       where: { organizationId, status: "SCHEDULED", startTime: { gte: new Date(agora.getTime() - 3_600_000), lte: fim } },
       select: { startTime: true, endTime: true },
     }).catch(() => []),
   ]);
-  return [...(google ?? []), ...locais.map((e) => ({ start: e.startTime.getTime(), end: e.endTime.getTime() }))];
+  return [...(google ?? []), ...(central ?? []), ...locais.map((e) => ({ start: e.startTime.getTime(), end: e.endTime.getTime() }))];
 }
 
 /** Os 2 próximos horários livres da agenda de ligação da Júlia (12:15 e 18:30, seg a sex). */
@@ -36,8 +40,9 @@ export async function slotLivre(organizationId: string, inicio: Date, ignorarEve
 export async function buscarSlotsReuniao(organizationId: string, quantidade = 4): Promise<Slot[]> {
   const agora = new Date();
   const fim = new Date(agora.getTime() + 14 * 86_400_000);
-  const [google, locais] = await Promise.all([
+  const [google, central, locais] = await Promise.all([
     buscarOcupados(agora, fim).catch(() => null),
+    ocupadosDaCentral(agora, fim).catch(() => null),
     prisma.calendarEvent.findMany({
       where: { organizationId, status: "SCHEDULED", startTime: { gte: agora, lte: fim } },
       select: { startTime: true, endTime: true },
@@ -45,6 +50,7 @@ export async function buscarSlotsReuniao(organizationId: string, quantidade = 4)
   ]);
   const ocupados: Intervalo[] = [
     ...(google ?? []),
+    ...(central ?? []),
     ...locais.map((e) => ({ start: e.startTime.getTime(), end: e.endTime.getTime() })),
   ];
   return gerarSlots({ agora, ocupados, quantidade });

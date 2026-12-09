@@ -117,3 +117,28 @@ export function criarClienteCentral(o: OpcoesCentral = opcoesDoAmbiente()): Clie
     },
   };
 }
+
+// ─── Livre/ocupado do dono na Central (Google Agenda conectado lá) ──────────────────────────────────────────────────
+// GET {CENTRAL_URL}/api/agenda/ocupado?de=<ISO>&ate=<ISO> → { ocupados: [{ inicio, fim }] } (ISO). Mesma chave
+// AVANTEZA_CAPTURE_KEY. Qualquer falha (sem chave, timeout, 4xx/5xx, formato) devolve null: quem chama segue como antes,
+// só com a agenda local — a Júlia nunca trava por causa disso.
+const ocupadoSchema = z.object({ ocupados: z.array(z.object({ inicio: z.string(), fim: z.string() })).max(1000) });
+
+export async function ocupadosDaCentral(de: Date, ate: Date, o: OpcoesCentral = opcoesDoAmbiente()): Promise<{ start: number; end: number }[] | null> {
+  if (!o.chave) return null;
+  const base = (o.baseUrl || CENTRAL_URL_PADRAO).replace(/\/+$/, "");
+  try {
+    const q = new URLSearchParams({ de: de.toISOString(), ate: ate.toISOString() });
+    const res = await (o.fetchImpl ?? fetch)(`${base}/api/agenda/ocupado?${q}`, {
+      headers: { Authorization: `Bearer ${o.chave}`, Accept: "application/json" }, signal: AbortSignal.timeout(o.timeoutMs ?? 4_000), cache: "no-store",
+    });
+    if (!res.ok) return null;
+    const v = ocupadoSchema.safeParse(await res.json().catch(() => null));
+    if (!v.success) return null;
+    return v.data.ocupados
+      .map((x) => ({ start: Date.parse(x.inicio), end: Date.parse(x.fim) }))
+      .filter((x) => Number.isFinite(x.start) && Number.isFinite(x.end) && x.end > x.start);
+  } catch {
+    return null;
+  }
+}
