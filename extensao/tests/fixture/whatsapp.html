@@ -50,6 +50,31 @@
     joao: { titulo: "João Pereira", sub: "", id: "5511988887777@c.us", msgs: ["Olá, quero saber preços"] },
     grupo: { titulo: "Lojistas Goiânia", sub: "Ana, Bruno, você", id: "120363025246125486@g.us", participante: "5562977776666@c.us", msgs: ["Bom dia, grupo"] },
     numero: { titulo: "+55 62 98888-7777", sub: "", id: null, msgs: [] },
+    // Contatos com LID (o WhatsApp esconde o telefone no HTML desde 2025):
+    lidPonte: { titulo: "Ana Ponte", sub: "online", id: "111111111111111@lid", telefoneInterno: "5562977771234", msgs: ["Oi, tudo bem?"] },
+    lidDados: { titulo: "Bia Dados", sub: "", id: "222222222222222@lid", telefoneDadosDoContato: "+55 62 96666-5555", msgs: ["Oi"] },
+    lidManual: { titulo: "Caio Manual", sub: "", id: "333333333333333@lid", msgs: ["Bom dia"] },
+  };
+
+  // Imita os módulos internos do WhatsApp (window.require) lidos pela whatsapp-ponte.js.
+  let ativa = null;
+  window.require = (nome) => {
+    if (nome !== "WAWebChatCollection") throw new Error("módulo desconhecido: " + nome);
+    return {
+      ChatCollection: {
+        getActive() {
+          const c = ativa && CONVERSAS[ativa];
+          if (!c || !c.id) return null;
+          const [user, server] = c.id.split("@");
+          return {
+            id: { _serialized: c.id, user, server },
+            formattedTitle: c.titulo,
+            isGroup: server === "g.us",
+            contact: { phoneNumber: c.telefoneInterno ? { _serialized: c.telefoneInterno + "@c.us" } : null },
+          };
+        },
+      },
+    };
   };
 
   const lista = document.getElementById("lista");
@@ -101,7 +126,21 @@
     main.querySelector("[contenteditable]").addEventListener("input", () => { window.__registro.inputs++; });
     const atual = document.getElementById("main") || document.getElementById("vazio");
     atual.replaceWith(main);
+    document.getElementById("dados-contato")?.remove();
+    ativa = chave;
   }
+
+  // Clicar no nome no topo: abre "Dados do contato" (fora do #main) com o número.
+  window.__abrirDadosDoContato = (chave) => {
+    const c = CONVERSAS[chave];
+    const sec = document.createElement("section");
+    sec.id = "dados-contato";
+    sec.style.cssText = "width:300px;background:#fff;padding:16px";
+    sec.innerHTML = '<div><span dir="auto" class="nome"></span></div><div><span class="copyable-text"><span dir="auto" class="tel"></span></span></div>';
+    sec.querySelector(".nome").textContent = c.titulo;
+    sec.querySelector(".tel").textContent = c.telefoneDadosDoContato;
+    document.querySelector(".app-wrapper").append(sec);
+  };
 
   // Nova mensagem na conversa aberta (mesmo telefone): não deve recarregar o painel.
   window.__novaMensagem = (chave, texto) => {

@@ -339,6 +339,41 @@ async function main() {
     assert.match(await P(".valor").textContent(), /4\.800/);
   });
 
+  await teste("contato com LID: número vem da ponte (módulos internos do WhatsApp)", async () => {
+    await abrirConversa("lidPonte");
+    await esperarAte(() => painelCalls().at(-1).query.telefone === "5562977771234", "painel pela ponte");
+  });
+
+  await teste("contato com LID sem ponte: número da tela Dados do contato", async () => {
+    const antes = painelCalls().length;
+    await abrirConversa("lidDados");
+    await P('[data-secao="sem-telefone"]').waitFor();
+    assert.match(await P('[data-secao="sem-telefone"] .secao-titulo').textContent(), /Bia Dados/);
+    assert.equal(painelCalls().length, antes, "sem número não chama a API");
+    await page.evaluate(() => window.__abrirDadosDoContato("lidDados"));
+    await esperarAte(() => painelCalls().at(-1).query.telefone === "5562966665555", "painel pelos dados do contato");
+  });
+
+  await teste("contato com LID: número digitado no painel", async () => {
+    await abrirConversa("lidManual");
+    await P('[data-secao="sem-telefone"]').waitFor();
+    await page.emulateMedia({ colorScheme: "light" });
+    await page.screenshot({ path: path.join(CAPTURAS, "sem-telefone.png") });
+    await P('input[name="telefoneDigitado"]').fill("62 9555");
+    await P('[data-secao="sem-telefone"] button[type="submit"]').click();
+    await P('[data-secao="sem-telefone"] .aviso-erro').waitFor();
+    await P('input[name="telefoneDigitado"]').fill("(62) 95555-4444");
+    await P('[data-secao="sem-telefone"] button[type="submit"]').click();
+    await esperarAte(() => painelCalls().at(-1).query.telefone === "5562955554444", "painel pelo número digitado");
+    // volta para a conversa: o número digitado continua valendo nesta aba
+    await abrirConversa("maria");
+    await esperarAte(() => painelCalls().at(-1).query.telefone === "5562999998888", "maria");
+    await abrirConversa("lidManual");
+    await esperarAte(() => painelCalls().at(-1).query.telefone === "5562955554444", "lidManual de novo");
+    await abrirConversa("maria");
+    await P(".lead-nome").waitFor();
+  });
+
   await teste("sem cadastro: formulário com nome do cabeçalho cria lead (POST /oportunidades)", async () => {
     await abrirConversa("joao");
     await P(".sem-lead").waitFor();

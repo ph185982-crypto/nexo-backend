@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Avanteza no WhatsApp",
   "short_name": "Avanteza",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Mostra no WhatsApp Web a etapa do funil, as tarefas e os modelos do contato da conversa aberta.",
   "minimum_chrome_version": "116",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAwvgjk5jY21lWP1DTT3NOKVfRyTkpOcfOSrneieeH+kmAARF2za5lAlHxp7QD8thM5hsd+y9vq/afzPXLlckD0hW58hhnUDtPsLhBxSxok/oAt7rFPT/MtGh0SV4axRrsu7wcS4jJgMZOZwcbfcn02kRH+DttHF9jz0hL6rYxssq1obFYr4zjE8JjMCPbgPavvj3cRDKSfJOSvyHNyQw1RUWt7K15XacQlnyO92B6AwXXlumsdfTL9TI0COTuIprWq4gjXmPddwbyFv6qMv8lLW8tY7iUZbwqMbliIZxpARfb5WRnITtd3hJlGCfYV+hEwfBh687LX5h5HDFjvIeqMwIDAQAB",
@@ -17,12 +17,29 @@
   },
   "content_scripts": [
     {
-      "matches": ["https://web.whatsapp.com/*"],
-      "js": ["whatsapp-dom.js", "content.js"],
+      "matches": [
+        "https://web.whatsapp.com/*"
+      ],
+      "js": [
+        "whatsapp-ponte.js"
+      ],
+      "run_at": "document_idle",
+      "world": "MAIN"
+    },
+    {
+      "matches": [
+        "https://web.whatsapp.com/*"
+      ],
+      "js": [
+        "whatsapp-dom.js",
+        "content.js"
+      ],
       "run_at": "document_idle"
     }
   ],
-  "permissions": ["storage"],
+  "permissions": [
+    "storage"
+  ],
   "host_permissions": [
     "https://app.avanteza.com.br/*",
     "https://nexo-vendedoria.vercel.app/*",

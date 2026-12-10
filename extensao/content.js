@@ -52,6 +52,7 @@
       modelosExpandidos: new Set(),
       novoNome: null,
       novaEmpresa: "",
+      telefoneDigitado: "",
     };
   }
 
@@ -309,8 +310,13 @@
 
   function aoMudarConversa(c) {
     const mudouTelefone = c.telefone !== est.conversa.telefone || c.tipo !== est.conversa.tipo;
+    const mudouConversa = c.chave !== est.conversa.chave;
     est.conversa = c;
-    if (!mudouTelefone) return;
+    if (!mudouTelefone) {
+      // outra conversa ainda sem número: limpa o campo de digitar o número
+      if (mudouConversa && !c.telefone) { est.ui = novaUi(); render(); }
+      return;
+    }
     seqPainel++; // descarta respostas da conversa anterior
     est.painel = null;
     est.erro = null;
@@ -387,7 +393,7 @@
       class: "aba",
       attrs: { type: "button", "aria-label": "Abrir painel Avanteza", title: "Abrir painel Avanteza" },
       on: { click: () => alternarRecolhido(false) },
-    }, marca(26), h("span", { class: "aba-texto", text: "Avanteza" }), icone("expandir", 16));
+    }, marca(22));
   }
 
   function botaoIcone(nomeIcone, rotulo, aoClicar, extra = {}) {
@@ -439,7 +445,7 @@
     const c = est.conversa;
     if (c.tipo === "nenhuma") return vazio("Abra uma conversa", "Escolha um contato à esquerda para ver a etapa do funil, as tarefas e os modelos.");
     if (c.tipo === "grupo") return vazio("Conversa em grupo: abra a conversa individual", "O painel funciona com um contato por vez.");
-    if (!c.telefone) return vazio("Não achei o telefone desta conversa", "Role a conversa até aparecer uma mensagem, ou abra pelo número do contato.");
+    if (!c.telefone) return renderSemTelefone(c);
     if (est.carregando && !est.painel) return esqueleto();
     if (est.erro) {
       return h("div", { class: "cartao estado-erro" },
@@ -462,6 +468,36 @@
       renderModelos(p),
       h("p", { class: "rodape", text: "A extensão nunca envia mensagens. Você revisa e aperta enviar." }),
     ];
+  }
+
+  /** Conversa sem número visível (o WhatsApp esconde o telefone de alguns contatos). */
+  function renderSemTelefone(c) {
+    const ui = est.ui;
+    const buscar = (ev) => {
+      ev.preventDefault();
+      let d = String(ui.telefoneDigitado || "").replace(/\D/g, "");
+      if (d.length === 10 || d.length === 11) d = "55" + d;
+      if (d.length < 12 || d.length > 15 || !W.definirTelefoneDaConversa(c.chave, d)) {
+        ui.avisos.semTelefone = { tipo: "erro", texto: "Digite o número com DDD, por exemplo 62 99999-8888." };
+        render();
+      }
+    };
+    return h("form", { class: "cartao sem-lead", on: { submit: buscar }, attrs: { novalidate: "", "data-secao": "sem-telefone" } },
+      h("h2", { class: "secao-titulo" }, icone("usuario", 15), h("span", { text: c.nome ? `Qual é o número de ${c.nome}?` : "Qual é o número deste contato?" })),
+      h("p", { class: "texto-2", text: "O WhatsApp não mostra o número desta conversa. Clique no nome do contato no topo da conversa: quando os dados do contato abrirem, o painel pega o número sozinho. Ou digite abaixo." }),
+      aviso("semTelefone"),
+      h("label", { class: "campo" },
+        h("span", { class: "rotulo", text: "Número com DDD" }),
+        h("input", {
+          class: "entrada",
+          type: "tel",
+          attrs: { placeholder: "62 99999-8888", autocomplete: "off", inputmode: "tel", "data-chave": "telefoneDigitado", name: "telefoneDigitado" },
+          value: ui.telefoneDigitado,
+          on: { input: (e) => { ui.telefoneDigitado = e.target.value; } },
+        }),
+      ),
+      h("button", { class: "btn btn-primario btn-largo", attrs: { type: "submit" }, text: "Buscar no Comercial" }),
+    );
   }
 
   function vazio(titulo, texto) {
@@ -1346,12 +1382,12 @@ textarea.entrada { min-height: 70px; resize: vertical; white-space: pre-wrap; }
 /* aba recolhida */
 .aba {
   all: unset; box-sizing: border-box; position: fixed; right: 0; top: 50%; transform: translateY(-50%);
-  display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 10px 6px; width: 40px;
-  background: #0B1B33; color: #F5F0E6; border-radius: 16px 0 0 16px; cursor: pointer;
+  display: grid; place-items: center; width: 30px; height: 36px; padding: 0 0 0 2px;
+  background: #0B1B33; color: #F5F0E6; border-radius: 12px 0 0 12px; cursor: pointer; opacity: .85;
   box-shadow: -6px 6px 22px -10px rgba(11, 27, 51, 0.6); font-family: "Plus Jakarta Sans", system-ui, sans-serif;
 }
+.aba:hover { opacity: 1; width: 34px; }
 .aba svg:first-child { border-radius: 6px; outline: 1px solid rgba(245, 240, 230, 0.25); }
-.aba-texto { writing-mode: vertical-rl; transform: rotate(180deg); font-weight: 700; font-size: 12px; letter-spacing: .04em; }
 
 /* toasts */
 .toasts { position: fixed; right: 12px; bottom: 14px; width: ${LARGURA - 24}px; display: flex; flex-direction: column; gap: 8px; z-index: 10; pointer-events: none;

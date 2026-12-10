@@ -18,10 +18,63 @@
     cabecalho: "header",                           // cabeçalho da conversa (dentro de #main)
     tituloCabecalho: "span[dir='auto'][title], span[title], [data-testid='conversation-info-header-chat-title']",
     caixaDeTexto: "footer div[contenteditable='true']", // caixa de digitação (dentro de #main)
+    listaDeConversas: "#pane-side, #side",          // lista de conversas à esquerda (ignorada ao procurar o número)
   };
 
-  const RE_INDIVIDUAL = /(?:^|[_\s])(\d{8,15})@c\.us(?:_|$)/;
+  const RE_INDIVIDUAL = /(?:^|[_\s])(\d{8,15})@(?:c\.us|s\.whatsapp\.net)(?:_|$)/;
+  const RE_LID = /(?:^|[_\s])(\d{6,20})@lid(?:_|$)/;
   const RE_GRUPO = /@g\.us/;
+  // Telefone visível na tela "Dados do contato" (ao clicar no nome no topo da conversa).
+  const RE_TELEFONE_VISIVEL = /^\+\d[\d\s().-]{7,20}$/;
+
+  // ---------------------------------------------------------------- ponte (whatsapp-ponte.js)
+  // Desde 2025 o WhatsApp esconde o telefone (LID) no HTML; a ponte lê o número da conversa
+  // aberta nos módulos internos do WhatsApp e avisa por evento. Só memória, nada salvo.
+  let ponte = null; // { id, telefone, grupo, nome }
+  const ouvintesPonte = new Set();
+  document.addEventListener("avanteza:ponte", (e) => {
+    try {
+      const d = JSON.parse(typeof e.detail === "string" ? e.detail : "null");
+      ponte = d && typeof d === "object" ? d : null;
+    } catch {
+      ponte = null;
+    }
+    ouvintesPonte.forEach((f) => { try { f(); } catch { /* segue */ } });
+  });
+  document.dispatchEvent(new CustomEvent("avanteza:pedir"));
+
+  // Números achados nos dados do contato ou digitados no painel, por conversa (só memória da aba).
+  const telefonesDaSessao = new Map();
+
+  function normalizarNome(t) {
+    return String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim().toLowerCase();
+  }
+
+  /** A ponte fala da mesma conversa que está na tela? (evita o número da conversa anterior) */
+  function ponteCombina(titulo) {
+    if (!ponte || !ponte.id) return false;
+    if (!titulo || !ponte.nome) return true;
+    const a = normalizarNome(titulo);
+    const b = normalizarNome(ponte.nome);
+    if (a === b) return true;
+    if (pareceTelefone(titulo) && ponte.telefone) return soDigitos(titulo).endsWith(ponte.telefone.slice(-8));
+    return false;
+  }
+
+  /** Procura um "+55 62 99999-8888" na tela de dados do contato (fora da conversa e da lista). */
+  function telefoneNosDadosDoContato() {
+    const app = document.querySelector(SELETORES.app) || document.body;
+    const spans = app.querySelectorAll("span");
+    for (const el of spans) {
+      if (el.childElementCount > 0) continue;
+      if (el.closest(SELETORES.conversa) || el.closest(SELETORES.listaDeConversas)) continue;
+      const t = (el.textContent || "").trim();
+      if (t.length > 24 || !RE_TELEFONE_VISIVEL.test(t)) continue;
+      const d = soDigitos(t);
+      if (d.length >= 10 && d.length <= 15) return d;
+    }
+    return null;
+  }
 
   function soDigitos(t) {
     return String(t || "").replace(/\D/g, "");
@@ -52,34 +105,68 @@
 
   /**
    * Situação da conversa aberta.
-   * @returns {{ tipo: "nenhuma"|"grupo"|"individual"|"desconhecido", telefone: string|null, nome: string|null }}
+   * Ordem: data-id com telefone → ponte (módulos do WhatsApp) → cabeçalho → dados do contato
+   * abertos → número digitado no painel. `chave` identifica a conversa mesmo sem telefone.
+   * @returns {{ tipo: "nenhuma"|"grupo"|"individual"|"desconhecido", telefone: string|null, nome: string|null, chave: string|null }}
    */
   function getConversaAtual() {
     const main = conversaAberta();
-    if (!main) return { tipo: "nenhuma", telefone: null, nome: null };
+    if (!main) return { tipo: "nenhuma", telefone: null, nome: null, chave: null };
 
     const { titulo, outros } = textosDoCabecalho(main);
     const nome = titulo && !pareceTelefone(titulo) ? titulo : null;
+    const combina = ponteCombina(titulo);
 
-    // (a) data-id das linhas de mensagem: "<true|false>_<digitos>@c.us_<id>".
-    //     Em grupo o id da conversa termina em @g.us (e o participante vem depois).
+    // (a) data-id das linhas de mensagem: "<true|false>_<digitos>@c.us_<id>" (ou @lid / @g.us).
     const linhas = main.querySelectorAll(SELETORES.linhasComId);
+    let lid = null;
     for (const el of linhas) {
       const dataId = el.getAttribute("data-id") || "";
-      if (RE_GRUPO.test(dataId)) return { tipo: "grupo", telefone: null, nome };
+      if (RE_GRUPO.test(dataId)) return { tipo: "grupo", telefone: null, nome, chave: "grupo:" + (titulo || "") };
     }
     for (const el of linhas) {
-      const m = RE_INDIVIDUAL.exec(el.getAttribute("data-id") || "");
-      if (m) return { tipo: "individual", telefone: m[1], nome };
+      const dataId = el.getAttribute("data-id") || "";
+      const m = RE_INDIVIDUAL.exec(dataId);
+      if (m) return { tipo: "individual", telefone: m[1], nome, chave: m[1] };
+      if (!lid) {
+        const l = RE_LID.exec(dataId);
+        if (l) lid = l[1];
+      }
     }
 
-    // (b) cabeçalho: título (contato não salvo) ou subtítulo com cara de telefone.
-    if (titulo && pareceTelefone(titulo)) return { tipo: "individual", telefone: soDigitos(titulo), nome: null };
+    // (b) ponte: o próprio WhatsApp diz qual é a conversa e o número.
+    if (combina && ponte.grupo) return { tipo: "grupo", telefone: null, nome, chave: ponte.id };
+    if (combina && ponte.telefone) return { tipo: "individual", telefone: ponte.telefone, nome, chave: ponte.id };
+
+    const chave = (combina && ponte.id) || (lid ? lid + "@lid" : null) || (titulo ? "t:" + titulo : null);
+
+    // (c) cabeçalho: título (contato não salvo) ou subtítulo com cara de telefone.
+    if (titulo && pareceTelefone(titulo)) return { tipo: "individual", telefone: soDigitos(titulo), nome: null, chave };
     for (const t of outros) {
-      if (pareceTelefone(t)) return { tipo: "individual", telefone: soDigitos(t), nome };
+      if (pareceTelefone(t)) return { tipo: "individual", telefone: soDigitos(t), nome, chave };
     }
-    return { tipo: "desconhecido", telefone: null, nome };
+
+    // (d) já achado/digitado nesta sessão para esta conversa.
+    if (chave && telefonesDaSessao.has(chave)) return { tipo: "individual", telefone: telefonesDaSessao.get(chave), nome, chave };
+
+    // (e) tela "Dados do contato" aberta (clicar no nome no topo mostra o número).
+    const doContato = telefoneNosDadosDoContato();
+    if (doContato) {
+      if (chave) telefonesDaSessao.set(chave, doContato);
+      return { tipo: "individual", telefone: doContato, nome, chave };
+    }
+    return { tipo: "desconhecido", telefone: null, nome, chave };
   }
+
+  /** Usa o número digitado no painel para a conversa aberta (só memória desta aba). */
+  function definirTelefoneDaConversa(chave, telefone) {
+    const d = soDigitos(telefone);
+    if (!chave || d.length < 10 || d.length > 15) return false;
+    telefonesDaSessao.set(chave, d);
+    forcarVerificacao.forEach((f) => f());
+    return true;
+  }
+  const forcarVerificacao = new Set();
 
   /** Telefone (só dígitos) da conversa individual aberta; null em grupo, sem conversa ou se não achou. */
   function getTelefoneConversaAtual() {
@@ -104,7 +191,7 @@
     const verificar = () => {
       agendado = null;
       const c = getConversaAtual();
-      const chave = `${c.tipo}:${c.telefone || ""}`;
+      const chave = `${c.tipo}:${c.telefone || ""}:${c.chave || ""}`;
       if (chave === chaveAnterior) return;
       chaveAnterior = chave;
       aoMudar(c);
@@ -112,10 +199,15 @@
     const obs = new MutationObserver(() => {
       if (agendado === null) agendado = setTimeout(verificar, intervaloMs);
     });
-    obs.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-id", "title"] });
+    obs.observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["data-id", "title"] });
+    const agora = () => { if (agendado === null) agendado = setTimeout(verificar, 0); };
+    ouvintesPonte.add(agora);
+    forcarVerificacao.add(agora);
     verificar();
     return () => {
       obs.disconnect();
+      ouvintesPonte.delete(agora);
+      forcarVerificacao.delete(agora);
       if (agendado !== null) clearTimeout(agendado);
     };
   }
@@ -196,6 +288,7 @@
     getConversaAtual,
     getTelefoneConversaAtual,
     getNomeConversaAtual,
+    definirTelefoneDaConversa,
     observarTrocaDeConversa,
     cssEspacoParaPainel,
     inserirTextoNaCaixa,
