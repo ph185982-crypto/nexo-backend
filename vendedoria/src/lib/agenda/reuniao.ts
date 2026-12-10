@@ -11,7 +11,7 @@ import {
 
 // Ocupados = Google do próprio Vendedor IA (se conectado) + Google do dono na Central (agenda integrada; null/[] se a
 // Central não responder em 4 s ou não estiver configurada) + o que já está marcado aqui.
-async function ocupadosDaOrg(organizationId: string, agora: Date): Promise<Intervalo[]> {
+export async function ocupadosDaOrg(organizationId: string, agora: Date): Promise<Intervalo[]> {
   const fim = new Date(agora.getTime() + 15 * 86_400_000);
   const [google, central, locais] = await Promise.all([
     buscarOcupados(agora, fim).catch(() => null),

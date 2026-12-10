@@ -36,6 +36,7 @@ model User {
   comContaGoogle    ComContaGoogle?
   comCartoesEntrega ComEntregaCartao[]
   comCompromissos   CalendarEvent[]    @relation("ComCompromissoResponsavel")
+  tokensExtensao    TokenExtensao[]
 }
 
 model Account {
@@ -432,6 +433,8 @@ model LeadActivity {
   type        String   // NOTE | CALL | EMAIL | MEETING | STATUS_CHANGE | TAG_ADDED
   description String   @db.Text
   createdBy   String?
+  // Quem originou a anotação/alteração fora da tela (ex.: "extensao" = extensão do WhatsApp). Nulo = tela/IA.
+  origem      String?
   createdAt   DateTime @default(now())
 }
 
@@ -1373,6 +1376,22 @@ model ApiKey {
   createdAt   DateTime  @default(now())
 
   @@index([revogadaEm])
+}
+
+// Token pessoal da extensão "Avanteza no WhatsApp" (10/12/2026). Só o hash sha256 fica aqui; o texto do token
+// aparece uma vez na tela de Configurações. Revogar = revogadoEm preenchido (a extensão volta para o login).
+model TokenExtensao {
+  id          String    @id @default(cuid())
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  nome        String
+  prefixo     String
+  hash        String    @unique
+  ultimoUsoEm DateTime?
+  revogadoEm  DateTime?
+  criadoEm    DateTime  @default(now())
+
+  @@index([userId])
 }
 
 model OfertaGerada {
