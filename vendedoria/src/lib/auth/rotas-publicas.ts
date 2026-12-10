@@ -36,6 +36,7 @@ export const PREFIXOS_PUBLICOS = [
   "/api/admin/migrate-from-render",
   "/api/admin/deescalate-all",
   "/api/comercial/publico/propostas/", // proposta pública do Comercial: o token de 32 caracteres é a credencial (só leitura e resposta)
+  "/api/ext/",                  // extensão do WhatsApp: a rota confere o token pessoal (Bearer avz_ext_…, hash, revogável); CORS só para a extensão
 ] as const;
 
 /** Páginas públicas fora de /api (o resto de /comercial e /crm exige login). Prefixo exato. */

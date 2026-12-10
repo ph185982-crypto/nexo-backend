@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>WhatsApp (página falsa de teste)</title>
+<style>
+  html, body { margin: 0; height: 100%; font-family: system-ui, sans-serif; background: #eae6df; color: #111b21; }
+  #app { position: absolute; inset: 0 auto 0 0; width: 100%; height: 100%; overflow: hidden; }
+  .app-wrapper { display: flex; height: 100%; }
+  #side { width: 30%; min-width: 260px; max-width: 420px; background: #fff; border-right: 1px solid #d1d7db; overflow: auto; }
+  #side header { height: 59px; background: #f0f2f5; display: flex; align-items: center; padding: 0 16px; font-weight: 600; }
+  .chat-item { padding: 14px 16px; border-bottom: 1px solid #f0f2f5; cursor: pointer; }
+  .chat-item:hover { background: #f5f6f6; }
+  .chat-item small { display: block; color: #667781; }
+  #vazio { flex: 1; display: grid; place-items: center; color: #667781; background: #f0f2f5; }
+  #main { flex: 1; display: flex; flex-direction: column; min-width: 0; background: #efeae2; }
+  #main header { height: 59px; flex: none; background: #f0f2f5; display: flex; align-items: center; gap: 12px; padding: 0 16px; border-left: 1px solid #d1d7db; }
+  #main header .avatar { width: 40px; height: 40px; border-radius: 50%; background: #dfe5e7; }
+  #main header .info { display: flex; flex-direction: column; min-width: 0; }
+  #main header .sub { font-size: 13px; color: #667781; }
+  #main header .icones { margin-left: auto; display: flex; gap: 18px; color: #54656f; }
+  .msgs { flex: 1; overflow: auto; padding: 20px 6%; display: flex; flex-direction: column; gap: 6px; }
+  .msg { max-width: 65%; padding: 6px 10px; border-radius: 8px; background: #fff; box-shadow: 0 1px .5px rgba(0,0,0,.13); }
+  .msg.out { align-self: flex-end; background: #d9fdd3; }
+  #main footer { flex: none; display: flex; align-items: flex-end; gap: 10px; padding: 10px 16px; background: #f0f2f5; }
+  #main footer [contenteditable] { flex: 1; min-height: 22px; max-height: 120px; overflow: auto; background: #fff; border-radius: 8px; padding: 9px 12px; outline: none; white-space: pre-wrap; }
+  #main footer button { border: 0; background: #00a884; color: #fff; border-radius: 50%; width: 42px; height: 42px; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="app-wrapper">
+    <div id="side">
+      <header>Conversas</header>
+      <div id="lista"></div>
+    </div>
+    <div id="vazio">Abra uma conversa</div>
+  </div>
+</div>
+<script>
+  // Imita o essencial do WhatsApp Web: #main é substituído ao trocar de conversa,
+  // linhas com data-id "<true|false>_<id>@c.us_<msg>", cabeçalho e caixa contenteditable.
+  window.__registro = { cliquesEnviar: 0, teclas: [], inputs: 0 };
+  ["keydown", "keypress", "keyup"].forEach((tipo) =>
+    document.addEventListener(tipo, (e) => window.__registro.teclas.push({ tipo, key: e.key }), true));
+
+  const CONVERSAS = {
+    maria: { titulo: "Maria Souza", sub: "online", id: "5562999998888@c.us", msgs: ["Oi! Vi o anúncio.", "Quero saber da consultoria"] },
+    carla: { titulo: "Carla Mendes", sub: "visto por último hoje", id: "5562988881111@c.us", msgs: ["Bom dia", "Pode ser amanhã?"] },
+    joao: { titulo: "João Pereira", sub: "", id: "5511988887777@c.us", msgs: ["Olá, quero saber preços"] },
+    grupo: { titulo: "Lojistas Goiânia", sub: "Ana, Bruno, você", id: "120363025246125486@g.us", participante: "5562977776666@c.us", msgs: ["Bom dia, grupo"] },
+    numero: { titulo: "+55 62 98888-7777", sub: "", id: null, msgs: [] },
+  };
+
+  const lista = document.getElementById("lista");
+  for (const [chave, c] of Object.entries(CONVERSAS)) {
+    const item = document.createElement("div");
+    item.className = "chat-item";
+    item.dataset.conversa = chave;
+    item.textContent = c.titulo;
+    const s = document.createElement("small");
+    s.textContent = c.msgs[c.msgs.length - 1] || "";
+    item.append(s);
+    item.addEventListener("click", () => abrir(chave));
+    lista.append(item);
+  }
+
+  let seq = 0;
+  function linha(c, texto, saida) {
+    const div = document.createElement("div");
+    const msgId = "3EB0" + (++seq).toString(16).toUpperCase().padStart(16, "0");
+    div.setAttribute("data-id", c.id ? `${saida}_${c.id}_${msgId}${c.participante ? "_" + c.participante : ""}` : msgId);
+    div.setAttribute("role", "row");
+    div.className = "msg" + (saida ? " out" : "");
+    div.textContent = texto;
+    return div;
+  }
+
+  function abrir(chave) {
+    const c = CONVERSAS[chave];
+    const main = document.createElement("div");
+    main.id = "main";
+    main.innerHTML = `
+      <header>
+        <div class="avatar"></div>
+        <div class="info"><span dir="auto" class="titulo"></span><span class="sub"></span></div>
+        <div class="icones"><span>🔍</span><span>⋮</span></div>
+      </header>
+      <div class="msgs" role="application"></div>
+      <footer>
+        <div contenteditable="true" role="textbox" title="Digite uma mensagem" data-tab="10" aria-label="Digite uma mensagem"></div>
+        <button type="button" aria-label="Enviar" data-testid="send">➤</button>
+      </footer>`;
+    const titulo = main.querySelector(".titulo");
+    titulo.textContent = c.titulo;
+    titulo.setAttribute("title", c.titulo);
+    main.querySelector(".sub").textContent = c.sub;
+    const msgs = main.querySelector(".msgs");
+    c.msgs.forEach((m, i) => msgs.append(linha(c, m, i % 2 === 1)));
+    main.querySelector("footer button").addEventListener("click", () => { window.__registro.cliquesEnviar++; });
+    main.querySelector("[contenteditable]").addEventListener("input", () => { window.__registro.inputs++; });
+    const atual = document.getElementById("main") || document.getElementById("vazio");
+    atual.replaceWith(main);
+  }
+
+  // Nova mensagem na conversa aberta (mesmo telefone): não deve recarregar o painel.
+  window.__novaMensagem = (chave, texto) => {
+    document.querySelector("#main .msgs").append(linha(CONVERSAS[chave], texto, false));
+  };
+  window.__abrir = abrir;
+  window.__textoDaCaixa = () => document.querySelector("#main footer [contenteditable]")?.innerText ?? null;
+</script>
+</body>
+</html>

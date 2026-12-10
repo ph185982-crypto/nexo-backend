@@ -1,6 +1,7 @@
 vendedoria/
 crm/
 crm-redirecionamentos/
+extensao/
 node_modules/
 .git/
 scrapers/

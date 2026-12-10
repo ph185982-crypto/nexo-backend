@@ -5,7 +5,7 @@ import { useQuery, useMutation, gql } from "@apollo/client";
 import {
   Settings, Phone, Bot, Plus, Save, Eye, EyeOff,
   CheckCircle2, XCircle, Loader2, RefreshCw, Wifi, WifiOff,
-  Building2, Key, MessageSquare, Zap, Calendar, Unplug, Plug, Wrench } from "lucide-react";
+  Building2, Key, MessageSquare, MessageCircle, Zap, Calendar, Unplug, Plug, Wrench } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -17,6 +17,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Switch } from "@/components/ui/switch";
 import { ApiKeysTab } from "@/components/settings/ApiKeysTab";
 import { ManutencaoTab } from "@/components/settings/ManutencaoTab";
+import { ExtensaoTab } from "@/components/settings/ExtensaoTab";
 import { cn } from "@/lib/utils";
 import { apiUrl } from "@/lib/api-url";
 
@@ -929,7 +930,7 @@ export default function SettingsPage() {
               espremendo cada aba a ~50px, a ponto de "API" sumir no meio do
               texto cortado das vizinhas. Aqui cada aba mantém tamanho legível
               e o usuário arrasta para o lado pra ver as demais. */}
-          <TabsList className="flex w-full justify-start gap-1 overflow-x-auto scrollbar-hide md:grid md:grid-cols-8">
+          <TabsList className="flex w-full justify-start gap-1 overflow-x-auto scrollbar-hide md:grid md:grid-cols-9">
             <TabsTrigger value="whatsapp" className="gap-1.5 text-xs shrink-0">
               <Phone className="w-3.5 h-3.5" />
               WhatsApp
@@ -953,6 +954,10 @@ export default function SettingsPage() {
             <TabsTrigger value="api" className="gap-1.5 text-xs shrink-0">
               <Plug className="w-3.5 h-3.5" />
               API / Claude
+            </TabsTrigger>
+            <TabsTrigger value="extensao" className="gap-1.5 text-xs shrink-0">
+              <MessageCircle className="w-3.5 h-3.5" />
+              Extensão
             </TabsTrigger>
             <TabsTrigger value="security" className="gap-1.5 text-xs shrink-0">
               <Key className="w-3.5 h-3.5" />
@@ -982,6 +987,9 @@ export default function SettingsPage() {
             </TabsContent>
             <TabsContent value="api">
               <ApiKeysTab />
+            </TabsContent>
+            <TabsContent value="extensao">
+              <ExtensaoTab />
             </TabsContent>
             <TabsContent value="security">
               <SecurityTab />
