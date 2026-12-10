@@ -50,6 +50,8 @@ const config: Config = {
         destructive: {
           DEFAULT: "hsl(var(--destructive))",
           foreground: "hsl(var(--destructive-foreground))",
+          // Vermelho legível como texto/ícone sobre o vidro (AA nos dois temas, conferido em tests/marca.test.ts).
+          texto: "hsl(var(--destructive-texto))",
         },
         border: "hsl(var(--border))",
         input: "hsl(var(--input))",

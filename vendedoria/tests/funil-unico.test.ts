@@ -23,7 +23,7 @@ const PRODUCAO: Array<[string, string]> = [
 const colunas = PRODUCAO.map(([name, type], i) => ({ id: `c${i}`, name, type }));
 
 test("etapas: ordem e agrupamento das colunas de produção", () => {
-  assert.deepEqual(ETAPAS_FUNIL.map((e) => e.nome), ["Leads", "1ª tentativa", "2ª tentativa", "3ª tentativa", "Qualificação", "Reunião", "Proposta e negociação", "Contrato", "Ganho", "Perdido"]);
+  assert.deepEqual(ETAPAS_FUNIL.map((e) => e.nome), ["Leads", "1ª tentativa", "2ª tentativa", "3ª tentativa", "Qualificação", "Consultoria", "Proposta e negociação", "Contrato", "Ganho", "Perdido"]);
   const grupo = Object.fromEntries(PRODUCAO.map(([name, type]) => [name, etapaDaColuna({ name, type })]));
   assert.deepEqual(grupo, {
     "Novos": "leads", "1º Contato": "tentativa1", "2º Contato": "tentativa2", "3º Contato": "tentativa3",

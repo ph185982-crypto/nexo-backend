@@ -179,3 +179,28 @@ export async function consultoriaNaCentral(p: PedidoConsultoria, o: OpcoesCentra
     return null;
   }
 }
+
+// ─── Gasto dos anúncios da Avanteza (custo por consultoria no funil) ────────────────────────────────────────────────
+// GET {CENTRAL_URL}/api/marketing/gasto?de=AAAA-MM-DD&ate=AAAA-MM-DD → { total, anuncios: [{ ad_id, nome, gasto }] }.
+// Mesma chave AVANTEZA_CAPTURE_KEY. Falha devolve null: o funil mostra "—" no custo e segue.
+const gastoSchema = z.object({
+  de: z.string(), ate: z.string(), total: z.number(),
+  anuncios: z.array(z.object({ ad_id: z.string(), nome: z.string().nullable().optional(), campanha: z.string().nullable().optional(), gasto: z.number() })).max(5000),
+  atualizadoEm: z.string().nullable().optional(),
+});
+export type GastoCentral = z.infer<typeof gastoSchema>;
+
+export async function gastoNaCentral(de: string, ate: string, o: OpcoesCentral = opcoesDoAmbiente()): Promise<GastoCentral | null> {
+  if (!o.chave) return null;
+  const base = (o.baseUrl || CENTRAL_URL_PADRAO).replace(/\/+$/, "");
+  try {
+    const res = await (o.fetchImpl ?? fetch)(`${base}/api/marketing/gasto?${new URLSearchParams({ de, ate })}`, {
+      headers: { Authorization: `Bearer ${o.chave}`, Accept: "application/json" }, signal: AbortSignal.timeout(o.timeoutMs ?? 5_000), cache: "no-store",
+    });
+    if (!res.ok) return null;
+    const v = gastoSchema.safeParse(await res.json().catch(() => null));
+    return v.success ? v.data : null;
+  } catch {
+    return null;
+  }
+}
