@@ -314,3 +314,28 @@ test("Goiânia não aparece na conversa: só na resposta para quem pergunta de o
     assert.match(linhas[1], /^- Citar Goiânia ou outra cidade sem a pessoa perguntar/);
   }
 });
+
+test("caso Marlene (26/12): depois de encerrar, a despedida não se repete e a conversa pode ser retomada", () => {
+  const r = simular("Marlene — morno", [
+    { lead: "Como que é" },
+    { lead: "Loja física", llm: llm([]) },
+    { lead: "Não", llm: llm([]) },
+    { lead: "Ainda não", llm: llm(["Sem problema!"]) },
+    { lead: "Como funciona?", llm: llm(["A gente estrutura e opera sua loja nos marketplaces junto com você."]) },
+    { lead: "Abri, agora tenho CNPJ", llm: llm([]) },
+  ]);
+  assert.deepEqual(r.acoes, ["abertura", "perguntar", "morno", "ja_encerrado", "ja_encerrado", "perguntar"]);
+  assert.equal(r.todasDaJulia.filter((t) => /precisa de CNPJ ativo/.test(t)).length, 1);
+  assert.ok(!r.todasDaJulia.includes("Sem problema!"), "sem pergunta, fica em silêncio");
+  assert.ok(r.todasDaJulia.some((t) => /estrutura e opera/.test(t)), "pergunta é respondida");
+  assert.equal(r.sessao.cnpj, "tem");
+  assert.equal(r.sessao.status, "em_qualificacao");
+});
+
+test("depois da rota FORA também não repete a despedida; quem tem loja volta para o roteiro", () => {
+  const r = simular("Fora", [
+    { lead: "Estou começando agora" }, { lead: "Não", llm: llm([]) },
+    { lead: "Mas eu quero começar uma do zero", llm: llm([]) }, { lead: "Na verdade tenho uma loja física", llm: llm([]) },
+  ]);
+  assert.deepEqual(r.acoes, ["abertura", "fora", "ja_encerrado", "perguntar"]);
+});

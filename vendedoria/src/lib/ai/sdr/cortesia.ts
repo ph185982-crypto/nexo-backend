@@ -10,6 +10,7 @@ const PALAVRAS = new Set([
   "ok", "okay", "blz", "beleza", "certo", "combinado", "fechado", "valeu", "vlw", "show", "top", "perfeito", "otimo",
   "obrigado", "obrigada", "obg", "brigado", "brigada", "muito", "tmj", "tchau", "ate", "logo", "amanha", "la", "entao",
   "isso", "tudo", "bem", "claro", "pode", "deixar", "anotado", "aguardo", "esperando",
+  "ta", "bom", "amem",
 ]);
 
 const semAcento = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "");

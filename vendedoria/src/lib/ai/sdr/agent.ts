@@ -674,6 +674,15 @@ async function runSdrResponse(
     return;
   }
 
+  // ── Conversa já encerrada (FORA/MORNO): responde só pergunta, sem repetir a despedida nem mexer no funil ───────
+  if (saida.acao === "ja_encerrado") {
+    const novas = filtrarRepetidas(saida.mensagens.map((t) => ({ text: aplicarPersona(t, personaAtual()), delay: 0 })), ultimasDaIA(recentMessages, 6)).map((m) => m.text);
+    await saveSdrSession(conversationId, saida.sessao).catch(() => {});
+    if (novas.length) await enviarBaloes(conversationId, p, phone, novas, incomingMessageId, sandbox);
+    console.log(`[Júlia] Já encerrado (${saida.icp}) — ${novas.length ? "respondeu a pergunta" : "sem resposta"} | conv=${conversationId}`);
+    return;
+  }
+
   // ── Nunca repete ao lead o que acabou de dizer (texto fixo repetido vira "Só pra confirmar: …") ────────
   // (compara já na persona em uso: o que está gravado na conversa saiu com aplicarPersona)
   const jaEnviadas = ultimasDaIA(recentMessages, 6);

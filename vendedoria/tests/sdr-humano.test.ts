@@ -170,3 +170,36 @@ test("lead escreve 'tá parecendo um robô' → humano assume antes de chamar a 
     await f.limpar();
   }
 });
+
+test("caso Marlene (26/12): encerrada sem CNPJ não recebe 'Só pra confirmar', não vira 'IA travou' e não mexe no funil", { skip: !temBanco, timeout: 60_000 }, async () => {
+  process.env.SDR_DEBOUNCE_MS = "0";
+  process.env.OPENAI_API_KEY = "fake-openai-key";
+  const { prisma } = await import("@/lib/prisma/client");
+  const { processSdrResponse } = await import("@/lib/ai/sdr/agent");
+  const { aplicarPersona } = await import("@/lib/ai/sdr/julia/persona");
+  const { textosMorno } = await import("@/lib/ai/sdr/julia/roteiro");
+  const f = await fixture(prisma, "79", { loja_fisica: "sim", cnpj: "nao tem", status: "morno", etapa: "encerrado_morno", icp: "MORNO", abertura: "outra", segmento: "roupas" });
+  const enviados: string[] = [];
+  const restaurar = fetchFalso(enviados, () => ({ messages: [], updateSession: {}, action: "continue" }), { n: 0 });
+  for (const [i, t] of textosMorno("Marlene").entries()) {
+    await prisma.whatsappMessage.create({ data: { content: aplicarPersona(t), type: "TEXT", role: "ASSISTANT", sentAt: new Date(Date.now() - 60_000 + i), conversationId: f.conv.id } });
+  }
+  const antes = await prisma.lead.findUnique({ where: { id: f.lead.id } });
+  try {
+    for (const [i, t] of ["Ainda não", "Vou ver isso", "Tá bom", "Amém 🙌🙏"].entries()) {
+      const id = `wamid.H79${i}${Date.now()}`;
+      await prisma.whatsappMessage.create({ data: { id, content: t, type: "TEXT", role: "USER", sentAt: new Date(Date.now() + i), conversationId: f.conv.id } });
+      await processSdrResponse(f.conv.id, t, { id: "a", aiProvider: "OPENAI", aiModel: "gpt-4o" }, id);
+    }
+    assert.deepEqual(enviados, [], "nada para o lead nem para o dono");
+    assert.equal((await prisma.whatsappConversation.findUnique({ where: { id: f.conv.id } }))?.humanTakeover, false);
+    const l = await prisma.lead.findUnique({ where: { id: f.lead.id } });
+    assert.equal(l?.status, antes?.status);
+    assert.equal(l?.kanbanColumnId, antes?.kanbanColumnId);
+    assert.equal(await prisma.ownerNotification.count({ where: { leadId: f.lead.id } }), 0);
+    assert.equal(await prisma.conversationFollowUp.count({ where: { conversationId: f.conv.id } }), 0);
+  } finally {
+    restaurar();
+    await f.limpar();
+  }
+});
