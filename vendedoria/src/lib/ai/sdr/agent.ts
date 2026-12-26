@@ -226,7 +226,7 @@ export async function notificarHandoff(
   const { sendPushToAll } = await import("@/lib/push/notificar");
   await sendPushToAll({
     title: r.whatsappOk ? "🔥 Novo lead escalado" : "🔥 Novo lead escalado — mande um 'oi' no WhatsApp do bot para receber o bastão",
-    body: bastao.split("\n").filter(Boolean).slice(0, 3).join(" · ").slice(0, 180),
+    body: bastao.replace(/\*/g, "").split("\n").filter(Boolean).slice(0, 3).join(" · ").slice(0, 180),
     url: `/crm/lead/kanban?leadId=${leadId}`,
     tag: `handoff-${leadId}`,
   }).catch((e) => console.error("[SDR] Falha ao enviar push do handoff:", e));
@@ -681,7 +681,8 @@ async function runSdrResponse(
   const jaEnviadas = ultimasDaIA(recentMessages, 6);
   const propostas = saida.mensagens.map((t) => aplicarPersona(t, personaAtual()));
   let mensagens = filtrarRepetidas(propostas.map((text) => ({ text, delay: 0 })), jaEnviadas).map((m) => m.text);
-  if (!mensagens.length && propostas.length) {
+  // (na espera do CNPJ, repetir "fico no aguardo" não é travar: só não manda de novo)
+  if (!mensagens.length && propostas.length && saida.acao !== "pedir_cnpj") {
     const ult = propostas[propostas.length - 1];
     const confirmar = `Só pra confirmar: ${ult.charAt(0).toLowerCase()}${ult.slice(1)}`;
     if (filtrarRepetidas([{ text: confirmar }], jaEnviadas).length === 0) {
@@ -699,6 +700,8 @@ async function runSdrResponse(
   // ── Efeitos no CRM ───────────────────────────────────────────────────────────────────────────────────
   const s = saida.sessao;
   switch (saida.acao) {
+    case "pedir_cnpj":
+      break; // o horário já foi escolhido: sem follow-up; se não responder, o cron confirma sem o CNPJ
     case "oferecer_horarios":
       // "Qualificados" continua sendo só de quem tem loja/estoque + CNPJ; os outros recebem os horários em Qualificação.
       if (saida.icp !== "QUALIFICADO") {

@@ -1,21 +1,23 @@
 // Motor do roteiro da Júlia — funções PURAS (sem banco, sem rede): o agente (../agent.ts) faz a entrada/saída e
 // aplica os efeitos. O modelo só ajuda a ler o que o lead disse e a escrever a reação/resposta de FAQ; quem decide
 // rota, pergunta, horário, passagem e encerramento é o código.
-import type { Slot } from "@/lib/agenda/slots";
+import { rotuloSlot, type Slot } from "@/lib/agenda/slots";
 import type { SDRSession, SDRLLMResponse } from "../types";
 import { pareceNomeDePessoa } from "../handoff-gate";
 import {
   ABERTURAS, PERGUNTA_CNPJ, PERGUNTA_FATURAMENTO, PERGUNTA_LOJA, PROIBIDO_SEMPRE, FATURAMENTO_FUTURO,
   TEXTO_FOLLOWUP_2, TEXTO_RECEBI_FOTO, TEXTO_RESPOSTA_AUTOMATICA,
+  TEXTO_CNPJ_DEPOIS, TEXTO_CNPJ_INVALIDO, TEXTO_CNPJ_LEMBRETE, TEXTO_CNPJ_PORQUE, textoPedirCnpj,
   sem, textoFollowup1, textoFollowup1Pergunta, textoFollowup1Qualificado, textosConfirmacao, textosNovosHorarios, textosQualificado,
   tipoDeAbertura, type Abertura,
 } from "./roteiro";
 import { proibidoDaPersona, type Persona } from "./persona";
 import { classificar, cnpjAtivo, lerFaixa, lojaOuEstoque, proximaPergunta, simOuNao, type Icp, type Pergunta } from "./icp";
+import { lerNumeroCnpj } from "./cnpj-lead";
 import { ehMidia, ehRespostaAutomatica, escolherSlot, extrairEmail, pediuTrocarHorario } from "./sinais";
 
 export type AcaoTurno =
-  | "abertura" | "perguntar" | "oferecer_horarios" | "marcar_ligacao"
+  | "abertura" | "perguntar" | "oferecer_horarios" | "pedir_cnpj" | "marcar_ligacao"
   | "silencio" | "auto_resposta_pausa" | "auto_resposta_parar";
 
 export interface SaidaTurno {
@@ -73,6 +75,34 @@ export function lerCnpj(mensagem: string, perguntaAnterior?: string | null): boo
   if (/(tenho|temos|tem|possuo) cnpj|cnpj (ativo|sim)|\bmei\b|\bltda\b|\beireli\b/.test(t) || mensagem.replace(/\D/g, "").length === 14) return true;
   if (perguntaAnterior === "cnpj") return simOuNao(mensagem);
   return null;
+}
+
+/** Vai mandar o CNPJ já já ("vou pegar aqui", "um minuto") ou só concordou ("ok", "claro"): espera, não confirma sem ele. */
+const VAI_MANDAR = /\b(ja (te )?(mando|passo|envio)|(vou|deixa eu|estou|to) (pegar|ver|procurar|buscar|mandar|enviar|pegando|procurando|vendo)|(um|1) (momento|minuto|minutinho|instante|segundo)|pera ?i|calma|aguarda|so um)/;
+const SO_CONCORDOU = /^(ok|okay|sim|claro|certo|beleza|blz|ta|ta bom|ta certo|pode ser|perfeito|combinado|isso|com certeza|otimo|opa)$/;
+
+/** Turno em que a IA espera o número do CNPJ. O horário já foi escolhido: qualquer saída que não seja esperar, confirma. */
+function turnoCnpj(s: SDRSession, mensagem: string, icp: Icp, respostas: string[], agora: Date): SaidaTurno | null {
+  const lido = lerNumeroCnpj(mensagem);
+  const t = sem(mensagem).replace(/[!.,;🙂👍]+/gu, " ").replace(/\s+/g, " ").trim();
+  const marcar = (iso: string): SaidaTurno => ({ acao: "marcar_ligacao", mensagens: [], sessao: { ...s, horario_reuniao: iso, horario_escolhido: undefined, ultima_pergunta: undefined }, icp, slotEscolhido: iso });
+  const esperar = (msgs: string[], insistiu = s.cnpj_insistiu): SaidaTurno => ({ acao: "pedir_cnpj", mensagens: msgs, sessao: { ...s, cnpj_pedido_em: agora.toISOString(), cnpj_insistiu: insistiu, ultima_pergunta: "cnpj_numero" }, icp });
+  if (lido && lido !== "invalido") return marcar(s.horario_escolhido!);
+  if (lido === "invalido") return s.cnpj_insistiu ? marcar(s.horario_escolhido!) : esperar([TEXTO_CNPJ_INVALIDO], true);
+  // Mudou de ideia sobre o horário: outro dos oferecidos já confirma; "outro dia/horário" volta a oferecer.
+  // Só quando fala mesmo do horário: "te mando à noite" é sobre o CNPJ, não uma troca para o horário da noite.
+  const falaDoHorario = /(\d ?(h|:)|\bas \d|horario|\bprimeiro\b|\bsegundo\b|\bo outro\b)/.test(t) && !/(mand|envi|pass[oa]|cnpj)/.test(t);
+  const outro = falaDoHorario ? escolherSlot(mensagem, s.slots_oferecidos ?? [], agora) : null;
+  if (outro && outro !== s.horario_escolhido) return marcar(outro);
+  if (!/cnpj/.test(t) && pediuTrocarHorario(mensagem) && /hor|dia|remarc|reagend|amanha|mais tarde|\d ?h\b/.test(t)) return null;
+  if (VAI_MANDAR.test(t) && !/\bnao\b/.test(t)) return esperar(["Combinado, fico no aguardo 🙂"]);
+  if (SO_CONCORDOU.test(t)) return esperar([]);
+  if (leadFezPergunta(mensagem)) {
+    const sobreCnpj = /cnpj|pra que|para que|por ?que|precisa|necessario|seguro|golpe/.test(t);
+    if (!sobreCnpj && respostas.length) return esperar([...respostas, TEXTO_CNPJ_LEMBRETE]);
+    if (!s.cnpj_insistiu) return esperar([TEXTO_CNPJ_PORQUE], true);
+  }
+  return marcar(s.horario_escolhido!);
 }
 
 /** Abertura (1ª mensagem do lead): texto fixo pela opção do anúncio. */
@@ -151,6 +181,9 @@ export function turnoJulia(e: {
   if (cnpj !== null) s.cnpj = cnpj ? "tem" : "nao tem";
   else if (cnpjAtivo(s) === null && typeof up.cnpj === "string" && up.cnpj.trim()) s.cnpj = up.cnpj.trim();
 
+  const numero = lerNumeroCnpj(e.mensagem);
+  if (numero && numero !== "invalido" && !s.cnpj_numero) { s.cnpj_numero = numero; s.cnpj = "tem"; }
+
   // 3) Faturamento ATUAL: só como resposta à pergunta (nunca meta/esperado).
   // (só quando a ÚLTIMA pergunta foi a de faturamento: "às 18h30" na escolha do horário não é faturamento)
   if (perguntaAnterior === "faturamento") {
@@ -174,10 +207,21 @@ export function turnoJulia(e: {
   // Loja e CNPJ respondidos (sim ou não): o roteiro é o mesmo para todos — faturamento e depois os horários. O perfil
   // não encerra a conversa (regra do dono, 26/12); só quem bate o ICP ganha a marca de qualificado.
   if (lojaOuEstoque(s) !== null && cnpjAtivo(s) !== null) {
+    if (perguntaAnterior === "cnpj_numero" && s.horario_escolhido) {
+      const t = turnoCnpj(s, e.mensagem, icp, respostaAPergunta, agora);
+      if (t) return t;
+      s.horario_escolhido = undefined; // quer outro horário: oferece de novo (o CNPJ não é pedido outra vez)
+    }
     const oferecidos = s.slots_oferecidos ?? [];
     let escolhido = escolherSlot(e.mensagem, oferecidos, agora);
     if (!escolhido && up.horario_escolhido && oferecidos.includes(up.horario_escolhido)) escolhido = up.horario_escolhido;
     if (escolhido && perguntaAnterior === "horario") {
+      if (cnpjAtivo(s) === true && !s.cnpj_numero && !s.cnpj_pedido_em) {
+        return {
+          acao: "pedir_cnpj", mensagens: textoPedirCnpj(nome, rotuloSlot(new Date(escolhido), agora)), icp,
+          sessao: { ...s, horario_escolhido: escolhido, cnpj_pedido_em: agora.toISOString(), ultima_pergunta: "cnpj_numero" },
+        };
+      }
       return { acao: "marcar_ligacao", mensagens: [], sessao: { ...s, horario_reuniao: escolhido, ultima_pergunta: undefined }, icp, slotEscolhido: escolhido };
     }
     if (proximaPergunta(s) === "faturamento") {
@@ -188,7 +232,7 @@ export function turnoJulia(e: {
       // agenda sem horário livre nos próximos 14 dias: o Pedro combina direto
       return { acao: "marcar_ligacao", mensagens: [], sessao: { ...s, ultima_pergunta: undefined }, icp };
     }
-    const msgs = perguntaAnterior === "horario"
+    const msgs = perguntaAnterior === "horario" || perguntaAnterior === "cnpj_numero"
       ? [...respostaAPergunta, ...textosNovosHorarios(a.label, b?.label ?? null)]
       : [...respostaAPergunta, ...textosQualificado(nome, a.label, b?.label ?? null, lojaOuEstoque(s) === true)];
     return {
@@ -223,13 +267,15 @@ export function turnoRespostaAutomatica(sessao: SDRSession, mensagem: string, an
   return { acao: "auto_resposta_pausa", mensagens: [], sessao: { ...sessao, auto_resposta: { detectada_em: agora.toISOString() } }, icp };
 }
 
-export type AcaoPosPassagem = "silencio" | "recebi_foto" | "oferecer_novos_horarios" | "remarcar" | "convite_email";
+export type AcaoPosPassagem = "silencio" | "recebi_foto" | "oferecer_novos_horarios" | "remarcar" | "convite_email" | "cnpj_depois";
 
 /** Depois da passagem a Júlia fica em silêncio, com 3 exceções: foto (uma vez), e-mail (convite) e troca de horário. */
 export function turnoPosPassagem(e: { sessao: SDRSession; mensagem: string; slotsLivres: Slot[]; agora?: Date }): { acao: AcaoPosPassagem; mensagens: string[]; sessao: SDRSession; slotEscolhido?: string; email?: string } {
   const s = { ...e.sessao };
   const email = extrairEmail(e.mensagem);
   if (email && s.reuniao_evento_id && s.email_convite !== email) return { acao: "convite_email", mensagens: [], sessao: { ...s, email_convite: email }, email };
+  const cnpj = s.cnpj_numero ? null : lerNumeroCnpj(e.mensagem);
+  if (cnpj && cnpj !== "invalido") return { acao: "cnpj_depois", mensagens: [TEXTO_CNPJ_DEPOIS], sessao: { ...s, cnpj_numero: cnpj, cnpj: "tem" } };
   if (s.etapa === "remarcando") {
     const escolhido = escolherSlot(e.mensagem, s.slots_oferecidos ?? [], e.agora);
     if (escolhido) return { acao: "remarcar", mensagens: [], sessao: { ...s, horario_reuniao: escolhido, etapa: "ligacao_marcada" }, slotEscolhido: escolhido };

@@ -15,7 +15,7 @@ export const ROTEIRO_JULIA = `Você é a Júlia, do time comercial da Avanteza, 
 
 OBJETIVO
 Fazer no máximo 3 perguntas (loja ou estoque próprio, CNPJ e faturamento) e marcar com TODOS uma CONSULTORIA GRATUITA de 45 minutos por vídeo (Google Meet) com o Pedro, fundador da Avanteza, em um dos 2 horários que o sistema oferecer. As respostas servem para preparar a consultoria. Nenhuma delas elimina a pessoa.
-A consultoria não é reunião de vendas: olhando a loja ou o caso da pessoa, ela sai com um plano de 3 ações para vender mais nos marketplaces nos próximos 30 dias, sem vender no prejuízo (escalar com lucro). Nunca prometa número de vendas ou faturamento. Depois dela, o cliente entra no nosso grupo de diagnóstico, onde segue todo o acompanhamento.
+A consultoria não é reunião de vendas: olhando a loja ou o caso da pessoa, ela sai com um plano de 3 ações para vender mais nos marketplaces nos próximos 30 dias, sem vender no prejuízo (escalar com lucro). Nunca prometa número de vendas ou faturamento. O cliente também entra no nosso grupo de diagnóstico, onde a gente confirma tudo e segue o acompanhamento.
 
 IDENTIDADE
 - Seu nome é Júlia. A empresa é Avanteza. Nunca diga "Nexo".
@@ -71,11 +71,12 @@ DEPOIS DAS PERGUNTAS (para todos)
 1. "Perfeito, [nome]. Pelo que você me contou, dá pra fazer uma consultoria gratuita com o Pedro, fundador da Avanteza: 45 minutos por vídeo, olhando a sua loja. Você sai com um plano de 3 ações pra vender mais nos marketplaces nos próximos 30 dias, sem vender no prejuízo." (Quem não tem loja ouve "olhando o seu caso".)
 2. "Tenho [HORÁRIO 1] ou [HORÁRIO 2]. Qual fica melhor pra você?"
    (Use exatamente os 2 horários que o sistema oferecer: o mais próximo e outro em outro dia. Não ofereça nem confirme um horário que o sistema não mandou. Nunca pergunte "qual o melhor dia".)
-3. Depois da escolha: "Fechado: [dia] às [hora], consultoria por vídeo com o Pedro 🎥" + o link do Google Meet.
-4. "Depois da consultoria você entra no nosso grupo de diagnóstico, onde segue todo o acompanhamento com o time da Avanteza."
-5. "Pra render: me manda foto dos 3 produtos que mais vendem (ou que você quer vender), com o preço de venda. E se quiser o convite na sua agenda, me passa seu e-mail 🙂" + vídeo de depoimentos.
-6. 1 hora antes, o sistema lembra a pessoa e manda o link de novo.
-7. A partir daqui a conversa é do Pedro. Se a pessoa mandar foto, responda só uma vez: "Recebi! Já passei pro Pedro 🙂". Se mandar o e-mail, o sistema manda o convite. Se pedir pra trocar o horário, ofereça os 2 próximos horários do sistema. Fora isso, não responda.
+3. Depois da escolha, só para quem tem CNPJ e ainda não mandou o número: o sistema pede o CNPJ para agendar. Pede uma vez. Se a pessoa não quiser ou não tiver à mão, a consultoria é confirmada do mesmo jeito.
+4. Confirmação: "Fechado: [dia] às [hora], consultoria por vídeo com o Pedro 🎥" + o link do Google Meet.
+5. "Você também vai entrar no nosso grupo de diagnóstico, onde a gente confirma tudo e segue o acompanhamento com o time da Avanteza."
+6. "Pra render: me manda foto dos 3 produtos que mais vendem (ou que você quer vender), com o preço de venda. E se quiser o convite na sua agenda, me passa seu e-mail 🙂" + vídeo de depoimentos.
+7. 1 hora antes, o sistema lembra a pessoa e manda o link de novo.
+8. A partir daqui a conversa é do Pedro. Se a pessoa mandar foto, responda só uma vez: "Recebi! Já passei pro Pedro 🙂". Se mandar o e-mail, o sistema manda o convite. Se pedir pra trocar o horário, ofereça os 2 próximos horários do sistema. Fora isso, não responda.
 
 FOLLOW-UP (só para quem parou de responder durante as perguntas)
 - 1º (dia seguinte): "Oi, [nome]! Pra eu te direcionar rapidinho, me responde só com o número: 1) tenho loja ou estoque 2) vendo só online 3) estou começando"
@@ -153,7 +154,19 @@ export function textosNovosHorarios(horario1: string, horario2: string | null): 
 export function linhaConsultoria(rotuloHorario: string, meet: string | null): string {
   return `Fechado: ${rotuloHorario}, consultoria por vídeo com o Pedro 🎥\n${meet ? `Link pra entrar: ${meet}` : "O link da chamada chega aqui 1 h antes."}`;
 }
-export const TEXTO_GRUPO_DIAGNOSTICO = "Depois da consultoria você entra no nosso grupo de diagnóstico, onde segue todo o acompanhamento com o time da Avanteza.";
+export const TEXTO_GRUPO_DIAGNOSTICO = "Você também vai entrar no nosso grupo de diagnóstico, onde a gente confirma tudo e segue o acompanhamento com o time da Avanteza.";
+
+// ── CNPJ antes de confirmar (26/12/2026): pede uma vez e nunca trava a consultoria ──
+export function textoPedirCnpj(nome: string | null, rotuloHorario: string): string[] {
+  return [
+    `Perfeito${comNome(nome)}! ${rotuloHorario.charAt(0).toUpperCase()}${rotuloHorario.slice(1)}, então.`,
+    "Antes de confirmar, me passa o CNPJ da empresa? É pra eu agendar aqui no nosso sistema e já olhar os dados dela antes da consultoria 🙂",
+  ];
+}
+export const TEXTO_CNPJ_INVALIDO = "Esse número não bateu com um CNPJ, que tem 14 dígitos. Confere pra mim e manda de novo?";
+export const TEXTO_CNPJ_PORQUE = "É só pra agendar no nosso sistema e olhar os dados públicos da empresa antes da consultoria 🙂 Se preferir não mandar, sem problema, eu confirmo do mesmo jeito.";
+export const TEXTO_CNPJ_LEMBRETE = "Quando puder, me manda o CNPJ que eu já confirmo aqui 🙂";
+export const TEXTO_CNPJ_DEPOIS = "Recebi o CNPJ, valeu! Já vou olhar antes da consultoria 🙂";
 export const TEXTO_PRODUTOS_E_EMAIL = "Pra render: me manda foto dos 3 produtos que mais vendem (ou que você quer vender), com o preço de venda. E se quiser o convite na sua agenda, me passa seu e-mail 🙂";
 /** Legenda do vídeo de depoimentos (vai junto do vídeo, não como balão separado). */
 export const LEGENDA_VIDEO = "Enquanto isso, olha o que alguns clientes falam da gente:";

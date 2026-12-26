@@ -55,11 +55,13 @@ test("1. Tenho loja + moda + CNPJ + faixa 3 → 2 horários, escolhe, confirmaç
     { lead: "Sim, tenho", llm: llm(["Perfeito."]) },
     { lead: "3" },
     { lead: "Pode ser às 18h30" },
+    { lead: "11222333000181" },
     { lead: "[Imagem recebida]" },
     { lead: "[Imagem recebida]" },
     { lead: "valeu" },
   ]);
-  assert.deepEqual(r.acoes.slice(0, 5), ["abertura", "perguntar", "perguntar", "oferecer_horarios", "marcar_ligacao"]);
+  assert.deepEqual(r.acoes.slice(0, 6), ["abertura", "perguntar", "perguntar", "oferecer_horarios", "pedir_cnpj", "marcar_ligacao"]);
+  assert.equal(r.sessao.cnpj_numero, "11222333000181");
   assert.equal(r.sessao.faixa_faturamento, 3);
   assert.equal(faturamentoParaLead(r.sessao), 75_000);
   assert.ok(ehPrioridade(r.sessao), "≥ 50 mil → tag Prioridade");
@@ -70,7 +72,7 @@ test("1. Tenho loja + moda + CNPJ + faixa 3 → 2 horários, escolhe, confirmaç
   assert.match(r.todasDaJulia.join("\n"), /grupo de diagnóstico/);
   assert.match(r.todasDaJulia.join("\n"), /foto dos 3 produtos/);
   assert.match(r.todasDaJulia.join("\n"), /me passa seu e-mail/);
-  assert.deepEqual(r.acoes.slice(5), ["recebi_foto", "silencio", "silencio"]);
+  assert.deepEqual(r.acoes.slice(6), ["recebi_foto", "silencio", "silencio"]);
   assert.equal(r.todasDaJulia.filter((t) => t === "Recebi! Já passei pro Pedro 🙂").length, 1);
   // "Ligação marcada" (ESCALATED) dispara LeadSubmitted; "Ganho" dispara Purchase
   assert.equal(eventoDaColuna({ type: "ESCALATED", name: "Ligação marcada" }), "LeadSubmitted");
