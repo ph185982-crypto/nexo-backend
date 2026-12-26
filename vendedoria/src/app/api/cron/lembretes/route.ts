@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { confirmarSemCnpj } from "@/lib/ai/sdr/julia/efeitos";
+import { transcritorAtivo } from "@/lib/ai/transcritor/cliente";
 import { recuperarAudios } from "@/lib/whatsapp/audio";
 import { enviarLembretesLigacao } from "@/lib/ai/sdr/julia/lembretes";
 
@@ -13,6 +14,6 @@ export async function GET(req: Request) {
   }
   const semCnpj = await confirmarSemCnpj().catch((e) => { console.error("[Cron] confirmarSemCnpj falhou:", e); return 0; });
   const r = await enviarLembretesLigacao();
-  const audios = await recuperarAudios().catch((e) => { console.error("[Cron] recuperarAudios falhou:", e); return 0; });
+  const audios = !transcritorAtivo() ? 0 : await recuperarAudios().catch((e) => { console.error("[Cron] recuperarAudios falhou:", e); return 0; });
   return NextResponse.json({ ok: true, audios, semCnpj, ...r });
 }
