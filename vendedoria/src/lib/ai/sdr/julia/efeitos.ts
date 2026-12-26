@@ -11,9 +11,12 @@ import { rotuloSlot } from "@/lib/agenda/slots";
 import { dataDoToque } from "@/lib/followup/cadencia";
 import { proximoEnvio } from "@/lib/followup/janela";
 import type { SDRSession } from "../types";
-import { saveSdrSession } from "../session";
+import { acquireAiLock, releaseAiLock } from "@/lib/ai/conversation-lock";
+import { loadSdrSession, saveSdrSession } from "../session";
 import { dadosParaEventoCrm, sincronizarQualificacaoNoLead } from "../sincronizar-crm";
-import { ROTULO_FAIXA, cnpjAtivo, ehPrioridade, lojaOuEstoque } from "./icp";
+import { avisoCnpjDepois, avisoDaConsultoria, descricaoDaAgenda } from "./aviso";
+import { buscarReceita, negocioDaReceita } from "./cnpj-lead";
+import { ehPrioridade } from "./icp";
 import { primeiroNome, turnoPosPassagem } from "./motor";
 import { LEGENDA_VIDEO, linhaConsultoria, textoConviteEmail, textosConfirmacao, textosHorarioOcupado, textosSemHorario } from "./roteiro";
 
@@ -45,26 +48,10 @@ export async function enviarBaloes(conversationId: string, p: Provedor, para: st
   }
 }
 
-/** Aviso ao Pedro, no formato pedido pelo dono (24/11). */
-export function formatarAvisoPedro(lead: LeadRef & { adHeadline?: string | null; adSourceId?: string | null }, s: SDRSession, rotuloHorario: string | null, meet?: string | null): string {
-  const nome = (s.nome || lead.profileName || "sem nome").trim();
-  const faixa = s.faixa_faturamento !== undefined ? ROTULO_FAIXA[s.faixa_faturamento] : "não informado";
-  const marketplace = s.marketplace_atual?.length ? s.marketplace_atual.join(", ") : "não";
-  const frase = (s.frase_chave || s.problema_principal || "").trim();
-  // Todo mundo chega à consultoria (26/12): o título diz se bate o perfil, para o Pedro se preparar.
-  const cnpj = cnpjAtivo(s), loja = lojaOuEstoque(s);
-  const fora = [loja === false ? "sem loja/estoque" : null, cnpj === false ? "sem CNPJ" : null].filter(Boolean).join(" e ");
-  const simNao = (v: boolean | null) => (v === null ? "não informado" : v ? "sim" : "não");
-  return [
-    `${fora ? `📅 Consultoria (${fora})` : "🔥 Qualificado"}: ${nome} – ${s.empresa?.trim() || "empresa não informada"} (${s.segmento?.trim() || "segmento não informado"})`,
-    `Faturamento: ${faixa} | CNPJ: ${simNao(cnpj)} | Loja/estoque: ${loja === false ? "não" : s.tipo_estoque || simNao(loja)}`,
-    `Marketplace hoje: ${marketplace}`,
-    `Frase dele: "${frase || "—"}"`,
-    `Consultoria gratuita: ${rotuloHorario ?? "a combinar (agenda cheia)"} | Anúncio: ${lead.adHeadline?.trim() || lead.adSourceId || "—"}`,
-    ...(rotuloHorario ? [`Meet: ${meet ?? "sem link ainda (confira o Google Agenda)"}`] : []),
-    `WhatsApp: +${lead.phoneNumber}`,
-    "👥 Depois da consultoria: adicionar ao grupo de diagnóstico.",
-  ].join("\n");
+/** Guarda os dados da Receita e completa o nome da empresa, se o lead não disse. */
+function comReceita(s: SDRSession, d: SDRSession["receita"] | null): SDRSession {
+  if (!d) return s;
+  return { ...s, receita: d, empresa: s.empresa?.trim() || negocioDaReceita(d) || s.empresa };
 }
 
 async function notificar(texto: string, p: Provedor, leadId: string, conversationId: string): Promise<void> {
@@ -108,6 +95,9 @@ export async function efetivarPassagem(a: {
   let s = { ...a.sessao };
   const nome = primeiroNome(s, lead.profileName);
   const inicio = a.slotIso ? new Date(a.slotIso) : null;
+  s.horario_escolhido = undefined;
+  // Receita em paralelo com a marcação: a confirmação ao lead não espera por ela.
+  const receita = s.cnpj_numero && !s.receita ? buscarReceita(s.cnpj_numero).catch(() => null) : null;
 
   // Outro lead pegou o horário entre a oferta e a escolha: reoferece.
   if (inicio && !(await slotLivre(p.organizationId, inicio))) {
@@ -132,7 +122,7 @@ export async function efetivarPassagem(a: {
       const email = s.email_convite ?? (await prisma.lead.findUnique({ where: { id: lead.id }, select: { email: true } }).catch(() => null))?.email ?? null;
       const r = await marcarReuniao({
         organizationId: p.organizationId, leadId: lead.id, inicio, nome: (s.nome || lead.profileName || lead.phoneNumber).trim(),
-        empresa: s.empresa, telefone: lead.phoneNumber, resumo: formatarAvisoPedro(lead, s, rotuloSlot(inicio, agora)), consultoria: true, email,
+        empresa: s.empresa, telefone: lead.phoneNumber, resumo: descricaoDaAgenda(lead, s), consultoria: true, email,
       });
       s.reuniao_evento_id = r.eventoId;
       meet = r.meetLink ?? null;
@@ -157,6 +147,11 @@ export async function efetivarPassagem(a: {
     await enviarBaloes(conversationId, p, lead.phoneNumber, textosSemHorario(nome), a.citar, a.sandbox);
   }
 
+  if (receita) {
+    s = comReceita(s, await receita);
+    await saveSdrSession(conversationId, s).catch(() => {});
+  }
+
   // CRM: "Ligação marcada", compromisso, atividade; follow-ups param.
   await moverLeadPorTipo(lead.id, p.organizationId, "ESCALATED", rotulo ? `Consultoria gratuita marcada pela Júlia: ${rotulo}` : "Respondeu tudo — Pedro combina o horário", "QUALIFICADO", { dadosCrm: dadosParaEventoCrm(s) });
   if (inicio && rotulo) await emitirEventoCrm({ tipo: "reuniao.agendada", leadId: lead.id, reuniaoEm: inicio.toISOString(), dados: dadosParaEventoCrm(s) });
@@ -165,10 +160,10 @@ export async function efetivarPassagem(a: {
   await sincronizarQualificacaoNoLead(lead.id, s).catch(() => {});
   if (ehPrioridade(s)) await marcarPrioridade(lead.id, p.organizationId).catch(() => {});
 
-  // Pedro: aviso no formato novo (WhatsApp com a janela aberta; senão fica pendente + push + CRM).
+  // Pedro: resumo, nome do grupo e mensagem pronta, cada um num balão (WhatsApp com a janela aberta; senão fica pendente + push + CRM).
   if (!a.sandbox) {
     const l = await prisma.lead.findUnique({ where: { id: lead.id }, select: { adHeadline: true, adSourceId: true } }).catch(() => null);
-    await notificar(formatarAvisoPedro({ ...lead, ...(l ?? {}) }, s, rotulo, meet), p, lead.id, conversationId);
+    await notificar(avisoDaConsultoria({ ...lead, ...(l ?? {}) }, s, rotulo ? inicio : null, meet), p, lead.id, conversationId);
   }
   console.log(`[Júlia] Passagem feita | lead=${lead.id} | consultoria=${rotulo ?? "a combinar"} | meet=${meet ? "sim" : "não"}`);
   return s;
@@ -193,6 +188,14 @@ export async function tratarPosPassagem(a: {
     const enviado = a.sandbox ? true : await convidarParaConsultoria(a.sessao.reuniao_evento_id!, email).catch(() => false);
     await enviarBaloes(conversationId, p, lead.phoneNumber, [textoConviteEmail(email, enviado)], a.citar, a.sandbox);
     await saveSdrSession(conversationId, out.sessao).catch(() => {});
+    return;
+  }
+  if (out.acao === "cnpj_depois") {
+    await enviarBaloes(conversationId, p, lead.phoneNumber, out.mensagens, a.citar, a.sandbox);
+    const s = comReceita(out.sessao, await buscarReceita(out.sessao.cnpj_numero!).catch(() => null));
+    await saveSdrSession(conversationId, s).catch(() => {});
+    await sincronizarQualificacaoNoLead(lead.id, s).catch(() => {});
+    if (!a.sandbox) await notificar(avisoCnpjDepois(lead, s), p, lead.id, conversationId);
     return;
   }
   if (out.acao === "recebi_foto") {
@@ -220,12 +223,47 @@ export async function tratarPosPassagem(a: {
   const nomeCompleto = (a.sessao.nome || lead.profileName || lead.phoneNumber).trim();
   const r = await remarcarConsultoria({
     organizationId: p.organizationId, leadId: lead.id, inicio, nome: nomeCompleto, empresa: a.sessao.empresa, telefone: lead.phoneNumber,
-    resumo: formatarAvisoPedro(lead, out.sessao, rotuloSlot(inicio)), eventoAnteriorId: a.sessao.reuniao_evento_id, email: a.sessao.email_convite ?? null,
+    resumo: descricaoDaAgenda(lead, out.sessao), eventoAnteriorId: a.sessao.reuniao_evento_id, email: a.sessao.email_convite ?? null,
   }).catch((e) => { console.error("[Júlia] Falha ao remarcar:", e); return null; });
   const rotulo = rotuloSlot(inicio);
   const s: SDRSession = { ...out.sessao, reuniao_evento_id: r?.eventoId ?? a.sessao.reuniao_evento_id, horario_reuniao: inicio.toISOString(), etapa: "ligacao_marcada" };
   await saveSdrSession(conversationId, s).catch(() => {});
   await prisma.lead.update({ where: { id: lead.id }, data: { reuniaoEm: inicio } }).catch(() => {});
   await enviarBaloes(conversationId, p, lead.phoneNumber, [linhaConsultoria(rotulo, r?.meetLink ?? null)], a.citar, a.sandbox);
-  if (!a.sandbox) await notificar(`🔁 Consultoria remarcada: ${nomeCompleto}${a.sessao.empresa ? ` – ${a.sessao.empresa}` : ""}\nNovo horário: ${rotulo}\nMeet: ${r?.meetLink ?? "sem link ainda"}\nWhatsApp: +${lead.phoneNumber}`, p, lead.id, conversationId);
+  if (!a.sandbox) await notificar(avisoDaConsultoria(lead, s, inicio, r?.meetLink ?? null, { titulo: "🔁 *CONSULTORIA REMARCADA*" }), p, lead.id, conversationId);
+}
+
+export const ESPERA_CNPJ_MIN = 15;
+
+/**
+ * Escolheu o horário e não respondeu ao pedido do CNPJ: confirma a consultoria sem ele (nenhum lead fica sem reunião por
+ * causa do número). Roda no cron de 10 em 10 min; perto do horário escolhido, espera só 5 min.
+ */
+export async function confirmarSemCnpj(agora: Date = new Date()): Promise<number> {
+  const convs = await prisma.whatsappConversation.findMany({
+    where: { humanTakeover: false, sessaoProspeccao: { path: ["sdr", "ultima_pergunta"], equals: "cnpj_numero" } },
+    select: { id: true, lead: { select: { id: true, phoneNumber: true, profileName: true, status: true } }, provider: { select: { businessPhoneNumberId: true, accessToken: true, organizationId: true } } },
+    take: 20,
+  });
+  let n = 0;
+  for (const c of convs) {
+    if (!c.lead || !c.provider || ["ESCALATED", "BLOCKED"].includes(c.lead.status)) continue;
+    if (!(await acquireAiLock(c.id))) continue;
+    try {
+      const s = await loadSdrSession(c.id); // de novo, já com a trava: o lead pode ter acabado de responder
+      if (s.ultima_pergunta !== "cnpj_numero" || !s.horario_escolhido || !s.cnpj_pedido_em) continue;
+      const espera = (agora.getTime() - new Date(s.cnpj_pedido_em).getTime()) / 60_000;
+      const falta = (new Date(s.horario_escolhido).getTime() - agora.getTime()) / 60_000;
+      if (espera < (falta < 60 ? 5 : ESPERA_CNPJ_MIN)) continue;
+      const slotIso = falta > 0 ? s.horario_escolhido : null;
+      const { id, phoneNumber, profileName } = c.lead;
+      await efetivarPassagem({ conversationId: c.id, sessao: { ...s, ultima_pergunta: undefined }, slotIso, lead: { id, phoneNumber, profileName }, provedor: c.provider, agora });
+      n++;
+    } catch (e) {
+      console.error(`[Júlia] Falha ao confirmar sem CNPJ | conv=${c.id}:`, e instanceof Error ? e.message : e);
+    } finally {
+      await releaseAiLock(c.id);
+    }
+  }
+  return n;
 }

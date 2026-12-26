@@ -47,7 +47,7 @@ Nome do perfil do WhatsApp: "${whatsappProfileName?.trim() || "não disponível"
 O que o lead JÁ respondeu (NUNCA pergunte de novo):
 ${resumoSessao(session)}
 Perfil: ${icp} (só registro interno: não muda o atendimento e nunca é dito ao lead)${proxima ? ` — a próxima pergunta do roteiro é: "${PERGUNTA_TEXTO[proxima]}"` : ""}
-${slots.length ? `Horários livres para a consultoria gratuita (use exatamente estes rótulos): ${slots.map((x) => `"${x.label}" [${x.iso}]`).join(" ou ")}` : ""}
+${slots.length ? `Horários livres para a consultoria gratuita (use exatamente estes rótulos): ${slots.map((x) => `"${x.label}" [${x.iso}]`).join(" ou ")}` : ""}${session.ultima_pergunta === "cnpj_numero" ? "\nO lead JÁ escolheu o horário e o sistema pediu o CNPJ para agendar. Não ofereça horários nem peça nada: só responda a dúvida dele, se houver." : ""}
 
 O sistema já manda sozinho: a abertura, a pergunta de faturamento, os horários da consultoria, e a confirmação com o link. Todos os leads seguem até os horários, com ou sem CNPJ, loja ou estoque: nunca encerre nem recuse. A SUA parte neste turno:
 1. Reagir ao que o lead disse em UMA frase curta (sem pergunta), ou responder a pergunta dele (PERGUNTAS FREQUENTES).
@@ -74,5 +74,5 @@ Retorne APENAS um JSON válido, sem markdown:
   },
   "action": "continue"
 }
-Regras: 1 a 3 mensagens; inclua em updateSession só o que o lead disse (NUNCA pergunte de novo o que já está acima); nunca diga "Nexo", nunca cite "600", nunca cite preço, nunca se apresente como Pedro.`;
+Regras: 1 a 3 mensagens; inclua em updateSession só o que o lead disse (NUNCA pergunte de novo o que já está acima); nunca diga "Nexo", nunca cite "600", nunca cite preço, e fale da consultoria sempre como sendo com um consultor nosso, nunca com você.`;
 }

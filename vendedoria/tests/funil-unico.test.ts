@@ -401,8 +401,8 @@ test("turnos da IA: abertura → 1ª tentativa; resposta → Qualificação; sem
     assert.equal((await loadSdrSession(sess.id))?.icp, "MORNO");
     assert.equal((await morno.diz("o primeiro")).kanbanColumn.name, "Ligação marcada");
     const aviso = await o.prisma.ownerNotification.findFirst({ where: { leadId: morno.l.id }, orderBy: { createdAt: "desc" } });
-    assert.match(aviso!.body, /^📅 Consultoria \(sem CNPJ\)/);
-    assert.match(aviso!.body, /CNPJ: não \| Loja\/estoque: loja física/);
+    assert.match(aviso!.body, /^📅 \*CONSULTORIA MARCADA\*/);
+    assert.match(aviso!.body, /Loja\/estoque: loja física[\s\S]*\*CNPJ:\* não tem/);
 
     const fora = await conversa();
     await fora.diz("Oi, vi o anúncio e quero saber mais");

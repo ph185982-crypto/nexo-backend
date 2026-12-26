@@ -1,3 +1,4 @@
+import { transcritorAtivo } from "@/lib/ai/transcritor/cliente";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma/client";
 import { acionarFollowupsSePreciso } from "@/lib/followup/gatilho";
@@ -52,7 +53,7 @@ export async function GET() {
       // Qual provedor de IA responde primeiro (só o nome, nunca a chave).
       llm: provedorPrincipal(),
       max: deepseekAtivo() ? "deepseek" : process.env.OPENAI_API_KEY ? "openai" : "nenhum",
-      transcricao: geminiAtivo() ? "gemini" : process.env.OPENAI_API_KEY ? "openai" : "nenhuma",
+      transcricao: transcritorAtivo() ? "propria" : geminiAtivo() ? "gemini" : process.env.OPENAI_API_KEY ? "openai" : "nenhuma",
       env: process.env.NODE_ENV,
       ts: new Date().toISOString(),
     },

@@ -20,7 +20,14 @@ const nextConfig: NextConfig = {
     "bullmq",
     "ioredis",
     "bcryptjs",
+    "sherpa-onnx-node",
+    "ogg-opus-decoder",
   ],
+
+  // Transcrição de áudio no próprio servidor: o modelo e a biblioteca nativa entram só na função dela.
+  outputFileTracingIncludes: {
+    "/api/interno/transcrever": ["./.modelos/parakeet/**", "./node_modules/sherpa-onnx-linux-x64/**", "./recursos/audio-exemplo.ogg"],
+  },
 
   // Pastas começando com "." não viram rota no App Router: o discovery OAuth
   // do MCP (/.well-known/...) é redirecionado internamente para /api/oauth/metadata.

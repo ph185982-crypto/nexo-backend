@@ -11,6 +11,7 @@ import { horarioAceitavel } from "@/lib/agenda/slots";
 import type { SDRSession } from "./types";
 
 const PALAVRAS_DE_NEGOCIO = /\b(loja|store|shop|modas?|boutique|confec[cç][oõ]es|acess[oó]rios|advocacia|advogad|cl[ií]nica|studio|est[uú]dio|distribuidora|atacado|varejo|com[eé]rcio|ltda|eireli|me\b|epp|suplementos|im[oó]veis|imobili[aá]ria|oficial|baby|kids|beauty|cosm[eé]ticos|pe[cç]as|auto|motos?|personal|consultoria|marketing|digital|fitness|ateli[eê]|delivery|pet|fam[ií]lia)\b/i;
+const NEGOCIO_COMPOSTO = /\b(restaurante|lanchonete|padaria|pizzaria|bermudas|roupas|cal[cç]ados|jeans|bijuterias|sal[aã]o|barbearia|mercearia|supermercado|farm[aá]cia|papelaria)\b|\b(rei|rainha|casa|mundo|imp[eé]rio|cantinho|emp[oó]rio|armaz[eé]m) d[aeo]s?\b/i;
 const FRASES_DE_PERFIL = /(deus|jesus|senhor|aben[cç]o|gratid[aã]o|f[eé]\b|am[eé]m|f[aá]bric)/i;
 
 /** O texto parece nome de PESSOA? ("Ana", "João Pedro Silva" sim; "DJ$", "💨", "Loja X", "Deus abençoe..." não) */
@@ -19,7 +20,7 @@ export function pareceNomeDePessoa(nome: string | null | undefined): boolean {
   if (t.length < 2 || t.length > 40) return false;
   if (/[\d$@#%&*_+=/\\|<>{}[\]~^]/.test(t)) return false;
   if (/\p{Extended_Pictographic}/u.test(t)) return false;
-  if (PALAVRAS_DE_NEGOCIO.test(t) || FRASES_DE_PERFIL.test(t)) return false;
+  if (PALAVRAS_DE_NEGOCIO.test(t) || NEGOCIO_COMPOSTO.test(t) || FRASES_DE_PERFIL.test(t)) return false;
   const palavras = t.split(/\s+/);
   if (palavras.length > 4) return false;
   // Cada palavra: só letras (com acento), apóstrofo ou hífen; ao menos 2 letras na 1ª

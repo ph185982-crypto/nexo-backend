@@ -30,6 +30,8 @@ import { MENSAGEM_FALHA_SDR } from "./fallback";
 import { deepseekAtivo, deepseekChat } from "@/lib/ai/deepseek";
 import { ehApenasCortesia, TEXTO_REACAO } from "./cortesia";
 import { type SDRSession, type SDRLLMResponse, SDR_EMPTY_SESSION } from "./types";
+import { esperarAudios } from "@/lib/whatsapp/audio";
+import { audioNaoLido, textoDoLead } from "@/lib/whatsapp/audio-regras";
 import { acquireAiLock, releaseAiLock } from "@/lib/ai/conversation-lock";
 
 const HANDOFF_NUMBER = process.env.OWNER_WHATSAPP_NUMBER ?? "5562984465388";
@@ -44,6 +46,7 @@ const HANDOFF_NUMBER = process.env.OWNER_WHATSAPP_NUMBER ?? "5562984465388";
 // o pool de conexões do Supabase (connection_limit=1 por instância, mas em
 // rajada de mensagens muitas instâncias concorrentes = pool cheio) e derrubou
 // o /api/conversations do CRM inteiro. Mantenha esse valor baixo.
+const TEXTO_AUDIO_NAO_LIDO = "Não consegui ouvir seu áudio aqui 😕 Pode me mandar por escrito?";
 const DEBOUNCE_MS = Number(process.env.SDR_DEBOUNCE_MS ?? 1200);
 
 // Falha do LLM (sem resposta ou JSON inválido) nunca deve deixar o cliente sem
@@ -226,7 +229,7 @@ export async function notificarHandoff(
   const { sendPushToAll } = await import("@/lib/push/notificar");
   await sendPushToAll({
     title: r.whatsappOk ? "🔥 Novo lead escalado" : "🔥 Novo lead escalado — mande um 'oi' no WhatsApp do bot para receber o bastão",
-    body: bastao.split("\n").filter(Boolean).slice(0, 3).join(" · ").slice(0, 180),
+    body: bastao.replace(/\*/g, "").split("\n").filter(Boolean).slice(0, 3).join(" · ").slice(0, 180),
     url: `/crm/lead/kanban?leadId=${leadId}`,
     tag: `handoff-${leadId}`,
   }).catch((e) => console.error("[SDR] Falha ao enviar push do handoff:", e));
@@ -264,7 +267,7 @@ async function transferirParaHumano(args: {
 
   const nome = session.nome || (pareceNomeDePessoa(lead.profileName) ? lead.profileName : null);
   const texto = aplicarPersona(motivo === "ia_travou"
-    ? `${nome ? `${nome.split(/\s+/)[0]}, ` : ""}pra não te fazer repetir nada, vou te passar direto pro Pedro — ele continua a conversa daqui 🙏`
+    ? `${nome ? `${nome.split(/\s+/)[0]}, ` : ""}pra não te fazer repetir nada, vou te passar direto pra um consultor nosso, que continua a conversa por aqui 🙏`
     : mensagemDeTransferencia(motivo, nome), await carregarPersona());
   try {
     const wamid = await sendWhatsAppMessage(provider.businessPhoneNumberId, lead.phoneNumber, texto, token);
@@ -458,6 +461,10 @@ export async function processSdrResponse(
   incomingMessageId: string,
 ): Promise<void> {
   const now = new Date();
+  userMessage = textoDoLead(userMessage); // áudio transcrito é lido como texto digitado
+
+  // Mandou áudio e texto juntos: espera a transcrição antes de pegar a trava, para responder sabendo o que ele falou.
+  await esperarAudios(conversationId);
 
   // ── Carregar contexto completo ───────────────────────────────────────────────
   const conversation = await prisma.whatsappConversation.findUnique({
@@ -631,6 +638,13 @@ async function runSdrResponse(
     await markWhatsAppMessageRead(phoneNumberId, incomingMessageId, token);
   } catch { /* não crítico */ }
 
+  // ── Áudio que não deu para ouvir: pede por escrito (uma vez), sem mexer no roteiro ───────────────────
+  if (audioNaoLido(userMessage) && recentMessages.some((m) => m.role === "ASSISTANT")) {
+    const ultimaDaIa = [...recentMessages].reverse().find((m) => m.role === "ASSISTANT")?.content;
+    if (ultimaDaIa !== TEXTO_AUDIO_NAO_LIDO) await enviarBaloes(conversationId, p, phone, [TEXTO_AUDIO_NAO_LIDO], incomingMessageId, sandbox);
+    return;
+  }
+
   // ── Turno do roteiro ─────────────────────────────────────────────────────────────────────────────────
   const primeira = !recentMessages.some((m) => m.role === "ASSISTANT") && (session.etapa === "boas_vindas" || !session.abertura);
   let saida: SaidaTurno;
@@ -681,7 +695,8 @@ async function runSdrResponse(
   const jaEnviadas = ultimasDaIA(recentMessages, 6);
   const propostas = saida.mensagens.map((t) => aplicarPersona(t, personaAtual()));
   let mensagens = filtrarRepetidas(propostas.map((text) => ({ text, delay: 0 })), jaEnviadas).map((m) => m.text);
-  if (!mensagens.length && propostas.length) {
+  // (na espera do CNPJ, repetir "fico no aguardo" não é travar: só não manda de novo)
+  if (!mensagens.length && propostas.length && saida.acao !== "pedir_cnpj") {
     const ult = propostas[propostas.length - 1];
     const confirmar = `Só pra confirmar: ${ult.charAt(0).toLowerCase()}${ult.slice(1)}`;
     if (filtrarRepetidas([{ text: confirmar }], jaEnviadas).length === 0) {
@@ -699,6 +714,8 @@ async function runSdrResponse(
   // ── Efeitos no CRM ───────────────────────────────────────────────────────────────────────────────────
   const s = saida.sessao;
   switch (saida.acao) {
+    case "pedir_cnpj":
+      break; // o horário já foi escolhido: sem follow-up; se não responder, o cron confirma sem o CNPJ
     case "oferecer_horarios":
       // "Qualificados" continua sendo só de quem tem loja/estoque + CNPJ; os outros recebem os horários em Qualificação.
       if (saida.icp !== "QUALIFICADO") {

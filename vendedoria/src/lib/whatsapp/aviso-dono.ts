@@ -16,7 +16,7 @@ import { prisma } from "@/lib/prisma/client";
 import { dentroDaJanela } from "@/lib/followup/janela";
 import { brazilianNumberVariants, sendWhatsAppMessage, sendWhatsAppTemplate } from "./send";
 
-import { numeroDono, ehDono, podeMandarTexto } from "./aviso-dono-regras";
+import { numeroDono, ehDono, partesDoAviso, podeMandarTexto } from "./aviso-dono-regras";
 export { numeroDono, ehDono, podeMandarTexto };
 
 // Avisos criados antes disto já foram tratados à mão (não reenvia a semana inteira ao ligar a correção).
@@ -43,9 +43,19 @@ async function provedorPorNumero(phoneNumberId: string): Promise<Provedor | null
   return prisma.whatsappProviderConfig.findFirst({ where: { businessPhoneNumberId: phoneNumberId }, select: { id: true, businessPhoneNumberId: true, accessToken: true } });
 }
 
-async function marcarEnviado(notificacaoId: string, wamid: string | undefined): Promise<void> {
+/** Manda cada parte num balão, na ordem. Falha no meio = o aviso inteiro volta para a fila (nada se perde). */
+async function enviarPartes(phoneNumberId: string, texto: string, token: string | undefined): Promise<Array<string | undefined>> {
+  const wamids: Array<string | undefined> = [];
+  for (const [i, parte] of partesDoAviso(texto).entries()) {
+    if (i > 0) await new Promise((r) => setTimeout(r, 700));
+    wamids.push(await sendWhatsAppMessage(phoneNumberId, numeroDono(), parte, token));
+  }
+  return wamids;
+}
+
+async function marcarEnviado(notificacaoId: string, wamids: Array<string | undefined>): Promise<void> {
   await prisma.alertaEnviadoMax.create({ data: { chave: chaveEnviado(notificacaoId) } }).catch(() => {});
-  if (wamid) await prisma.alertaEnviadoMax.create({ data: { chave: chaveWamid(wamid, notificacaoId) } }).catch(() => {});
+  for (const wamid of wamids) if (wamid) await prisma.alertaEnviadoMax.create({ data: { chave: chaveWamid(wamid, notificacaoId) } }).catch(() => {});
 }
 
 // Template opcional para "acordar" o Pedro quando a janela está fechada (no máximo 1 por hora).
@@ -81,8 +91,8 @@ export async function entregarAvisoAoDono(
     return { whatsappOk: false, pendente: true, janelaFechada: true, template };
   }
   try {
-    const wamid = await sendWhatsAppMessage(phoneNumberId, numeroDono(), texto, token);
-    if (notificacaoId) await marcarEnviado(notificacaoId, wamid);
+    const wamids = await enviarPartes(phoneNumberId, texto, token);
+    if (notificacaoId) await marcarEnviado(notificacaoId, wamids);
     return { whatsappOk: true, pendente: false, janelaFechada: false };
   } catch (e) {
     const erroWhatsapp = e instanceof Error ? e.message : String(e);
@@ -122,8 +132,8 @@ export async function entregarPendentes(phoneNumberId: string, token: string | u
     // Reivindica antes de mandar: dois webhooks ao mesmo tempo não mandam o mesmo bastão duas vezes.
     try { await prisma.alertaEnviadoMax.create({ data: { chave: chaveEnviado(a.id) } }); } catch { continue; }
     try {
-      const wamid = await sendWhatsAppMessage(phoneNumberId, numeroDono(), `⏰ Bastão que não tinha chegado no seu WhatsApp (lead escalado em ${quando(a.createdAt)}):\n\n${a.body}`, token ?? p.accessToken ?? undefined);
-      if (wamid) await prisma.alertaEnviadoMax.create({ data: { chave: chaveWamid(wamid, a.id) } }).catch(() => {});
+      const wamids = await enviarPartes(phoneNumberId, `⏰ Bastão que não tinha chegado no seu WhatsApp (lead escalado em ${quando(a.createdAt)}):\n\n${a.body}`, token ?? p.accessToken ?? undefined);
+      for (const wamid of wamids) if (wamid) await prisma.alertaEnviadoMax.create({ data: { chave: chaveWamid(wamid, a.id) } }).catch(() => {});
       n++;
     } catch (e) {
       await prisma.alertaEnviadoMax.deleteMany({ where: { chave: chaveEnviado(a.id) } }).catch(() => {});

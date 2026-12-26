@@ -39,6 +39,6 @@ export function detectarPedidoHumano(mensagem: string): MotivoHumano | null {
 export function mensagemDeTransferencia(motivo: MotivoHumano, nome?: string | null): string {
   const n = nome?.trim() ? `${nome.trim().split(/\s+/)[0]}, ` : "";
   return motivo === "frustrado"
-    ? `${n}desculpa a confusão por aqui 🙏 Vou te passar direto pro Pedro, ele continua a conversa com você pessoalmente`
-    : `${n}claro! Vou te passar pro Pedro, ele continua daqui com você`;
+    ? `${n}desculpa a confusão por aqui 🙏 Vou te passar direto pra um consultor nosso, que continua a conversa com você por aqui`
+    : `${n}claro! Vou te passar pra um consultor nosso, que continua daqui com você`;
 }

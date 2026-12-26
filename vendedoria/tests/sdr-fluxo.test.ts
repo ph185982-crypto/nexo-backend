@@ -8,6 +8,8 @@ import assert from "node:assert/strict";
 // Lido na carga do módulo do agente — precisa estar definido antes de qualquer import dele.
 process.env.OWNER_WHATSAPP_NUMBER = "5562900000001";
 
+const RECEITA = { razao_social: "RL COMERCIO DE PECAS LTDA", nome_fantasia: "RL AUTOPECAS", descricao_situacao_cadastral: "ATIVA", data_inicio_atividade: "2019-03-10",
+  porte: "MICRO EMPRESA", opcao_pelo_mei: false, cnae_fiscal: 4530703, cnae_fiscal_descricao: "Comércio a varejo de peças", municipio: "ANAPOLIS", uf: "GO", capital_social: 20000, qsa: [{ nome_socio: "RAFAEL LIMA" }] };
 const temBanco = Boolean(process.env.DATABASE_URL);
 
 test("SDR: quem responde todas as perguntas vai para o Pedro, mesmo se o modelo tentar desqualificar", { skip: !temBanco, timeout: 90_000 }, async () => {
@@ -37,6 +39,7 @@ test("SDR: quem responde todas as perguntas vai para o Pedro, mesmo se o modelo 
       return new Response(JSON.stringify({ messages: [{ id: `wamid.T${Math.random()}` }], success: true }), { status: 200 });
     }
     if (u.includes("googleapis.com")) return new Response("{}", { status: 401 });
+    if (u.includes("brasilapi.com.br") || u.includes("minhareceita.org")) return new Response(JSON.stringify(RECEITA), { status: 200 });
     return fetchOriginal(url, init);
   }) as typeof fetch;
 
@@ -71,6 +74,9 @@ test("SDR: quem responde todas as perguntas vai para o Pedro, mesmo se o modelo 
     assert.equal((await status()).kanbanColumn.name, "Qualificados");
     assert.notEqual((await status()).status, "ESCALATED", "passagem só quando escolher o horário");
     await msg("o primeiro");
+    assert.match(paraLead().at(-1)!, /me manda o CNPJ/, "antes de confirmar, pede o CNPJ");
+    assert.notEqual((await status()).status, "ESCALATED", "ainda não confirmou");
+    await msg("prefiro não passar agora"); // não insiste: confirma do mesmo jeito
 
     assert.ok(chamadasIA >= 3, "o modelo foi consultado (e tentou desqualificar) nos turnos");
     assert.ok(!enviadosMeta.some((m) => /não faz sentido|capital|experiência/.test(m)), `a desqualificação nunca é enviada: ${paraLead().join(" | ")}`);
@@ -81,7 +87,7 @@ test("SDR: quem responde todas as perguntas vai para o Pedro, mesmo se o modelo 
     assert.equal(l.icpStatus, "QUALIFICADO");
     assert.equal((await prisma.whatsappConversation.findUnique({ where: { id: conv.id } }))?.humanTakeover, true);
     assert.ok(await prisma.ownerNotification.count({ where: { leadId: lead.id, type: "ESCALATION" } }) >= 1);
-    assert.ok(enviadosMeta.some((m) => m.startsWith("5562900000001") && /Qualificado: Geovana Martins/.test(m) && /até 20 mil/.test(m)), "aviso ao Pedro");
+    assert.ok(enviadosMeta.some((m) => m.startsWith("5562900000001") && /CONSULTORIA MARCADA/.test(m) && /Geovana Martins/.test(m) && /até 20 mil/.test(m)), "aviso ao Pedro");
   } finally {
     globalThis.fetch = fetchOriginal;
     await prisma.calendarEvent.deleteMany({ where: { organizationId: org.id } });
@@ -128,6 +134,7 @@ test("SDR: lead no ICP que escolheu horário → ligação marcada, card movido,
       return new Response(JSON.stringify({ messages: [{ id: `wamid.Q${Math.random()}` }] }), { status: 200 });
     }
     if (u.includes("googleapis.com")) return new Response("{}", { status: 401 });
+    if (u.includes("brasilapi.com.br") || u.includes("minhareceita.org")) return new Response(JSON.stringify(RECEITA), { status: 200 });
     return fetchOriginal(url, init);
   }) as typeof fetch;
 
@@ -143,7 +150,7 @@ test("SDR: lead no ICP que escolheu horário → ligação marcada, card movido,
   const [a, b] = await buscarSlotsConsultoria(org.id);
   slot = a;
   await saveSdrSession(conv.id, {
-    ...SDR_EMPTY_SESSION, mode: "SDR", nome: "Rafael Lima", empresa: "RL Autopeças", segmento: "autopeças", tipo_estoque: "loja física",
+    ...SDR_EMPTY_SESSION, mode: "SDR", nome: "Rafael Lima", segmento: "autopeças", tipo_estoque: "loja física",
     loja_fisica: "sim", tem_loja_fisica: true, cnpj: "tem", faixa_faturamento: 3, faturamento_total: "80 mil", faturamento_perguntado: true,
     frase_chave: "Loja vende bem mas no Mercado Livre não passa de 10 pedidos por mês", score: 90,
     slots_oferecidos: [a.iso, b.iso], ultima_pergunta: "horario", status: "qualificado", etapa: "qualificacao", qualificado_em: new Date().toISOString(),
@@ -156,6 +163,10 @@ test("SDR: lead no ICP que escolheu horário → ligação marcada, card movido,
 
   try {
     await processSdrResponse(conv.id, "pode ser nesse primeiro horário", { id: "a", aiProvider: "OPENAI", aiModel: "gpt-4o" }, msgId);
+    assert.ok(enviados.some((m) => /5562955556666: Pra eu confirmar e já passar o seu caso.*me manda o CNPJ/.test(m)), enviados.join(" | "));
+    const id2 = `wamid.IC${Date.now()}`;
+    await prisma.whatsappMessage.create({ data: { id: id2, content: "11.222.333/0001-81", type: "TEXT", role: "USER", sentAt: new Date(Date.now() + 1000), conversationId: conv.id } });
+    await processSdrResponse(conv.id, "11.222.333/0001-81", { id: "a", aiProvider: "OPENAI", aiModel: "gpt-4o" }, id2);
     const l = await prisma.lead.findUnique({ where: { id: lead.id }, include: { kanbanColumn: true } });
     assert.equal(l?.status, "ESCALATED");
     assert.equal(l?.kanbanColumn.name, "Ligação marcada");
@@ -168,8 +179,13 @@ test("SDR: lead no ICP que escolheu horário → ligação marcada, card movido,
     assert.equal(ev?.startTime.toISOString(), slot.iso);
     assert.equal(ev?.provider, "LOCAL"); // Google não conectado no teste
     assert.ok(enviados.some((m) => m.startsWith("5562955556666: Fechado: ") && m.includes(slot.label)), `confirmação ao lead: ${enviados.join(" | ")}`);
-    const bastao = enviados.find((m) => m.startsWith("5562900000001"));
-    assert.ok(bastao && /Qualificado: Rafael Lima – RL Autopeças/.test(bastao) && /50 a 100 mil/.test(bastao) && bastao.includes(`Consultoria gratuita: ${slot.label}`) && /grupo de diagnóstico/.test(bastao), bastao);
+    const dono = enviados.filter((m) => m.startsWith("5562900000001: ")).map((m) => m.slice(15));
+    assert.equal(dono.length, 3, dono.join("\n---\n"));
+    assert.match(dono[0], /CONSULTORIA MARCADA/); assert.match(dono[0], /Rafael Lima\* \| Rl Autopecas/); assert.match(dono[0], /50 a 100 mil/);
+    assert.match(dono[0], /11\.222\.333\/0001-81 \(ativa\)/); assert.match(dono[0], /ME, até R\$ 360 mil/); assert.match(dono[0], /Anapolis\/GO/);
+    assert.match(dono[1], /^Diagnóstico Rafael \| Rl Autopecas - \d\d\/\d\d às \d+h\d* Avanteza$/);
+    assert.match(dono[2], /^Oi, Rafael! Tudo bem\? Aqui é o Pedro/); assert.match(dono[2], /confirmar se esse horário/);
+    assert.doesNotMatch(ev?.description ?? "", /50 a 100|CNPJ|Receita/, "o convidado vê a descrição do evento");
   } finally {
     globalThis.fetch = fetchOriginal;
     await prisma.calendarEvent.deleteMany({ where: { leadId: lead.id } });

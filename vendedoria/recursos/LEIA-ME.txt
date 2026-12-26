@@ -1,0 +1,1 @@
+audio-exemplo.ogg: trecho do conjunto FLEURS (Google, pt_br, licença CC-BY-4.0), usado só no autoteste da transcrição.

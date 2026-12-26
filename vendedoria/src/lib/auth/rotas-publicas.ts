@@ -22,6 +22,7 @@ export const PREFIXOS_PUBLICOS = [
   "/api/max/health",
   "/api/webhooks/",             // Meta: GET de verificação sem assinatura; POST assinado (a rota valida)
   "/api/pagamentos/webhook",    // Mercado Pago (a rota valida a assinatura)
+  "/api/interno/transcrever",   // transcrição de áudio: a rota confere a assinatura do próprio app
   "/api/cron/",                 // exige CRON_SECRET dentro da rota
   "/api/oauth/",                // descoberta OAuth do MCP precisa ser anônima
   "/api/mcp",                   // mcp-handler devolve o 401 com WWW-Authenticate que o fluxo OAuth exige

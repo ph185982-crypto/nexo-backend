@@ -123,10 +123,11 @@ test("SDR: despedida escrita pelo modelo com CNPJ não gravado → recupera da c
     assert.ok(ofertas.some((m) => /Qual fica melhor/.test(m)), `ofereceu os horários: ${ofertas.join(" | ")}`);
     assert.equal((await prisma.lead.findUnique({ where: { id: lead.id }, include: { kanbanColumn: true } }))?.kanbanColumn.name, "Qualificados");
     await msg("o primeiro");
+    await msg("prefiro não mandar agora"); // pedido do CNPJ: sem o número, a consultoria é confirmada do mesmo jeito
     const l = await prisma.lead.findUnique({ where: { id: lead.id }, include: { kanbanColumn: true } });
     assert.equal(l?.status, "ESCALATED", "o handoff foi executado");
     assert.equal(l?.kanbanColumn.name, "Ligação marcada");
-    assert.ok(enviados.some((m) => m.startsWith("5562900000001") && /LYON DIESEL/.test(m) && /CNPJ: sim/.test(m)), `o Pedro recebeu o bastão: ${enviados.join(" | ")}`);
+    assert.ok(enviados.some((m) => m.startsWith("5562900000001") && /LYON DIESEL/.test(m) && /tem, mas não mandou o número/.test(m)), `o Pedro recebeu o bastão: ${enviados.join(" | ")}`);
     assert.ok(paraLead().some((m) => /^5562977778888: Fechado: /.test(m)), "o lead recebeu a confirmação da ligação");
   } finally {
     globalThis.fetch = fetchOriginal;

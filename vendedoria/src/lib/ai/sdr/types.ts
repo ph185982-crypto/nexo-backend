@@ -47,9 +47,18 @@ export interface SDRSession {
   /** A pergunta de faturamento já foi feita (para não insistir). */
   faturamento_perguntado?: boolean;
   /** Última pergunta do roteiro feita pela Júlia (para ler a resposta curta: "sim", "2"…). */
-  ultima_pergunta?: "loja" | "cnpj" | "faturamento" | "horario";
+  ultima_pergunta?: "loja" | "cnpj" | "faturamento" | "horario" | "cnpj_numero";
   /** Horários oferecidos (ISO), na ordem em que apareceram para o lead. */
   slots_oferecidos?: string[];
+  /** Horário que o lead escolheu, esperando o CNPJ para confirmar (ISO). */
+  horario_escolhido?: string;
+  /** Quando a IA pediu o número do CNPJ (pede uma vez; sem resposta, a consultoria é confirmada assim mesmo). */
+  cnpj_pedido_em?: string;
+  /** Já insistiu uma vez (número errado ou dúvida): na próxima, confirma sem ele. */
+  cnpj_insistiu?: boolean;
+  /** CNPJ que o lead mandou (14 caracteres) e os dados públicos da Receita. */
+  cnpj_numero?: string;
+  receita?: import("./julia/cnpj-lead").DadosReceita;
   /** Trecho mais importante que o lead disse (vai no aviso ao Pedro). */
   frase_chave?: string;
   /** Classificação calculada no código. */

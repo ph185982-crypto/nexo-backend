@@ -1,7 +1,9 @@
+import { transcreverNoServidor, transcritorAtivo } from "./transcritor/cliente";
 import { geminiAtivo, geminiTranscrever } from "@/lib/ai/gemini";
 
 /**
- * Transcrição de áudio: Gemini primeiro (plano gratuito do Google AI Studio, chave em
+ * Transcrição de áudio: primeiro o transcritor próprio (modelo aberto no nosso servidor, sem custo por áudio,
+ * ver ./transcritor); as outras são reserva. Gemini (plano gratuito do Google AI Studio, chave em
  * GOOGLE_AI_API_KEY); se ele falhar ou não estiver configurado, OpenAI Whisper de reserva.
  *
  * Audio transcription via OpenAI Whisper (whisper-1).
@@ -35,6 +37,11 @@ export async function transcribeAudio(
   audioBuffer: Buffer,
   mimeType: string = "audio/ogg"
 ): Promise<string | null> {
+  if (transcritorAtivo()) {
+    const texto = await transcreverNoServidor(audioBuffer);
+    if (texto) return texto;
+  }
+
   if (geminiAtivo()) {
     const texto = await geminiTranscrever(audioBuffer, mimeType);
     if (texto) return texto;
