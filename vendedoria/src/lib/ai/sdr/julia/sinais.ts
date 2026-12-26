@@ -56,14 +56,19 @@ export function escolherSlot(mensagem: string, oferecidos: string[], agora: Date
   const pega = (f: (c: (typeof cands)[number]) => boolean) => { const r = filtro.filter(f); if (r.length) filtro = r; return r.length > 0; };
 
   // posição ("o primeiro", "1", "segunda opção") — só quando a mensagem é curta
-  const curta = t.split(/\s+/).length <= 4;
+  const daTarde = t.match(/\b(\d{1,2})\s*(?:h|horas?)?\s*da tarde\b/); // "2 da tarde" é hora, não "opção 2"
+  const curta = t.split(/\s+/).length <= 4 && !daTarde;
   if (curta && /^(o |a )?(1|primeir[oa]|1a|1o|opcao 1)\b/.test(t)) return cands[0].iso;
   if (curta && /^(o |a )?(2|segund[oa] opcao|segundo|2a|2o|opcao 2|o outro|a outra)\b/.test(t) && cands[1]) return cands[1].iso;
 
   let algum = false;
   // hora
   const hm = t.match(/\b(\d{1,2})\s*(?:h|:|horas?)\s*(\d{2})?\b/);
-  if (hm) {
+  if (daTarde) {
+    const h = Number(daTarde[1]);
+    if (!pega((c) => c.hora === (h < 12 ? h + 12 : h))) return null; // hora que não foi oferecida: não adivinha
+    algum = true;
+  } else if (hm) {
     const h = Number(hm[1]); const m = hm[2] ? Number(hm[2]) : null;
     algum = pega((c) => (c.hora === h || c.hora === h + 12) && (m === null || c.minuto === m)) || algum;
   } else if (/(?:^|\bas\s+|\bpode ser\s+)(\d{1,2})\b(?!\s*\/)/.test(t) && Number(t.match(/(?:^|\bas\s+|\bpode ser\s+)(\d{1,2})\b/)![1]) >= 3) {
@@ -72,7 +77,8 @@ export function escolherSlot(mensagem: string, oferecidos: string[], agora: Date
   } else if (/meio ?dia|12/.test(t)) algum = pega((c) => c.hora === 12) || algum;
   else if (/almoco|hora do almoco/.test(t)) algum = pega((c) => c.hora >= 11 && c.hora <= 13) || algum;
   else if (/(a )?noite|fim da tarde|final da tarde|tardezinha|18|seis e meia|cinco/.test(t)) algum = pega((c) => c.hora >= 17) || algum;
-  else if (/manha/.test(t)) algum = pega((c) => c.hora < 12) || algum;
+  else if (/\bmanha\b/.test(t)) algum = pega((c) => c.hora < 12) || algum; // "amanhã" não é "manhã"
+  else if (/\btarde\b/.test(t.replace(/boa tarde/g, ""))) algum = pega((c) => c.hora >= 13) || algum;
   // dia
   if (/\bhoje\b/.test(t)) algum = pega((c) => c.ehHoje) || algum;
   else if (/\bamanha\b/.test(t)) algum = pega((c) => c.ehAmanha) || algum;

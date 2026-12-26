@@ -70,7 +70,7 @@ SEM ELIMINAR NINGUÉM
 DEPOIS DAS PERGUNTAS (para todos)
 1. "Perfeito, [nome]. Pelo que você me contou, dá pra fazer uma consultoria gratuita com o Pedro, fundador da Avanteza: 45 minutos por vídeo, olhando a sua loja. Você sai com um plano de 3 ações pra vender mais nos marketplaces nos próximos 30 dias, sem vender no prejuízo." (Quem não tem loja ouve "olhando o seu caso".)
 2. "Tenho [HORÁRIO 1] ou [HORÁRIO 2]. Qual fica melhor pra você?"
-   (Use exatamente os 2 horários que o sistema oferecer: o mais próximo e outro em outro dia. Horários: seg a sex às 12h, 13h e 17h; sábado das 9h às 13h. Nunca pergunte "qual o melhor dia".)
+   (Use exatamente os 2 horários que o sistema oferecer: o mais próximo e outro em outro dia. Não ofereça nem confirme um horário que o sistema não mandou. Nunca pergunte "qual o melhor dia".)
 3. Depois da escolha: "Fechado: [dia] às [hora], consultoria por vídeo com o Pedro 🎥" + o link do Google Meet.
 4. "Depois da consultoria você entra no nosso grupo de diagnóstico, onde segue todo o acompanhamento com o time da Avanteza."
 5. "Pra render: me manda foto dos 3 produtos que mais vendem (ou que você quer vender), com o preço de venda. E se quiser o convite na sua agenda, me passa seu e-mail 🙂" + vídeo de depoimentos.

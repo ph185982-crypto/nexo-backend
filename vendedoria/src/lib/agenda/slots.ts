@@ -173,6 +173,23 @@ export function horariosConsultoria(env: Record<string, string | undefined> = pr
   };
 }
 
+/**
+ * Agenda aberta de fim de ano (pedido do dono em 26/12/2026): até 04/01/2027, das 9h às 12h e das 13h às 18h (de hora em
+ * hora, a última começa às 17h). Sábado mantém o limite de 14h, sem o meio-dia. 01/01 (feriado) e domingos: sem horário.
+ * Depois de 04/01 voltam sozinhos os horários normais.
+ */
+export const AGENDA_ESPECIAL = {
+  de: 20261226, ate: 20270104, semana: [9, 10, 11, 13, 14, 15, 16, 17], sabado: [9, 10, 11, 13], fechados: [20270101],
+};
+
+function horasDoDia(p: PartesBRT, normais: { semana: number[]; sabado: number[] }, especial: typeof AGENDA_ESPECIAL | null): number[] {
+  const data = p.ano * 10_000 + p.mes * 100 + p.dia;
+  const e = especial && data >= especial.de && data <= especial.ate ? especial : null;
+  if (e?.fechados.includes(data)) return [];
+  const h = e ?? normais;
+  return p.diaSemana === 6 ? h.sabado : DIAS_SEMANA_UTEIS.includes(p.diaSemana) ? h.semana : [];
+}
+
 export type PeriodoConsultoria = "almoco" | "fim_de_tarde" | "sabado";
 export function periodoConsultoria(d: Date): PeriodoConsultoria {
   const p = partesBRT(d);
@@ -190,8 +207,7 @@ export function horariosLivresConsultoria(opts: { agora?: Date; ocupados?: Inter
   const out: Slot[] = [];
   for (let d = 0; d <= (opts.dias ?? 14); d++) {
     const ref = partesBRT(new Date(agora.getTime() + d * 86_400_000));
-    const horas = ref.diaSemana === 6 ? h.sabado : DIAS_SEMANA_UTEIS.includes(ref.diaSemana) ? h.semana : [];
-    for (const hora of horas) {
+    for (const hora of horasDoDia(ref, h, opts.horarios ? null : AGENDA_ESPECIAL)) {
       const inicio = deBRT(ref.ano, ref.mes, ref.dia, hora);
       if (inicio.getTime() < limite) continue;
       const fim = new Date(inicio.getTime() + duracao);
