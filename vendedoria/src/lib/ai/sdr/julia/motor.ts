@@ -126,7 +126,7 @@ export function citaPreco(t: string): boolean {
  * tudo. Casos Eloisa/Daniela (17/11): "vou te conectar com o Pedro… salva o contato dele" sem passagem nenhuma — o lead
  * ficava esperando uma ligação que o Pedro não sabia que existia.
  */
-const ANUNCIA_ROTA = /(vou te (conectar|passar|encaminhar)|te (conectar|passar|encaminhar) (com|pro|pra|para)\b|ja passei (o )?(seu|teu) contato|salv[ae]r? o contato|contato dele|(pedro|ele|especialista|fundador) (vai|ira) te (ligar|chamar)|(pedro|ele) te (liga|chama)\b|ficou (combinado|agendado|marcado)|deixar agendado|nao faz sentido|nao e (o|um bom) momento|falta (um )?minimo|falta de (capital|experiencia))/;
+const ANUNCIA_ROTA = /(vou te (conectar|passar|encaminhar)|te (conectar|passar|encaminhar) (com|pro|pra|para)\b|ja passei (o )?(seu|teu) contato|salv[ae]r? o contato|contato dele|(pedro|ele|especialista|fundador|consultor( nosso)?) (vai|ira) te (ligar|chamar)|(pedro|ele|consultor( nosso)?) te (liga|chama)\b|ficou (combinado|agendado|marcado)|deixar agendado|nao faz sentido|nao e (o|um bom) momento|falta (um )?minimo|falta de (capital|experiencia))/;
 export function anunciaRota(t: string): boolean {
   return ANUNCIA_ROTA.test(sem(t));
 }

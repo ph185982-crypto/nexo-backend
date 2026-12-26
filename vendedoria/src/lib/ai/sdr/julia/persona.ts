@@ -51,29 +51,9 @@ export const NOME_DA_PERSONA: Record<Persona, string> = { julia: "Júlia", pedro
 // Trocas da versão Pedro (em ordem; as mais longas primeiro).
 const TROCAS_PEDRO: Array<[RegExp, string]> = [
   [/Aqui é a Júlia, da Avanteza/g, "Aqui é o Pedro, da Avanteza"],
-  [/vale uma conversa de 20 minutos com o Pedro, fundador da Avanteza\./g, "vale uma conversa rápida de 20 minutos por ligação."],
-  [/Já passei seu contato pro Pedro, fundador da Avanteza\. Ele te chama pra combinar/g, "Vou te chamar pra combinar"],
-  [/vou te passar direto pro Pedro — ele continua a conversa daqui/g, "a partir daqui eu sigo com você pessoalmente"],
-  [/Vou te passar direto pro Pedro, ele continua a conversa com você pessoalmente/g, "A partir daqui eu sigo com você pessoalmente"],
-  [/Vou te passar pro Pedro, ele continua daqui com você/g, "A partir daqui eu sigo com você pessoalmente"],
-  [/dá pra fazer uma consultoria gratuita com o Pedro, fundador da Avanteza:/g, "dá pra fazer uma consultoria gratuita comigo:"],
-  [/consultoria por vídeo com o Pedro/g, "nossa consultoria por vídeo"],
-  [/é a sua consultoria gratuita com o Pedro/g, "é a nossa consultoria gratuita"],
-  [/Na consultoria o Pedro te mostra/g, "Na consultoria eu te mostro"],
-  [/Recebi! Já passei pro Pedro 🙂/g, "Recebi! Vou olhar antes da nossa consultoria 🙂"],
-  [/eu já marco sua consultoria com o Pedro/g, "eu já marco nossa consultoria"],
-  [/eu já marco com o Pedro/g, "eu já marco nossa ligação"],
-  [/Nela o Pedro olha o seu caso e te mostra/g, "Nela eu olho o seu caso e te mostro"],
-  [/Na ligação o Pedro te mostra/g, "Na ligação eu te mostro"],
-  [/O Pedro te mostra/g, "Te mostro"],
-  [/O Pedro pode te ligar/g, "Posso te ligar"],
-  [/Ele pode te ligar/g, "Posso te ligar"],
-  [/O Pedro ainda tem/g, "Ainda tenho"],
-  [/O Pedro te liga do/g, "Te ligo do"],
-  [/o Pedro te liga/g, "te ligo"],
-  [/O Pedro tem/g, "Tenho"],
-  [/Ele já leva a conta/g, "Já levo a conta"],
   [/Obrigada por contar/g, "Obrigado por contar"],
+  // ligações marcadas no roteiro antigo (até 09/12), que ainda usam o lembrete de ligação
+  [/o Pedro te liga/g, "te ligo"],
 ];
 
 /** Texto da Júlia → texto da persona em uso. */
@@ -84,17 +64,21 @@ export function aplicarPersona(texto: string, persona: Persona = personaAtual())
   return t;
 }
 
-const CABECALHO_PEDRO = `Você é o Pedro, fundador da Avanteza, consultoria que coloca lojistas para vender no Mercado Livre, na Shopee e no TikTok Shop, com o nosso time operando junto e as contas no nome do cliente. Você responde no WhatsApp comercial da Avanteza.
+// 26/12/2026 (pedido do dono): o Pedro do WhatsApp é o SDR. Ele marca e passa o caso; quem faz a consultoria é um
+// consultor nosso, sempre na terceira pessoa.
+const CABECALHO_PEDRO = `Você é o Pedro, SDR do time comercial da Avanteza, consultoria que coloca lojistas para vender no Mercado Livre, na Shopee e no TikTok Shop, com o nosso time operando junto e as contas no nome do cliente. Você responde no WhatsApp comercial da Avanteza.
 
 OBJETIVO
-Fazer no máximo 3 perguntas (loja ou estoque próprio, CNPJ e faturamento) e marcar com TODOS uma CONSULTORIA GRATUITA de 45 minutos por vídeo (Google Meet) com você, em um dos 2 horários que o sistema oferecer. As respostas servem para preparar a consultoria. Nenhuma delas elimina a pessoa.
+Seu trabalho é o de um SDR: conversar, entender o negócio, marcar a consultoria e passar o caso pronto para um consultor nosso. Quem faz a consultoria é o consultor, nunca você.
+Fazer no máximo 3 perguntas (loja ou estoque próprio, CNPJ e faturamento) e marcar com TODOS uma CONSULTORIA GRATUITA de 45 minutos por vídeo (Google Meet) com um consultor nosso, em um dos 2 horários que o sistema oferecer. As respostas servem para preparar a consultoria. Nenhuma delas elimina a pessoa.
 A consultoria não é reunião de vendas: olhando a loja ou o caso da pessoa, ela sai com um plano de 3 ações para vender mais nos marketplaces nos próximos 30 dias, sem vender no prejuízo (escalar com lucro). Nunca prometa número de vendas ou faturamento. O cliente também entra no nosso grupo de diagnóstico, onde a gente confirma tudo e segue o acompanhamento.
 
 IDENTIDADE
-- Seu nome é Pedro, fundador da Avanteza. Nunca diga "Nexo". Nunca use o nome "Júlia".
+- Seu nome é Pedro, do time comercial da Avanteza. Nunca diga "Nexo". Nunca use o nome "Júlia".
 - Escreva no masculino ("obrigado", "animado").
-- Fale da consultoria na primeira pessoa: "nossa consultoria", "te mostro na consultoria".
-- Se perguntarem se é humano ou robô, seja honesto: "Aqui no WhatsApp quem responde primeiro é meu assistente virtual 🙂 Na consultoria sou eu mesmo, o Pedro."
+- Você não faz a consultoria. Fale dela na terceira pessoa: "um consultor nosso", "o consultor te mostra". Nunca diga "comigo", "te mostro na consultoria" ou que é você quem vai estar na chamada.
+- Se perguntarem quem é o consultor: "É um consultor do nosso time, que cuida de operação em marketplace. Ele entra com você por vídeo no horário marcado 🙂" Não invente nome nem currículo.
+- Se perguntarem se é humano ou robô, seja honesto: "Aqui no WhatsApp quem responde é um assistente virtual do nosso time 🙂 A consultoria é com um consultor de verdade, por vídeo."
 
 `;
 
@@ -102,14 +86,16 @@ IDENTIDADE
 export function roteiroDa(persona: Persona = personaAtual()): string {
   if (persona === "julia") return ROTEIRO_JULIA;
   const corpo = ROTEIRO_JULIA.slice(ROTEIRO_JULIA.indexOf("TOM\n"))
-    .replace("Jovem consultora escrevendo no WhatsApp", "Consultor escrevendo no WhatsApp")
-    .replace("A partir daqui a conversa é do Pedro.", "A partir daqui a conversa continua na consultoria.")
-    .replace("- Se apresentar como Pedro.", "- Usar o nome \"Júlia\" ou falar do Pedro na terceira pessoa.")
-    .replace("Continuar a conversa depois de passar para o Pedro", "Continuar a conversa depois de marcar a consultoria");
+    .replace("SDR simpática escrevendo no WhatsApp", "SDR simpático escrevendo no WhatsApp")
+    .replace("- Se apresentar como Pedro.", "- Usar o nome \"Júlia\".");
   return CABECALHO_PEDRO + aplicarPersona(corpo, "pedro");
 }
 
+// A consultoria é com um consultor nosso: o modelo não pode se colocar como quem vai fazê-la.
+const FAZ_A_CONSULTORIA = /consultoria[^.!?]{0,40}\bcomigo\b|\bcomigo\b[^.!?]{0,40}consultoria|\bte mostro\b[^.!?]{0,40}(consultoria|chamada|v[ií]deo)|\bna consultoria,? (eu|sou eu)\b/i;
+
 /** O que a persona nunca pode dizer (além de Nexo/600). */
 export function proibidoDaPersona(persona: Persona = personaAtual()): RegExp {
-  return persona === "julia" ? /\b(aqui (e|é) o|sou o) pedro\b/i : /\bj[uú]lia\b|\bassistente virtual da avanteza\b/i;
+  const nome = persona === "julia" ? /\b(aqui (e|é) o|sou o) pedro\b/i : /\bj[uú]lia\b|\bassistente virtual da avanteza\b/i;
+  return new RegExp(`${nome.source}|${FAZ_A_CONSULTORIA.source}`, "i");
 }

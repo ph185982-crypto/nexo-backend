@@ -267,7 +267,7 @@ async function transferirParaHumano(args: {
 
   const nome = session.nome || (pareceNomeDePessoa(lead.profileName) ? lead.profileName : null);
   const texto = aplicarPersona(motivo === "ia_travou"
-    ? `${nome ? `${nome.split(/\s+/)[0]}, ` : ""}pra não te fazer repetir nada, vou te passar direto pro Pedro — ele continua a conversa daqui 🙏`
+    ? `${nome ? `${nome.split(/\s+/)[0]}, ` : ""}pra não te fazer repetir nada, vou te passar direto pra um consultor nosso, que continua a conversa por aqui 🙏`
     : mensagemDeTransferencia(motivo, nome), await carregarPersona());
   try {
     const wamid = await sendWhatsAppMessage(provider.businessPhoneNumberId, lead.phoneNumber, texto, token);

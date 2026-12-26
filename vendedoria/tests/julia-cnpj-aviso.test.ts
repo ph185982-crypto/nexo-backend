@@ -37,7 +37,7 @@ test("lê e valida o CNPJ, com e sem pontuação, com letras, e separa número e
 test("escolheu o horário e tem CNPJ: pede o número uma vez, antes de confirmar", () => {
   const o = turno(base, "o primeiro");
   assert.equal(o.acao, "pedir_cnpj");
-  assert.match(o.mensagens.join("\n"), /^Perfeito, Marcos![^\n]*\nPra eu confirmar e já passar o seu caso pro nosso time de consultoria, me manda o CNPJ da empresa\?/);
+  assert.match(o.mensagens.join("\n"), /^Perfeito, Marcos![^\n]*\nPra eu confirmar e já passar o seu caso pro consultor, me manda o CNPJ da empresa\?/);
   assert.equal(o.sessao.horario_escolhido, A.iso);
 });
 

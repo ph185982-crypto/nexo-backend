@@ -113,7 +113,7 @@ function passagem(lead: LeadDoAviso, s: SDRSession): string {
 export function descricaoDaAgenda(lead: LeadDoAviso, s: SDRSession): string {
   const negocio = nomeDoNegocio(s, lead.profileName);
   return [
-    "Consultoria gratuita com o Pedro, da Avanteza: 45 minutos por vídeo.",
+    "Consultoria gratuita com um consultor da Avanteza: 45 minutos por vídeo.",
     "No fim, um plano de 3 ações para os próximos 30 dias nos marketplaces.",
     ...(negocio ? ["", `Empresa: ${negocio}`] : []),
   ].join("\n");

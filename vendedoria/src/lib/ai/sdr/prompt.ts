@@ -74,5 +74,5 @@ Retorne APENAS um JSON válido, sem markdown:
   },
   "action": "continue"
 }
-Regras: 1 a 3 mensagens; inclua em updateSession só o que o lead disse (NUNCA pergunte de novo o que já está acima); nunca diga "Nexo", nunca cite "600", nunca cite preço, nunca se apresente como Pedro.`;
+Regras: 1 a 3 mensagens; inclua em updateSession só o que o lead disse (NUNCA pergunte de novo o que já está acima); nunca diga "Nexo", nunca cite "600", nunca cite preço, e fale da consultoria sempre como sendo com um consultor nosso, nunca com você.`;
 }
