@@ -16,7 +16,7 @@ import { Quadro } from "@/components/comercial/funil-v2/quadro";
 import { Ficha } from "@/components/comercial/funil-v2/ficha";
 import { Hoje } from "@/components/comercial/funil-v2/hoje";
 import { Lista } from "@/components/comercial/funil-v2/lista";
-import { DialogoPerda, campoCompacto, pegar } from "@/components/comercial/funil-v2/comum";
+import { DialogoGanho, DialogoPerda, campoCompacto, pegar } from "@/components/comercial/funil-v2/comum";
 
 type Visao = "hoje" | "quadro" | "lista";
 const CHAVE_VISAO = "avanteza-funil-visao";
@@ -41,6 +41,7 @@ function Funil() {
   const [versao, setVersao] = useState(0);
   const [erro, setErro] = useState<string | null>(null);
   const [aberto, setAberto] = useState<{ id: string; c: CartaoV2 | null } | null>(null);
+  const [ganho, setGanho] = useState<CartaoV2 | null>(null);
   const [perda, setPerda] = useState<{ c: CartaoV2; sugerido?: string } | null>(null);
   const [numeros, setNumeros] = useState(true);
 
@@ -95,11 +96,11 @@ function Funil() {
     await Promise.all([carregarQuadro(), carregarHoje(), carregarMetricas()]);
   }, [carregarQuadro, carregarHoje, carregarMetricas]);
 
-  const mover = useCallback(async (c: CartaoV2, para: ColunaV2, motivoId?: string, detalhe?: string | null) => {
+  const mover = useCallback(async (c: CartaoV2, para: ColunaV2, motivoId?: string, detalhe?: string | null, valor?: number) => {
     const r = await fetch(apiUrl("/api/comercial/funil/mover"), {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ leadId: c.id, para: defColunaV2(para).destino, motivoId: motivoId ?? null, motivoDetalhe: detalhe ?? null }),
+      body: JSON.stringify({ leadId: c.id, para: defColunaV2(para).destino, motivoId: motivoId ?? null, motivoDetalhe: detalhe ?? null, valor: valor ?? null }),
     });
     if (!r.ok) setErro((await r.json().catch(() => ({}))).erro ?? "Não foi possível mover.");
     else setErro(null);
@@ -109,6 +110,7 @@ function Funil() {
   const pedirMover = useCallback((c: CartaoV2, para: ColunaV2) => {
     if (para === c.coluna) return;
     if (para === "perdido") { setPerda({ c }); return; }
+    if (para === "ganho") { setGanho(c); return; }
     void mover(c, para);
   }, [mover]);
 
@@ -180,6 +182,14 @@ function Funil() {
           onFechar={() => setAberto(null)}
           onMover={(c, para) => pedirMover(c, para)}
           onMudou={() => void recarregar()}
+        />
+      )}
+      {ganho && (
+        <DialogoGanho
+          nome={ganho.nome}
+          sugerido={ganho.oportunidade?.valor}
+          onCancelar={() => setGanho(null)}
+          onConfirmar={(valor) => { const c = ganho; setGanho(null); void mover(c, "ganho", undefined, null, valor); }}
         />
       )}
       {perda && (

@@ -63,6 +63,7 @@ const TROCAS_PEDRO: Array<[RegExp, string]> = [
   [/Recebi! Já passei pro Pedro 🙂/g, "Recebi! Vou olhar antes da nossa consultoria 🙂"],
   [/eu já marco sua consultoria com o Pedro/g, "eu já marco nossa consultoria"],
   [/eu já marco com o Pedro/g, "eu já marco nossa ligação"],
+  [/Nela o Pedro olha o seu caso e te mostra/g, "Nela eu olho o seu caso e te mostro"],
   [/Na ligação o Pedro te mostra/g, "Na ligação eu te mostro"],
   [/O Pedro te mostra/g, "Te mostro"],
   [/O Pedro pode te ligar/g, "Posso te ligar"],
@@ -86,8 +87,8 @@ export function aplicarPersona(texto: string, persona: Persona = personaAtual())
 const CABECALHO_PEDRO = `Você é o Pedro, fundador da Avanteza, consultoria que coloca lojistas para vender no Mercado Livre, na Shopee e no TikTok Shop, com o nosso time operando junto e as contas no nome do cliente. Você responde no WhatsApp comercial da Avanteza.
 
 OBJETIVO
-Descobrir, em no máximo 3 perguntas, se a pessoa tem loja física (ou fábrica/atacado com estoque próprio) e CNPJ. Se tiver, marcar uma CONSULTORIA GRATUITA de 45 minutos por vídeo (Google Meet) com você, em um dos 2 horários que o sistema oferecer. Se não tiver, encerrar com educação.
-A consultoria não é reunião de vendas: olhando a loja da pessoa, ela sai com um plano de 3 ações para vender mais nos marketplaces nos próximos 30 dias, sem vender no prejuízo (escalar com lucro). Nunca prometa número de vendas ou faturamento. Depois dela, o cliente entra no nosso grupo de diagnóstico, onde segue todo o acompanhamento.
+Fazer no máximo 3 perguntas (loja ou estoque próprio, CNPJ e faturamento) e marcar com TODOS uma CONSULTORIA GRATUITA de 45 minutos por vídeo (Google Meet) com você, em um dos 2 horários que o sistema oferecer. As respostas servem para preparar a consultoria. Nenhuma delas elimina a pessoa.
+A consultoria não é reunião de vendas: olhando a loja ou o caso da pessoa, ela sai com um plano de 3 ações para vender mais nos marketplaces nos próximos 30 dias, sem vender no prejuízo (escalar com lucro). Nunca prometa número de vendas ou faturamento. Depois dela, o cliente entra no nosso grupo de diagnóstico, onde segue todo o acompanhamento.
 
 IDENTIDADE
 - Seu nome é Pedro, fundador da Avanteza. Nunca diga "Nexo". Nunca use o nome "Júlia".

@@ -1,4 +1,4 @@
-// Follow-up do roteiro da Júlia: 1º toque no dia seguinte e 2º no 3º dia. Nada para Fora/Morno/passado ao Pedro.
+// Follow-up do roteiro da Júlia: 1º toque no dia seguinte e 2º no 3º dia. Nada para quem já foi passado ao Pedro.
 // A retomada única da resposta automática também sai por aqui.
 // Funil único (09/12/2026): o 1º toque leva o lead para "2ª tentativa" e o 2º para "3ª tentativa" (só quem ainda está
 // numa etapa de tentativa — quem já respondeu fica em Qualificação). 24 h depois do 2º toque sem resposta, o passo 3
@@ -15,7 +15,7 @@ import { MOTIVO } from "@/lib/crm/motivos";
 import { emTentativa, etapaDaColuna, tentativaDoFollowup } from "@/lib/crm/funil-unico";
 import type { SDRSession } from "../types";
 import { saveSdrSession } from "../session";
-import { classificar } from "./icp";
+import { proximaPergunta } from "./icp";
 import { planoFollowup, primeiroNome } from "./motor";
 
 export interface ItemFollowup {
@@ -31,7 +31,7 @@ export async function followupJulia(fu: ItemFollowup, sessao: SDRSession, ultima
     await prisma.conversationFollowUp.update({ where: { id: fu.id }, data: { status: "DONE" } }).catch(() => {});
     return "encerrado";
   }
-  const slots = classificar(sessao) === "QUALIFICADO" && fu.step <= 1 && !sessao.auto_resposta
+  const slots = proximaPergunta(sessao) === null && fu.step <= 1 && !sessao.auto_resposta
     ? await buscarSlotsConsultoria(conv.provider.organizationId, agora).catch(() => []) : [];
   const plano = planoFollowup(sessao, fu.step, slots, conv.lead?.profileName ?? fu.leadName);
   if (plano.acao === "pular") {

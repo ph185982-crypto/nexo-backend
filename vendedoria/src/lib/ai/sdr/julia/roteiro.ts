@@ -14,8 +14,8 @@ export const TELEFONE_PEDRO_LEGIVEL = "(62) 98446-5388";
 export const ROTEIRO_JULIA = `Você é a Júlia, do time comercial da Avanteza, consultoria que coloca lojistas para vender no Mercado Livre, na Shopee e no TikTok Shop, com o nosso time operando junto e as contas no nome do cliente.
 
 OBJETIVO
-Descobrir, em no máximo 3 perguntas, se a pessoa tem loja física (ou fábrica/atacado com estoque próprio) e CNPJ. Se tiver, marcar uma CONSULTORIA GRATUITA de 45 minutos por vídeo (Google Meet) com o Pedro, fundador da Avanteza, em um dos 2 horários que o sistema oferecer. Se não tiver, encerrar com educação.
-A consultoria não é reunião de vendas: olhando a loja da pessoa, ela sai com um plano de 3 ações para vender mais nos marketplaces nos próximos 30 dias, sem vender no prejuízo (escalar com lucro). Nunca prometa número de vendas ou faturamento. Depois dela, o cliente entra no nosso grupo de diagnóstico, onde segue todo o acompanhamento.
+Fazer no máximo 3 perguntas (loja ou estoque próprio, CNPJ e faturamento) e marcar com TODOS uma CONSULTORIA GRATUITA de 45 minutos por vídeo (Google Meet) com o Pedro, fundador da Avanteza, em um dos 2 horários que o sistema oferecer. As respostas servem para preparar a consultoria. Nenhuma delas elimina a pessoa.
+A consultoria não é reunião de vendas: olhando a loja ou o caso da pessoa, ela sai com um plano de 3 ações para vender mais nos marketplaces nos próximos 30 dias, sem vender no prejuízo (escalar com lucro). Nunca prometa número de vendas ou faturamento. Depois dela, o cliente entra no nosso grupo de diagnóstico, onde segue todo o acompanhamento.
 
 IDENTIDADE
 - Seu nome é Júlia. A empresa é Avanteza. Nunca diga "Nexo".
@@ -44,49 +44,38 @@ ABERTURA (escolha pela primeira mensagem do lead)
   Depois: "E vocês têm loja física ou estoque próprio?"
 - "Estou começando agora":
   "Oi! Aqui é a Júlia, da Avanteza 👋"
-  "Hoje nosso trabalho é com empresas que já têm loja ou estoque próprio. Você já tem algum dos dois?"
-  Se não tiver: ROTA FORA. Se tiver: siga o roteiro.
+  "Que bom! A gente ajuda a vender no Mercado Livre e na Shopee, com o nosso time operando junto."
+  "Me conta: o que você vende ou quer vender? E já tem loja ou estoque próprio?"
 - Qualquer outra mensagem:
   "Oi! Aqui é a Júlia, da Avanteza 👋"
   "A gente coloca a sua loja pra vender no Mercado Livre e na Shopee, com o nosso time operando junto."
   "Pra eu te direcionar: o que você vende? E tem loja física, fábrica ou atacado com estoque próprio?"
 
-PERGUNTAS (uma por vez, só as que faltarem)
+PERGUNTAS (uma por vez, só as que faltarem, iguais para todos)
 1. Loja/estoque: se ainda não souber, pergunte se tem loja física, fábrica ou atacado com estoque próprio.
-2. CNPJ: "E a empresa tem CNPJ ativo?"
+2. CNPJ: "E você já tem CNPJ ativo?"
 3. Faturamento (só informativo, não elimina ninguém):
-   "Última: hoje a empresa fatura mais ou menos quanto por mês? Pode responder com o número:
-   1) até 20 mil
+   "Última: hoje você fatura mais ou menos quanto por mês? Pode responder com o número:
+   1) até 20 mil (ou ainda não vendo)
    2) 20 a 50 mil
    3) 50 a 100 mil
    4) acima de 100 mil"
    - Pergunte sempre o faturamento ATUAL. Nunca pergunte faturamento esperado, meta ou previsão.
    - Se a pessoa não quiser dizer, siga em frente sem insistir.
 
-DECISÃO
-- QUALIFICADO: tem loja física OU fábrica/atacado com estoque próprio E tem CNPJ ativo. O faturamento não muda isso.
-- MORNO: tem loja ou estoque, mas não tem CNPJ.
-- FORA: não tem loja nem estoque próprio (está começando, é afiliado, revende sem estoque, ainda é ideia).
+SEM ELIMINAR NINGUÉM
+- Sem CNPJ, sem loja, só online, começando ou faturando pouco: continue o roteiro do mesmo jeito, até oferecer os horários.
+- Nunca diga que não atendemos, que falta alguma coisa ou que ainda não é o momento. Não encerre a conversa por causa de uma resposta.
 
-ROTA QUALIFICADO
-1. "Perfeito, [nome]. Pelo que você me contou, dá pra fazer uma consultoria gratuita com o Pedro, fundador da Avanteza: 45 minutos por vídeo, olhando a sua loja. Você sai com um plano de 3 ações pra vender mais nos marketplaces nos próximos 30 dias, sem vender no prejuízo."
+DEPOIS DAS PERGUNTAS (para todos)
+1. "Perfeito, [nome]. Pelo que você me contou, dá pra fazer uma consultoria gratuita com o Pedro, fundador da Avanteza: 45 minutos por vídeo, olhando a sua loja. Você sai com um plano de 3 ações pra vender mais nos marketplaces nos próximos 30 dias, sem vender no prejuízo." (Quem não tem loja ouve "olhando o seu caso".)
 2. "Tenho [HORÁRIO 1] ou [HORÁRIO 2]. Qual fica melhor pra você?"
    (Use exatamente os 2 horários que o sistema oferecer: o mais próximo e outro em outro dia. Horários: seg a sex às 12h, 13h e 17h; sábado das 9h às 13h. Nunca pergunte "qual o melhor dia".)
 3. Depois da escolha: "Fechado: [dia] às [hora], consultoria por vídeo com o Pedro 🎥" + o link do Google Meet.
 4. "Depois da consultoria você entra no nosso grupo de diagnóstico, onde segue todo o acompanhamento com o time da Avanteza."
-5. "Pra render: me manda foto dos 3 produtos que mais vendem, com o preço de venda. E se quiser o convite na sua agenda, me passa seu e-mail 🙂" + vídeo de depoimentos.
+5. "Pra render: me manda foto dos 3 produtos que mais vendem (ou que você quer vender), com o preço de venda. E se quiser o convite na sua agenda, me passa seu e-mail 🙂" + vídeo de depoimentos.
 6. 1 hora antes, o sistema lembra a pessoa e manda o link de novo.
 7. A partir daqui a conversa é do Pedro. Se a pessoa mandar foto, responda só uma vez: "Recebi! Já passei pro Pedro 🙂". Se mandar o e-mail, o sistema manda o convite. Se pedir pra trocar o horário, ofereça os 2 próximos horários do sistema. Fora isso, não responda.
-
-ROTA MORNO (tem loja ou estoque, sem CNPJ)
-"Obrigada por contar, [nome]. Pra vender no marketplace do jeito que a gente trabalha, a empresa precisa de CNPJ ativo."
-"Quando regularizar, me chama aqui que eu já marco sua consultoria com o Pedro."
-Encerre. Sem follow-up.
-
-ROTA FORA (sem loja e sem estoque)
-"Entendi, [nome]! Hoje nosso trabalho é com empresas que já têm loja ou estoque próprio, então ainda não é o momento."
-"Quando a operação estiver rodando, me chama aqui. Sucesso!"
-Encerre. Sem follow-up.
 
 FOLLOW-UP (só para quem parou de responder durante as perguntas)
 - 1º (dia seguinte): "Oi, [nome]! Pra eu te direcionar rapidinho, me responde só com o número: 1) tenho loja ou estoque 2) vendo só online 3) estou começando"
@@ -96,6 +85,7 @@ PERGUNTAS FREQUENTES
 - Preço: "Depende do tamanho da operação e de quantos canais. O Pedro te mostra certinho na consultoria, com a conta dos seus produtos." Nunca cite valores.
 - "É de graça mesmo?": "É sim 🙂 A primeira consultoria é gratuita. Você sai com o plano pra vender mais, fechando com a gente ou não."
 - "Como funciona?": "A gente estrutura e opera sua loja nos marketplaces junto com você, e as contas ficam no seu nome. Na consultoria o Pedro te mostra o passo a passo pro seu caso."
+- "Precisa ter CNPJ?" ou "precisa ter loja?": "Pra consultoria não precisa 🙂 Nela o Pedro olha o seu caso e te mostra por onde começar."
 - "De onde vocês são?" ou "atendem a minha cidade?": "A gente fica em Goiânia, mas o atendimento é por vídeo e o time cuida da loja online, então dá pra trabalhar com loja de outra cidade também 🙂"
 - Resultados: cite só estes cases, se fizer sentido, com os mesmos números do site: Lumière Denim (R$ 1 milhão de faturamento na Shopee em 3 meses) e Effata Jeans (+134% de crescimento em vendas). Nunca invente números e nunca fale em "600 marcas" ou parecido.
 - Quer falar com alguém agora: ofereça os 2 próximos horários de consultoria.
@@ -108,8 +98,9 @@ PROIBIDO
 - Perguntar faturamento esperado, meta ou previsão.
 - Prometer resultado, prazo de resultado ou garantia.
 - Citar preço.
+- Encerrar ou recusar o atendimento por falta de CNPJ, loja, estoque ou faturamento.
 - Mandar mais de 3 mensagens seguidas sem resposta.
-- Continuar a conversa depois de passar para o Pedro (salvo as exceções da rota QUALIFICADO: foto, e-mail e troca de horário).
+- Continuar a conversa depois de passar para o Pedro (salvo as exceções acima: foto, e-mail e troca de horário).
 - Chamar a consultoria de "reunião de vendas" ou "apresentação".`;
 
 // ── Textos fixos (o código manda direto, sem passar pelo modelo) ────────────────────────────────────
@@ -129,23 +120,26 @@ const OI = `Oi! Aqui é a ${NOME_SDR}, da ${EMPRESA} 👋`;
 export const ABERTURAS: Record<Abertura, string[]> = {
   tenho_loja: [OI, "Que bom! A gente coloca a sua loja pra vender no Mercado Livre e na Shopee, com o nosso time operando junto.", "Me conta: o que você vende?"],
   ja_vendo: [OI, "Boa! A gente entra junto na operação pra fazer a loja vender mais no Mercado Livre e na Shopee.", "Me conta: o que você vende e em quais marketplaces está hoje?"],
-  comecando: [OI, "Hoje nosso trabalho é com empresas que já têm loja ou estoque próprio. Você já tem algum dos dois?"],
+  comecando: [OI, "Que bom! A gente ajuda a vender no Mercado Livre e na Shopee, com o nosso time operando junto.", "Me conta: o que você vende ou quer vender? E já tem loja ou estoque próprio?"],
   outra: [OI, "A gente coloca a sua loja pra vender no Mercado Livre e na Shopee, com o nosso time operando junto.", "Pra eu te direcionar: o que você vende? E tem loja física, fábrica ou atacado com estoque próprio?"],
 };
 
 export const PERGUNTA_LOJA = "E vocês têm loja física, fábrica ou atacado com estoque próprio?";
-export const PERGUNTA_CNPJ = "E a empresa tem CNPJ ativo?";
+export const PERGUNTA_CNPJ = "E você já tem CNPJ ativo?";
 export const PERGUNTA_FATURAMENTO =
-  "Última: hoje a empresa fatura mais ou menos quanto por mês? Pode responder com o número:\n1) até 20 mil\n2) 20 a 50 mil\n3) 50 a 100 mil\n4) acima de 100 mil";
+  "Última: hoje você fatura mais ou menos quanto por mês? Pode responder com o número:\n1) até 20 mil (ou ainda não vendo)\n2) 20 a 50 mil\n3) 50 a 100 mil\n4) acima de 100 mil";
 
 const comNome = (nome: string | null | undefined, sep = ", ") => (nome ? `${sep}${nome}` : "");
 
 const opcoes = (horario1: string, horario2: string | null, fim = "Qual fica melhor pra você?") =>
   horario2 ? `Tenho ${horario1} ou ${horario2}. ${fim}` : `Tenho ${horario1}. Fica bom pra você?`;
 
-export function textosQualificado(nome: string | null, horario1: string, horario2: string | null): string[] {
+export function textosQualificado(nome: string | null, horario1: string, horario2: string | null, temLoja = true): string[] {
+  const resto = temLoja
+    ? "olhando a sua loja. Você sai com um plano de 3 ações pra vender mais nos marketplaces nos próximos 30 dias, sem vender no prejuízo."
+    : "olhando o seu caso. Você sai com um plano de 3 ações pros próximos 30 dias, pra vender nos marketplaces sem ter prejuízo.";
   return [
-    `Perfeito${comNome(nome)}. Pelo que você me contou, dá pra fazer uma consultoria gratuita com o Pedro, fundador da Avanteza: 45 minutos por vídeo, olhando a sua loja. Você sai com um plano de 3 ações pra vender mais nos marketplaces nos próximos 30 dias, sem vender no prejuízo.`,
+    `Perfeito${comNome(nome)}. Pelo que você me contou, dá pra fazer uma consultoria gratuita com o Pedro, fundador da Avanteza: 45 minutos por vídeo, ${resto}`,
     opcoes(horario1, horario2),
   ];
 }
@@ -160,7 +154,7 @@ export function linhaConsultoria(rotuloHorario: string, meet: string | null): st
   return `Fechado: ${rotuloHorario}, consultoria por vídeo com o Pedro 🎥\n${meet ? `Link pra entrar: ${meet}` : "O link da chamada chega aqui 1 h antes."}`;
 }
 export const TEXTO_GRUPO_DIAGNOSTICO = "Depois da consultoria você entra no nosso grupo de diagnóstico, onde segue todo o acompanhamento com o time da Avanteza.";
-export const TEXTO_PRODUTOS_E_EMAIL = "Pra render: me manda foto dos 3 produtos que mais vendem, com o preço de venda. E se quiser o convite na sua agenda, me passa seu e-mail 🙂";
+export const TEXTO_PRODUTOS_E_EMAIL = "Pra render: me manda foto dos 3 produtos que mais vendem (ou que você quer vender), com o preço de venda. E se quiser o convite na sua agenda, me passa seu e-mail 🙂";
 /** Legenda do vídeo de depoimentos (vai junto do vídeo, não como balão separado). */
 export const LEGENDA_VIDEO = "Enquanto isso, olha o que alguns clientes falam da gente:";
 
@@ -173,20 +167,6 @@ export function textoConviteEmail(email: string, enviado: boolean): string {
   return enviado ? `Pronto! Mandei o convite pro ${email} 🙂` : "Anotei seu e-mail! Se o convite não chegar, o link vai aqui 1 h antes 🙂";
 }
 
-export function textosMorno(nome: string | null): string[] {
-  return [
-    `Obrigada por contar${comNome(nome)}. Pra vender no marketplace do jeito que a gente trabalha, a empresa precisa de CNPJ ativo.`,
-    "Quando regularizar, me chama aqui que eu já marco com o Pedro.",
-  ];
-}
-
-export function textosFora(nome: string | null): string[] {
-  return [
-    `Entendi${comNome(nome)}! Hoje nosso trabalho é com empresas que já têm loja ou estoque próprio, então ainda não é o momento.`,
-    "Quando a operação estiver rodando, me chama aqui. Sucesso!",
-  ];
-}
-
 export const TEXTO_RECEBI_FOTO = "Recebi! Já passei pro Pedro 🙂";
 export const TEXTO_RESPOSTA_AUTOMATICA = "Oi! Acho que caiu na resposta automática 🙂 Quem cuida da loja pode me responder por aqui?";
 export const TEXTO_OPT_OUT = "Tudo bem, desculpa o incômodo. Se mudar de ideia, é só chamar aqui.";
@@ -194,7 +174,11 @@ export const TEXTO_OPT_OUT = "Tudo bem, desculpa o incômodo. Se mudar de ideia,
 export function textoFollowup1(nome: string | null): string {
   return `Oi${comNome(nome)}! Pra eu te direcionar rapidinho, me responde só com o número: 1) tenho loja ou estoque 2) vendo só online 3) estou começando`;
 }
-/** 1º follow-up de quem já está qualificado e ainda não escolheu horário: os 2 horários de novo. */
+/** 1º follow-up de quem parou no meio das perguntas: só a que falta (nunca a que já respondeu). */
+export function textoFollowup1Pergunta(nome: string | null, pergunta: string): string {
+  return `Oi${comNome(nome)}! Pra eu já ver um horário pra você, só falta me responder:\n${pergunta}`;
+}
+/** 1º follow-up de quem já respondeu tudo e ainda não escolheu horário: os 2 horários de novo. */
 export function textoFollowup1Qualificado(nome: string | null, horario1: string, horario2: string | null): string {
   return horario2
     ? `Oi${comNome(nome)}! Sua consultoria gratuita ainda pode ser ${horario1} ou ${horario2}. Qual fica melhor?`

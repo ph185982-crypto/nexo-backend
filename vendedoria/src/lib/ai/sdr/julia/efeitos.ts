@@ -13,7 +13,7 @@ import { proximoEnvio } from "@/lib/followup/janela";
 import type { SDRSession } from "../types";
 import { saveSdrSession } from "../session";
 import { dadosParaEventoCrm, sincronizarQualificacaoNoLead } from "../sincronizar-crm";
-import { ROTULO_FAIXA, ehPrioridade } from "./icp";
+import { ROTULO_FAIXA, cnpjAtivo, ehPrioridade, lojaOuEstoque } from "./icp";
 import { primeiroNome, turnoPosPassagem } from "./motor";
 import { LEGENDA_VIDEO, linhaConsultoria, textoConviteEmail, textosConfirmacao, textosHorarioOcupado, textosSemHorario } from "./roteiro";
 
@@ -51,9 +51,13 @@ export function formatarAvisoPedro(lead: LeadRef & { adHeadline?: string | null;
   const faixa = s.faixa_faturamento !== undefined ? ROTULO_FAIXA[s.faixa_faturamento] : "não informado";
   const marketplace = s.marketplace_atual?.length ? s.marketplace_atual.join(", ") : "não";
   const frase = (s.frase_chave || s.problema_principal || "").trim();
+  // Todo mundo chega à consultoria (26/12): o título diz se bate o perfil, para o Pedro se preparar.
+  const cnpj = cnpjAtivo(s), loja = lojaOuEstoque(s);
+  const fora = [loja === false ? "sem loja/estoque" : null, cnpj === false ? "sem CNPJ" : null].filter(Boolean).join(" e ");
+  const simNao = (v: boolean | null) => (v === null ? "não informado" : v ? "sim" : "não");
   return [
-    `🔥 Qualificado: ${nome} – ${s.empresa?.trim() || "empresa não informada"} (${s.segmento?.trim() || "segmento não informado"})`,
-    `Faturamento: ${faixa} | CNPJ: sim | Loja/estoque: ${s.tipo_estoque || "sim"}`,
+    `${fora ? `📅 Consultoria (${fora})` : "🔥 Qualificado"}: ${nome} – ${s.empresa?.trim() || "empresa não informada"} (${s.segmento?.trim() || "segmento não informado"})`,
+    `Faturamento: ${faixa} | CNPJ: ${simNao(cnpj)} | Loja/estoque: ${loja === false ? "não" : s.tipo_estoque || simNao(loja)}`,
     `Marketplace hoje: ${marketplace}`,
     `Frase dele: "${frase || "—"}"`,
     `Consultoria gratuita: ${rotuloHorario ?? "a combinar (agenda cheia)"} | Anúncio: ${lead.adHeadline?.trim() || lead.adSourceId || "—"}`,
@@ -154,9 +158,9 @@ export async function efetivarPassagem(a: {
   }
 
   // CRM: "Ligação marcada", compromisso, atividade; follow-ups param.
-  await moverLeadPorTipo(lead.id, p.organizationId, "ESCALATED", rotulo ? `Consultoria gratuita marcada pela Júlia: ${rotulo}` : "Qualificado — Pedro combina o horário", "QUALIFICADO", { dadosCrm: dadosParaEventoCrm(s) });
+  await moverLeadPorTipo(lead.id, p.organizationId, "ESCALATED", rotulo ? `Consultoria gratuita marcada pela Júlia: ${rotulo}` : "Respondeu tudo — Pedro combina o horário", "QUALIFICADO", { dadosCrm: dadosParaEventoCrm(s) });
   if (inicio && rotulo) await emitirEventoCrm({ tipo: "reuniao.agendada", leadId: lead.id, reuniaoEm: inicio.toISOString(), dados: dadosParaEventoCrm(s) });
-  await prisma.leadActivity.create({ data: { leadId: lead.id, type: "STATUS_CHANGE", description: rotulo ? `Consultoria gratuita marcada com o Pedro: ${rotulo}${meet ? ` (${meet})` : ""}` : "Qualificado e passado ao Pedro (sem horário livre)", createdBy: "AI_AGENT" } }).catch(() => {});
+  await prisma.leadActivity.create({ data: { leadId: lead.id, type: "STATUS_CHANGE", description: rotulo ? `Consultoria gratuita marcada com o Pedro: ${rotulo}${meet ? ` (${meet})` : ""}` : "Passado ao Pedro (sem horário livre na agenda)", createdBy: "AI_AGENT" } }).catch(() => {});
   await encerrarFollowups(conversationId);
   await sincronizarQualificacaoNoLead(lead.id, s).catch(() => {});
   if (ehPrioridade(s)) await marcarPrioridade(lead.id, p.organizationId).catch(() => {});

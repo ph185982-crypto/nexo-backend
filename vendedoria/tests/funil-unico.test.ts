@@ -151,6 +151,7 @@ async function organizacao(marca: string) {
     await prisma.ownerNotification.deleteMany({ where: { organizationId: org.id } });
     await prisma.leadStageHistory.deleteMany({ where: { leadId: { in: ids } } });
     await prisma.comOportunidade.deleteMany({ where: { leadId: { in: ids } } });
+    await prisma.calendarEvent.deleteMany({ where: { organizationId: org.id } });
     await prisma.lead.deleteMany({ where: { organizationId: org.id } });
     await prisma.motivoEncerramento.deleteMany({ where: { organizationId: org.id } });
     await prisma.kanbanColumn.deleteMany({ where: { organizationId: org.id } });
@@ -269,6 +270,23 @@ test("mover no funil: Perdido exige motivo da etapa; Proposta cria a oportunidad
     const hist = await o.prisma.leadStageHistory.findMany({ where: { leadId: l.id }, orderBy: { enteredAt: "asc" } });
     assert.deepEqual(hist.map((h) => h.toName), ["Em qualificação", "Ligação marcada", "Proposta", "Perdido"]);
 
+    // Ganho com o valor fechado: grava no lead (é o que vai no evento de compra da Meta). Valor zero é recusado.
+    const g0 = await moverNoFunil({ leadId: l.id, para: "ganho", ator: "u", valor: 0 });
+    assert.deepEqual(g0, { ok: false, erro: "Informe um valor maior que zero" });
+    const lg = await o.lead("Ligação marcada");
+    assert.ok((await moverNoFunil({ leadId: lg.id, para: "ganho", ator: "u", valor: 3500 })).ok);
+    const lgd = (await o.prisma.lead.findUnique({ where: { id: lg.id }, include: { kanbanColumn: true } }))!;
+    assert.equal(lgd.valorContrato, 3500); assert.equal(lgd.kanbanColumn.name, "Ganho");
+
+    // Sem valor informado, o evento de compra usa o valor da oportunidade (não o padrão de R$ 2.497).
+    const { enviarEventoMeta } = await import("@/lib/meta-capi");
+    await o.prisma.comOportunidade.update({ where: { id: op.id }, data: { valorUnico: 1200, valorMensal: 300 } });
+    await o.prisma.lead.update({ where: { id: l.id }, data: { ctwaClid: `CL${marca}` } });
+    assert.equal((await enviarEventoMeta(l.id, "Purchase", { env: { META_CAPI_DRY_RUN: "true" } })).resultado, "DRY_RUN");
+    const ev = (await o.prisma.metaConversionEvent.findFirst({ where: { leadId: l.id, eventName: "Purchase" } }))!;
+    assert.equal((ev.payload as unknown as { data: Array<{ custom_data: { value: number } }> }).data[0].custom_data.value, 1500);
+    await o.prisma.metaConversionEvent.deleteMany({ where: { leadId: l.id } });
+
     // Mesma etapa: não mexe.
     const r4 = await moverNoFunil({ leadId: l.id, para: "perdido", ator: "u", motivoId: preco.id });
     assert.ok(r4.ok && !r4.mudou);
@@ -339,7 +357,7 @@ test("cadência da IA: 1º follow-up → 2ª tentativa, 2º → 3ª, 24 h depois
   }
 });
 
-test("turnos da IA: abertura → 1ª tentativa; resposta → Qualificação; Morno e Fora → Perdido com motivo", { skip: !temBanco, timeout: 120_000 }, async () => {
+test("turnos da IA: abertura → 1ª tentativa; resposta → Qualificação; sem CNPJ ou sem loja continua em Qualificação e recebe os horários", { skip: !temBanco, timeout: 120_000 }, async () => {
   process.env.SDR_DEBOUNCE_MS = "0";
   process.env.OPENAI_API_KEY = "fake-openai-key";
   process.env.META_CAPI_DRY_RUN = "true";
@@ -371,14 +389,26 @@ test("turnos da IA: abertura → 1ª tentativa; resposta → Qualificação; Mor
     assert.equal((await morno.diz("Oi, vi o anúncio e quero saber mais")).kanbanColumn.name, "1º Contato", "abertura");
     assert.equal((await morno.diz("Tenho loja física de roupas no centro")).kanbanColumn.name, "Em qualificação", "respondeu");
     const lm = await morno.diz("Não tenho CNPJ, vendo como pessoa física");
-    assert.equal(lm.kanbanColumn.name, "Perdido", "morno");
-    assert.equal(lm.motivoEncerramento?.nome, "Sem interesse agora");
+    assert.equal(lm.kanbanColumn.name, "Em qualificação", "sem CNPJ não sai do funil");
+    const lh = await morno.diz("2");
+    assert.equal(lh.kanbanColumn.name, "Em qualificação", "horários oferecidos sem marcar como qualificado");
+    assert.equal(lh.motivoEncerramento, null);
+    const ultima = await o.prisma.whatsappMessage.findFirst({ where: { role: "ASSISTANT", conversation: { leadId: morno.l.id } }, orderBy: { sentAt: "desc" } });
+    assert.match(ultima!.content, /Qual fica melhor pra você\?|Fica bom pra você\?/);
+    // Escolhe o horário: vai para "Ligação marcada", como qualquer outro, com o perfil gravado.
+    const sess = (await o.prisma.whatsappConversation.findFirst({ where: { leadId: morno.l.id }, select: { id: true } }))!;
+    const { loadSdrSession } = await import("@/lib/ai/sdr/session");
+    assert.equal((await loadSdrSession(sess.id))?.icp, "MORNO");
+    assert.equal((await morno.diz("o primeiro")).kanbanColumn.name, "Ligação marcada");
+    const aviso = await o.prisma.ownerNotification.findFirst({ where: { leadId: morno.l.id }, orderBy: { createdAt: "desc" } });
+    assert.match(aviso!.body, /^📅 Consultoria \(sem CNPJ\)/);
+    assert.match(aviso!.body, /CNPJ: não \| Loja\/estoque: loja física/);
 
     const fora = await conversa();
     await fora.diz("Oi, vi o anúncio e quero saber mais");
     const lf = await fora.diz("Não tenho loja nem estoque, estou começando agora do zero");
-    assert.equal(lf.kanbanColumn.name, "Perdido", "fora");
-    assert.equal(lf.motivoEncerramento?.nome, "Fora do perfil (ICP)");
+    assert.equal(lf.kanbanColumn.name, "Em qualificação", "sem loja não sai do funil");
+    assert.equal(lf.motivoEncerramento, null);
   } finally {
     f.restaurar();
     await o.limpar();

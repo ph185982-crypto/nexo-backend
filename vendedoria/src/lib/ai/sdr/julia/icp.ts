@@ -1,4 +1,7 @@
-// Regras de qualificação da Júlia — no código, não no prompt (o modelo só ajuda a ler as respostas).
+// Perfil do lead no roteiro da Júlia — no código, não no prompt (o modelo só ajuda a ler as respostas).
+//
+// Desde 26/12/2026 (regra do dono) o perfil NÃO encerra ninguém: todos respondem as mesmas perguntas e recebem os
+// horários da consultoria. Ele continua gravado no Lead (icpStatus) para comparar depois quem comprou.
 //
 //  • QUALIFICADO = tem loja física OU fábrica/atacado com estoque próprio E tem CNPJ ativo. Faturamento não elimina.
 //  • MORNO       = tem loja/estoque, sem CNPJ.
@@ -82,12 +85,10 @@ export function classificar(s: SDRSession): Icp {
 
 export type Pergunta = "loja" | "cnpj" | "faturamento";
 
-/** Próxima pergunta do roteiro (só as que faltam, uma por vez). null = nada a perguntar. */
+/** Próxima pergunta do roteiro (só as que faltam, uma por vez), igual para todos. null = hora de oferecer horário. */
 export function proximaPergunta(s: SDRSession): Pergunta | null {
   if (lojaOuEstoque(s) === null) return "loja";
-  if (lojaOuEstoque(s) === false) return null;
   if (cnpjAtivo(s) === null) return "cnpj";
-  if (cnpjAtivo(s) === false) return null;
   if (s.faixa_faturamento === undefined && !s.faturamento_perguntado) return "faturamento";
   return null;
 }

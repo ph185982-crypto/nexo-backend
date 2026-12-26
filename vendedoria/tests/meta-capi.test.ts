@@ -134,6 +134,13 @@ test("envio: dry-run, dedupe, filtros, retentativas, falha, sem config, reenvio"
     const ok200 = (async () => new Response(JSON.stringify({ events_received: 1 }), { status: 200 })) as unknown as typeof fetch;
     assert.equal((await enviarEventoMeta(e.id, "LeadSubmitted", { env: ENV_BASE, fetchImpl: ok200, reenviar: true })).resultado, "SENT");
 
+    // 6b) O WABA vem do número conectado quando META_WABA_ID não está definido
+    const w = await mk();
+    const prov = await prisma.whatsappProviderConfig.create({ data: { organizationId: org.id, businessPhoneNumberId: `PN${marca}`, accountName: "t", displayPhoneNumber: "1", wabaId: "WABA_DO_NUMERO" } });
+    assert.equal((await enviarEventoMeta(w.id, "LeadSubmitted", { env: { ...ENV_BASE, META_WABA_ID: undefined }, fetchImpl: ok200 })).resultado, "SENT");
+    assert.ok(JSON.stringify((await leitura(w.id, "LeadSubmitted"))?.payload).includes("WABA_DO_NUMERO"));
+    await prisma.whatsappProviderConfig.delete({ where: { id: prov.id } });
+
     // 7) Meta aceitou 2xx mas events_received=0 → FAILED
     const g = await mk();
     const zero = (async () => new Response(JSON.stringify({ events_received: 0 }), { status: 200 })) as unknown as typeof fetch;

@@ -7,7 +7,7 @@ import { pareceNomeDePessoa } from "../handoff-gate";
 import {
   ABERTURAS, PERGUNTA_CNPJ, PERGUNTA_FATURAMENTO, PERGUNTA_LOJA, PROIBIDO_SEMPRE, FATURAMENTO_FUTURO,
   TEXTO_FOLLOWUP_2, TEXTO_RECEBI_FOTO, TEXTO_RESPOSTA_AUTOMATICA,
-  sem, textoFollowup1, textoFollowup1Qualificado, textosConfirmacao, textosFora, textosMorno, textosNovosHorarios, textosQualificado,
+  sem, textoFollowup1, textoFollowup1Pergunta, textoFollowup1Qualificado, textosConfirmacao, textosNovosHorarios, textosQualificado,
   tipoDeAbertura, type Abertura,
 } from "./roteiro";
 import { proibidoDaPersona, type Persona } from "./persona";
@@ -15,8 +15,8 @@ import { classificar, cnpjAtivo, lerFaixa, lojaOuEstoque, proximaPergunta, simOu
 import { ehMidia, ehRespostaAutomatica, escolherSlot, extrairEmail, pediuTrocarHorario } from "./sinais";
 
 export type AcaoTurno =
-  | "abertura" | "perguntar" | "oferecer_horarios" | "marcar_ligacao" | "morno" | "fora"
-  | "ja_encerrado" | "silencio" | "auto_resposta_pausa" | "auto_resposta_parar";
+  | "abertura" | "perguntar" | "oferecer_horarios" | "marcar_ligacao"
+  | "silencio" | "auto_resposta_pausa" | "auto_resposta_parar";
 
 export interface SaidaTurno {
   acao: AcaoTurno;
@@ -171,16 +171,9 @@ export function turnoJulia(e: {
   const reacao = doModelo.filter((t) => !t.includes("?")).slice(0, 1);
   const respostaAPergunta = leadFezPergunta(e.mensagem) ? doModelo.slice(0, 2) : [];
 
-  // Já encerrado e nada mudou (caso Marlene, 26/12): a despedida sai uma vez só. Pergunta do lead ainda é respondida;
-  // o resto fica em silêncio. Antes, cada "ainda não" repetia a despedida e, na 3ª, virava "IA travou" para o dono.
-  // Se o lead contar algo novo (abriu o CNPJ, tem loja), o icp muda e o roteiro continua normalmente.
-  if ((icp === "FORA" && e.sessao.status === "fora") || (icp === "MORNO" && e.sessao.status === "morno")) {
-    return { acao: "ja_encerrado", mensagens: respostaAPergunta.filter((t) => !t.includes("?")), sessao: s, icp };
-  }
-  if (icp === "FORA") return { acao: "fora", mensagens: textosFora(nome), sessao: { ...s, status: "fora", etapa: "encerrado_fora", ultima_pergunta: undefined }, icp };
-  if (icp === "MORNO") return { acao: "morno", mensagens: textosMorno(nome), sessao: { ...s, status: "morno", etapa: "encerrado_morno", ultima_pergunta: undefined }, icp };
-
-  if (icp === "QUALIFICADO") {
+  // Loja e CNPJ respondidos (sim ou não): o roteiro é o mesmo para todos — faturamento e depois os horários. O perfil
+  // não encerra a conversa (regra do dono, 26/12); só quem bate o ICP ganha a marca de qualificado.
+  if (lojaOuEstoque(s) !== null && cnpjAtivo(s) !== null) {
     const oferecidos = s.slots_oferecidos ?? [];
     let escolhido = escolherSlot(e.mensagem, oferecidos, agora);
     if (!escolhido && up.horario_escolhido && oferecidos.includes(up.horario_escolhido)) escolhido = up.horario_escolhido;
@@ -197,15 +190,15 @@ export function turnoJulia(e: {
     }
     const msgs = perguntaAnterior === "horario"
       ? [...respostaAPergunta, ...textosNovosHorarios(a.label, b?.label ?? null)]
-      : [...respostaAPergunta, ...textosQualificado(nome, a.label, b?.label ?? null)];
+      : [...respostaAPergunta, ...textosQualificado(nome, a.label, b?.label ?? null, lojaOuEstoque(s) === true)];
     return {
       acao: "oferecer_horarios", mensagens: msgs.slice(-3),
-      sessao: { ...s, slots_oferecidos: [a.iso, ...(b ? [b.iso] : [])], ultima_pergunta: "horario", status: "qualificado", qualificado_em: s.qualificado_em ?? agora.toISOString() },
+      sessao: { ...s, slots_oferecidos: [a.iso, ...(b ? [b.iso] : [])], ultima_pergunta: "horario", ...(icp === "QUALIFICADO" ? { status: "qualificado" as const, qualificado_em: s.qualificado_em ?? agora.toISOString() } : { status: "em_qualificacao" as const }) },
       icp,
     };
   }
 
-  // PENDENTE: o modelo reage/responde; a próxima pergunta é a do roteiro (nunca uma já respondida).
+  // Falta loja ou CNPJ: o modelo reage/responde; a próxima pergunta é a do roteiro (nunca uma já respondida).
   const proxima = proximaPergunta(s) ?? "loja";
   const respondida = (t: string) => {
     const q = perguntaDoTexto(t);
@@ -268,19 +261,23 @@ export const MOTIVO_RESPOSTA_AUTOMATICA = "Resposta automática";
 
 /**
  * Follow-up do roteiro: 1º (dia seguinte) e 2º (3º dia). Funil único (09/12): o 2º NÃO encerra na hora — o lead fica
- * em "3ª tentativa" e, 24 h depois sem resposta, o passo 3 (sem mensagem) leva para Perdido. Nunca para Fora/Morno/passado.
+ * em "3ª tentativa" e, 24 h depois sem resposta, o passo 3 (sem mensagem) leva para Perdido. Nunca para quem já foi passado.
  */
 export function planoFollowup(sessao: SDRSession, step: number, slotsLivres: Slot[], nomePerfil?: string | null): PlanoFollowup {
   const s = { ...sessao };
   if (s.auto_resposta && !s.auto_resposta.retomada_em) {
     return { acao: "enviar", texto: TEXTO_RESPOSTA_AUTOMATICA, encerrar: true, sessao: { ...s, auto_resposta: { ...s.auto_resposta, retomada_em: new Date().toISOString() } } };
   }
-  const icp = classificar(s);
-  if (s.auto_resposta || icp === "FORA" || icp === "MORNO" || ["fora", "morno", "handoff_enviado"].includes(s.status)) return { acao: "pular", encerrar: true, sessao: s };
+  // "fora"/"morno" no status: conversas encerradas antes de 26/12, resposta automática ou pedido para parar.
+  if (s.auto_resposta || ["fora", "morno", "handoff_enviado"].includes(s.status)) return { acao: "pular", encerrar: true, sessao: s };
   const nome = primeiroNome(s, nomePerfil);
   if (step <= 1) {
-    if (icp === "QUALIFICADO" && slotsLivres[0]) {
+    const falta = proximaPergunta(s);
+    if (!falta && slotsLivres[0]) {
       return { acao: "enviar", texto: textoFollowup1Qualificado(nome, slotsLivres[0].label, slotsLivres[1]?.label ?? null), encerrar: false, sessao: { ...s, slots_oferecidos: slotsLivres.slice(0, 2).map((x) => x.iso), ultima_pergunta: "horario" } };
+    }
+    if (falta && falta !== "loja") {
+      return { acao: "enviar", texto: textoFollowup1Pergunta(nome, PERGUNTA_TEXTO[falta]), encerrar: false, sessao: { ...s, ultima_pergunta: falta, ...(falta === "faturamento" ? { faturamento_perguntado: true } : {}) } };
     }
     return { acao: "enviar", texto: textoFollowup1(nome), encerrar: false, sessao: { ...s, ultima_pergunta: "loja" } };
   }
@@ -288,7 +285,7 @@ export function planoFollowup(sessao: SDRSession, step: number, slotsLivres: Slo
   return { acao: "perder", encerrar: true, perdido: MOTIVO_SEM_RESPOSTA, sessao: { ...s, status: "inativo" } };
 }
 
-/** Resposta ao 1º follow-up ("1", "2", "3"): 1 = tem loja/estoque; 2 = só online (fora); 3 = começando (fora). */
+/** Resposta ao 1º follow-up ("1", "2", "3"): 1 = tem loja/estoque; 2 = só online; 3 = começando (2 e 3: sem loja). */
 export function lerRespostaFollowup(mensagem: string): boolean | null {
   const t = sem(mensagem).trim();
   if (/^1\b/.test(t)) return true;

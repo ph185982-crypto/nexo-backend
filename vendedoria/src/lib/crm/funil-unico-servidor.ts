@@ -158,6 +158,8 @@ export interface MoverNoFunil {
   ator: string;
   motivoId?: string | null;
   motivoDetalhe?: string | null;
+  /** Valor fechado (R$), pedido ao mover para Ganho. Vai no evento de compra da Meta e na receita do funil. */
+  valor?: number | null;
 }
 
 export type ResultadoMoverFunil = { ok: true; mudou: boolean; de: EtapaFunil; para: EtapaFunil; oportunidadeId: string | null } | { ok: false; erro: string };
@@ -175,6 +177,12 @@ export async function moverNoFunil(m: MoverNoFunil): Promise<ResultadoMoverFunil
   const destino = colunaDaEtapa(colunas, m.para);
   if (!destino) return { ok: false, erro: `Não existe coluna para "${defEtapa(m.para).nome}" nesta organização` };
   if (m.para === "perdido" && !m.motivoId) return { ok: false, erro: "Escolha o motivo da perda" };
+
+  // Antes de mover: o evento de compra lê o valor do lead assim que ele entra em Ganho.
+  if (m.para === "ganho" && m.valor != null) {
+    if (!Number.isFinite(m.valor) || m.valor <= 0) return { ok: false, erro: "Informe um valor maior que zero" };
+    await prisma.lead.update({ where: { id: lead.id }, data: { valorContrato: m.valor } });
+  }
 
   // Oportunidade do lead: a em andamento; saindo de Ganho/Perdido, a mais recente (reabre).
   let op = await prisma.comOportunidade.findFirst({ where: { leadId: lead.id, status: "EM_ANDAMENTO" }, orderBy: { criadoEm: "desc" }, select: { id: true, funilId: true, etapaId: true } });

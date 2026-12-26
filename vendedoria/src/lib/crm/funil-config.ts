@@ -39,13 +39,14 @@ export const ALVOS_COLUNA: Record<string, AlvoColuna> = {
 
 /**
  * Colunas que disparam o evento LeadSubmitted: "Qualificados" (layout legado,
- * coluna CUSTOM) ou a canônica equivalente (PROPOSTA_NEGOCIACAO). Propositalmente
- * NÃO inclui Proposta / Reunião / Contrato: outros agentes movem leads para lá sem
- * checar o ICP, e o evento deve significar "bateu loja física + faturamento + CNPJ".
+ * coluna CUSTOM), a canônica equivalente (PROPOSTA_NEGOCIACAO) e "Ligação marcada".
+ * Desde 26/12/2026 a IA leva todo lead até a consultoria, com ou sem CNPJ/loja: o evento
+ * significa "marcou a consultoria" (ou bateu o perfil), e quem ensina à Meta quem compra é o
+ * Purchase (Ganho). NÃO inclui Proposta / Reunião / Contrato, que outros caminhos usam.
  * Se quiser que etapas seguintes também avisem a Meta, acrescente os tipos aqui.
  */
 export const COLUNAS_QUALIFICADO = {
-  // "Ligação marcada" (tipo ESCALATED, ex-"Handoff enviado"): só entra quem é QUALIFICADO e escolheu horário (roteiro da Júlia).
+  // "Ligação marcada" (tipo ESCALATED, ex-"Handoff enviado"): entra quem respondeu as perguntas e escolheu horário.
   tipos: ["QUALIFICADO", "PROPOSTA_NEGOCIACAO", "ESCALATED"],
   nomes: ["qualificados", "qualificado", "ligacao marcada"],
 };
