@@ -16,7 +16,7 @@ import { ehMidia, ehRespostaAutomatica, escolherSlot, extrairEmail, pediuTrocarH
 
 export type AcaoTurno =
   | "abertura" | "perguntar" | "oferecer_horarios" | "marcar_ligacao" | "morno" | "fora"
-  | "silencio" | "auto_resposta_pausa" | "auto_resposta_parar";
+  | "ja_encerrado" | "silencio" | "auto_resposta_pausa" | "auto_resposta_parar";
 
 export interface SaidaTurno {
   acao: AcaoTurno;
@@ -171,6 +171,12 @@ export function turnoJulia(e: {
   const reacao = doModelo.filter((t) => !t.includes("?")).slice(0, 1);
   const respostaAPergunta = leadFezPergunta(e.mensagem) ? doModelo.slice(0, 2) : [];
 
+  // Já encerrado e nada mudou (caso Marlene, 26/12): a despedida sai uma vez só. Pergunta do lead ainda é respondida;
+  // o resto fica em silêncio. Antes, cada "ainda não" repetia a despedida e, na 3ª, virava "IA travou" para o dono.
+  // Se o lead contar algo novo (abriu o CNPJ, tem loja), o icp muda e o roteiro continua normalmente.
+  if ((icp === "FORA" && e.sessao.status === "fora") || (icp === "MORNO" && e.sessao.status === "morno")) {
+    return { acao: "ja_encerrado", mensagens: respostaAPergunta.filter((t) => !t.includes("?")), sessao: s, icp };
+  }
   if (icp === "FORA") return { acao: "fora", mensagens: textosFora(nome), sessao: { ...s, status: "fora", etapa: "encerrado_fora", ultima_pergunta: undefined }, icp };
   if (icp === "MORNO") return { acao: "morno", mensagens: textosMorno(nome), sessao: { ...s, status: "morno", etapa: "encerrado_morno", ultima_pergunta: undefined }, icp };
 

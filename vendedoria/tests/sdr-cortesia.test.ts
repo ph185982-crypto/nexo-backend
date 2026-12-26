@@ -11,7 +11,7 @@ process.env.OWNER_WHATSAPP_NUMBER = "5562900000001";
 const temBanco = Boolean(process.env.DATABASE_URL);
 
 test("cortesia: reação, emoji e despedidas curtas; perguntas e respostas de verdade não", () => {
-  for (const t of [TEXTO_REACAO, "👍", "🙏🙏", "Ok", "Ok obrigado", "Até logo", "ate amanhã", "Valeu!", "Muito obrigada", "blz, combinado", "Perfeito, obrigado!", "  "]) {
+  for (const t of [TEXTO_REACAO, "👍", "🙏🙏", "Ok", "Ok obrigado", "Até logo", "ate amanhã", "Valeu!", "Muito obrigada", "blz, combinado", "Perfeito, obrigado!", "Tá bom", "Amém 🙌🙏", "  "]) {
     assert.equal(ehApenasCortesia(t), true, `deveria ser cortesia: "${t}"`);
   }
   for (const t of ["Qual o preço?", "Pode ser às 10h", "Não, prefiro à tarde", "obrigado mas quanto custa", "Bom dia", "sim", "ok mas e se eu não puder amanhã de manhã", "Quero mudar o horário"]) {
