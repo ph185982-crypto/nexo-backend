@@ -4,8 +4,8 @@ import { partesBRT } from "@/lib/agenda/slots";
 import { SEPARADOR_AVISO } from "@/lib/whatsapp/aviso-dono-regras";
 import { pareceNomeDePessoa } from "../handoff-gate";
 import type { SDRSession } from "../types";
-import { ROTULO_FAIXA, cnpjAtivo, lojaOuEstoque } from "./icp";
-import { formatarCnpj, negocioDaReceita, pontosDeAtencao, tempoAberta, type DadosReceita } from "./cnpj-lead";
+import { cnpjAtivo, lojaOuEstoque } from "./icp";
+import { faturamentoInformado, formatarCnpj, negocioDaReceita, pontosDeAtencao, tempoAberta, type DadosReceita } from "./cnpj-lead";
 import { primeiroNome } from "./motor";
 
 export interface LeadDoAviso { phoneNumber: string; profileName: string | null; adHeadline?: string | null; adSourceId?: string | null }
@@ -80,16 +80,33 @@ export function resumoDoLead(lead: LeadDoAviso, s: SDRSession, inicio: Date | nu
     `📱 +${lead.phoneNumber}`,
     ...(q ? [`🎥 ${meet ?? "Sem link ainda: confira o Google Agenda"}`] : []),
     "",
-    "📋 *O QUE O LEAD CONTOU*",
+    "📋 *PASSAGEM DO SDR*",
+    passagem(lead, s),
+    "",
+    `💰 *Faturamento: ${faturamentoInformado(s.faixa_faturamento) ?? "não informado"}*`,
     `Vende: ${s.segmento?.trim() || "não informado"}`,
     `Loja/estoque: ${loja === null ? "não informado" : loja ? s.tipo_estoque || "sim" : "não"}`,
-    `Faturamento: ${s.faixa_faturamento !== undefined ? ROTULO_FAIXA[s.faixa_faturamento] : "não informado"}`,
     `Marketplaces hoje: ${s.marketplace_atual?.length ? s.marketplace_atual.join(", ") : "nenhum informado"}`,
     ...(frase ? [`"${frase}"`] : []),
     ...(lead.adHeadline?.trim() || lead.adSourceId ? [`Anúncio: ${lead.adHeadline?.trim() || lead.adSourceId}`] : []),
     "",
     ...blocoReceita(s, o.agora),
   ].join("\n");
+}
+
+/** O resumo que um SDR passaria ao consultor, só com o que o lead contou. */
+function passagem(lead: LeadDoAviso, s: SDRSession): string {
+  const nome = primeiroNome(s, lead.profileName), negocio = nomeDoNegocio(s, lead.profileName);
+  const loja = lojaOuEstoque(s), fat = faturamentoInformado(s.faixa_faturamento);
+  const quem = nome && negocio ? `${nome}, da ${negocio}` : nome ?? negocio ?? "este lead";
+  const fatos = [
+    s.segmento?.trim() ? `vende ${s.segmento.trim()}` : null,
+    loja === null ? null : loja ? `tem ${s.tipo_estoque || "loja ou estoque próprio"}` : "ainda não tem loja nem estoque",
+    fat ? `fatura ${fat}` : null,
+    s.marketplace_atual?.length ? `já vende em ${s.marketplace_atual.join(", ")}` : null,
+  ].filter(Boolean) as string[];
+  const lista = fatos.length > 1 ? `${fatos.slice(0, -1).join(", ")} e ${fatos.at(-1)}` : fatos[0];
+  return `Pedro, passando pra você: ${quem}.${lista ? ` ${lista.charAt(0).toUpperCase()}${lista.slice(1)}.` : ""}`;
 }
 
 /** Descrição do evento no Google Agenda. O lead convidado por e-mail vê este texto: nada de faturamento, Receita ou avaliação. */

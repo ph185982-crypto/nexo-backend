@@ -37,7 +37,7 @@ test("lê e valida o CNPJ, com e sem pontuação, com letras, e separa número e
 test("escolheu o horário e tem CNPJ: pede o número uma vez, antes de confirmar", () => {
   const o = turno(base, "o primeiro");
   assert.equal(o.acao, "pedir_cnpj");
-  assert.match(o.mensagens.join("\n"), /^Perfeito, Marcos![^\n]*\nAntes de confirmar, me passa o CNPJ da empresa\?/);
+  assert.match(o.mensagens.join("\n"), /^Perfeito, Marcos![^\n]*\nPra eu confirmar e já passar o seu caso pro nosso time de consultoria, me manda o CNPJ da empresa\?/);
   assert.equal(o.sessao.horario_escolhido, A.iso);
 });
 
@@ -91,9 +91,10 @@ test("Receita: usa a segunda fonte se a primeira falhar; fora do ar devolve null
 test("pontos de atenção saem dos dados; MEI não expõe o CPF da razão social", () => {
   const d = lerReceita(CNPJ, BRUTO)!;
   const p = pontosDeAtencao(base, d, AGORA).join("\n");
-  assert.match(p, /baixada/); assert.match(p, /comércio ou indústria/); assert.match(p, /MEI/); assert.match(p, /aberta há 2 meses/);
+  assert.match(p, /baixada/); assert.match(p, /comércio ou indústria/); assert.match(p, /É MEI e informou faturar 50 a 100 mil por mês \(600 mil a 1,2 milhão por ano\)/); assert.match(p, /aberta há 2 meses/);
   const bom = lerReceita(CNPJ, { ...BRUTO, descricao_situacao_cadastral: "ATIVA", opcao_pelo_mei: false, cnae_fiscal: 4781400, data_inicio_atividade: "2018-01-01" })!;
-  assert.deepEqual(pontosDeAtencao(base, bom, AGORA), []);
+  assert.deepEqual(pontosDeAtencao({ faixa_faturamento: 2 }, bom, AGORA), []);
+  assert.match(pontosDeAtencao(base, bom, AGORA).join(), /Está como ME/);
   assert.equal(negocioDaReceita(bom), "Loja Ficticia Comercio");
   const mei = lerReceita(CNPJ, { ...BRUTO, razao_social: "MARCOS TESTE 12345678909" })!;
   assert.equal(mei.razao_social, "Marcos Teste"); assert.equal(negocioDaReceita(mei), null);
@@ -107,6 +108,8 @@ test("aviso ao dono: 3 mensagens (resumo, nome do grupo, mensagem pronta) com li
   if (process.env.JULIA_MOSTRAR) console.log(p.join("\n\n=====\n\n"));
   assert.equal(p.length, 3);
   assert.match(p[0], /CONSULTORIA MARCADA\*\n\*Quarta, 30\/12, às 17h\*/); assert.ok(p[0].includes(meet)); assert.match(p[0], /PARA A REUNIÃO/);
+  assert.match(p[0], /Pedro, passando pra você: Marcos, da Bermudas Teste\. Vende bermudas, tem loja ou estoque próprio e fatura 50 a 100 mil por mês/);
+  assert.match(p[0], /\*Faturamento: 50 a 100 mil por mês \(600 mil a 1,2 milhão por ano\)\*/);
   assert.equal(p[1], "Diagnóstico Marcos | Bermudas Teste - 30/12 às 17h Avanteza");
   assert.ok(p[2].startsWith("Oi, Marcos!") && p[2].includes(meet) && p[2].includes("Quarta, 30/12, às 17h"));
   assert.doesNotMatch(p[2], /undefined|null|baixada|CNPJ|50 a 100/, "a mensagem para o cliente não leva dado interno");

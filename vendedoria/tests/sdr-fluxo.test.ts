@@ -74,7 +74,7 @@ test("SDR: quem responde todas as perguntas vai para o Pedro, mesmo se o modelo 
     assert.equal((await status()).kanbanColumn.name, "Qualificados");
     assert.notEqual((await status()).status, "ESCALATED", "passagem só quando escolher o horário");
     await msg("o primeiro");
-    assert.match(paraLead().at(-1)!, /me passa o CNPJ/, "antes de confirmar, pede o CNPJ");
+    assert.match(paraLead().at(-1)!, /me manda o CNPJ/, "antes de confirmar, pede o CNPJ");
     assert.notEqual((await status()).status, "ESCALATED", "ainda não confirmou");
     await msg("prefiro não passar agora"); // não insiste: confirma do mesmo jeito
 
@@ -163,7 +163,7 @@ test("SDR: lead no ICP que escolheu horário → ligação marcada, card movido,
 
   try {
     await processSdrResponse(conv.id, "pode ser nesse primeiro horário", { id: "a", aiProvider: "OPENAI", aiModel: "gpt-4o" }, msgId);
-    assert.ok(enviados.some((m) => /5562955556666: Antes de confirmar, me passa o CNPJ/.test(m)), enviados.join(" | "));
+    assert.ok(enviados.some((m) => /5562955556666: Pra eu confirmar e já passar o seu caso.*me manda o CNPJ/.test(m)), enviados.join(" | "));
     const id2 = `wamid.IC${Date.now()}`;
     await prisma.whatsappMessage.create({ data: { id: id2, content: "11.222.333/0001-81", type: "TEXT", role: "USER", sentAt: new Date(Date.now() + 1000), conversationId: conv.id } });
     await processSdrResponse(conv.id, "11.222.333/0001-81", { id: "a", aiProvider: "OPENAI", aiModel: "gpt-4o" }, id2);
@@ -182,7 +182,7 @@ test("SDR: lead no ICP que escolheu horário → ligação marcada, card movido,
     const dono = enviados.filter((m) => m.startsWith("5562900000001: ")).map((m) => m.slice(15));
     assert.equal(dono.length, 3, dono.join("\n---\n"));
     assert.match(dono[0], /CONSULTORIA MARCADA/); assert.match(dono[0], /Rafael Lima\* \| Rl Autopecas/); assert.match(dono[0], /50 a 100 mil/);
-    assert.match(dono[0], /11\.222\.333\/0001-81 \(ativa\)/); assert.match(dono[0], /Microempresa/); assert.match(dono[0], /Anapolis\/GO/);
+    assert.match(dono[0], /11\.222\.333\/0001-81 \(ativa\)/); assert.match(dono[0], /ME, até R\$ 360 mil/); assert.match(dono[0], /Anapolis\/GO/);
     assert.match(dono[1], /^Diagnóstico Rafael \| Rl Autopecas - \d\d\/\d\d às \d+h\d* Avanteza$/);
     assert.match(dono[2], /^Oi, Rafael! Tudo bem\? Aqui é o Pedro/); assert.match(dono[2], /confirmar se esse horário/);
     assert.doesNotMatch(ev?.description ?? "", /50 a 100|CNPJ|Receita/, "o convidado vê a descrição do evento");

@@ -30,6 +30,8 @@ import { MENSAGEM_FALHA_SDR } from "./fallback";
 import { deepseekAtivo, deepseekChat } from "@/lib/ai/deepseek";
 import { ehApenasCortesia, TEXTO_REACAO } from "./cortesia";
 import { type SDRSession, type SDRLLMResponse, SDR_EMPTY_SESSION } from "./types";
+import { esperarAudios } from "@/lib/whatsapp/audio";
+import { audioNaoLido, textoDoLead } from "@/lib/whatsapp/audio-regras";
 import { acquireAiLock, releaseAiLock } from "@/lib/ai/conversation-lock";
 
 const HANDOFF_NUMBER = process.env.OWNER_WHATSAPP_NUMBER ?? "5562984465388";
@@ -44,6 +46,7 @@ const HANDOFF_NUMBER = process.env.OWNER_WHATSAPP_NUMBER ?? "5562984465388";
 // o pool de conexões do Supabase (connection_limit=1 por instância, mas em
 // rajada de mensagens muitas instâncias concorrentes = pool cheio) e derrubou
 // o /api/conversations do CRM inteiro. Mantenha esse valor baixo.
+const TEXTO_AUDIO_NAO_LIDO = "Não consegui ouvir seu áudio aqui 😕 Pode me mandar por escrito?";
 const DEBOUNCE_MS = Number(process.env.SDR_DEBOUNCE_MS ?? 1200);
 
 // Falha do LLM (sem resposta ou JSON inválido) nunca deve deixar o cliente sem
@@ -458,6 +461,10 @@ export async function processSdrResponse(
   incomingMessageId: string,
 ): Promise<void> {
   const now = new Date();
+  userMessage = textoDoLead(userMessage); // áudio transcrito é lido como texto digitado
+
+  // Mandou áudio e texto juntos: espera a transcrição antes de pegar a trava, para responder sabendo o que ele falou.
+  await esperarAudios(conversationId);
 
   // ── Carregar contexto completo ───────────────────────────────────────────────
   const conversation = await prisma.whatsappConversation.findUnique({
@@ -630,6 +637,13 @@ async function runSdrResponse(
     const { markWhatsAppMessageRead } = await import("@/lib/whatsapp/send");
     await markWhatsAppMessageRead(phoneNumberId, incomingMessageId, token);
   } catch { /* não crítico */ }
+
+  // ── Áudio que não deu para ouvir: pede por escrito (uma vez), sem mexer no roteiro ───────────────────
+  if (audioNaoLido(userMessage) && recentMessages.some((m) => m.role === "ASSISTANT")) {
+    const ultimaDaIa = [...recentMessages].reverse().find((m) => m.role === "ASSISTANT")?.content;
+    if (ultimaDaIa !== TEXTO_AUDIO_NAO_LIDO) await enviarBaloes(conversationId, p, phone, [TEXTO_AUDIO_NAO_LIDO], incomingMessageId, sandbox);
+    return;
+  }
 
   // ── Turno do roteiro ─────────────────────────────────────────────────────────────────────────────────
   const primeira = !recentMessages.some((m) => m.role === "ASSISTANT") && (session.etapa === "boas_vindas" || !session.abertura);

@@ -69,6 +69,9 @@ test("lead escolhe: '13', 'às 17', 'amanhã', 'o primeiro', 'fim da tarde', 's�
   assert.equal(escolherSlot("pode ser às 17", of, agora), of[1]);
   assert.equal(escolherSlot("amanhã", of, agora), of[1]);
   assert.equal(escolherSlot("o primeiro", of, agora), of[0]);
+  assert.equal(escolherSlot("Pode ser o primeiro.", of, agora), of[0]);
+  assert.equal(escolherSlot("Acho que prefiro o segundo horário", of, agora), of[1]);
+  assert.equal(escolherSlot("Quero saber o preço primeiro", of, agora), null);
   assert.equal(escolherSlot("fim da tarde", of, agora), of[1]);
   assert.equal(escolherSlot("13h", of, agora), of[0]);
   const sab = gerarSlotsConsultoria({ agora: deBRT(2026, 12, 11, 17, 30), horarios: SEM_ENV }).map((s) => s.iso);

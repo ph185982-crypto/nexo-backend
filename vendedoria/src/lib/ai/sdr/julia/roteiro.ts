@@ -71,7 +71,7 @@ DEPOIS DAS PERGUNTAS (para todos)
 1. "Perfeito, [nome]. Pelo que você me contou, dá pra fazer uma consultoria gratuita com o Pedro, fundador da Avanteza: 45 minutos por vídeo, olhando a sua loja. Você sai com um plano de 3 ações pra vender mais nos marketplaces nos próximos 30 dias, sem vender no prejuízo." (Quem não tem loja ouve "olhando o seu caso".)
 2. "Tenho [HORÁRIO 1] ou [HORÁRIO 2]. Qual fica melhor pra você?"
    (Use exatamente os 2 horários que o sistema oferecer: o mais próximo e outro em outro dia. Não ofereça nem confirme um horário que o sistema não mandou. Nunca pergunte "qual o melhor dia".)
-3. Depois da escolha, só para quem tem CNPJ e ainda não mandou o número: o sistema pede o CNPJ para agendar. Pede uma vez. Se a pessoa não quiser ou não tiver à mão, a consultoria é confirmada do mesmo jeito.
+3. Depois da escolha, só para quem tem CNPJ e ainda não mandou o número: o sistema pede o CNPJ para confirmar e passar o caso ao time de consultoria. Pede uma vez. Se a pessoa não quiser ou não tiver à mão, a consultoria é confirmada do mesmo jeito.
 4. Confirmação: "Fechado: [dia] às [hora], consultoria por vídeo com o Pedro 🎥" + o link do Google Meet.
 5. "Você também vai entrar no nosso grupo de diagnóstico, onde a gente confirma tudo e segue o acompanhamento com o time da Avanteza."
 6. "Pra render: me manda foto dos 3 produtos que mais vendem (ou que você quer vender), com o preço de venda. E se quiser o convite na sua agenda, me passa seu e-mail 🙂" + vídeo de depoimentos.
@@ -160,13 +160,13 @@ export const TEXTO_GRUPO_DIAGNOSTICO = "Você também vai entrar no nosso grupo 
 export function textoPedirCnpj(nome: string | null, rotuloHorario: string): string[] {
   return [
     `Perfeito${comNome(nome)}! ${rotuloHorario.charAt(0).toUpperCase()}${rotuloHorario.slice(1)}, então.`,
-    "Antes de confirmar, me passa o CNPJ da empresa? É pra eu agendar aqui no nosso sistema e já olhar os dados dela antes da consultoria 🙂",
+    "Pra eu confirmar e já passar o seu caso pro nosso time de consultoria, me manda o CNPJ da empresa? Assim a gente chega na conversa com os dados dela em mãos 🙂",
   ];
 }
 export const TEXTO_CNPJ_INVALIDO = "Esse número não bateu com um CNPJ, que tem 14 dígitos. Confere pra mim e manda de novo?";
-export const TEXTO_CNPJ_PORQUE = "É só pra agendar no nosso sistema e olhar os dados públicos da empresa antes da consultoria 🙂 Se preferir não mandar, sem problema, eu confirmo do mesmo jeito.";
+export const TEXTO_CNPJ_PORQUE = "É pra eu passar pro nosso time de consultoria, que olha os dados públicos da empresa antes da conversa 🙂 Se preferir não mandar, sem problema, eu confirmo do mesmo jeito.";
 export const TEXTO_CNPJ_LEMBRETE = "Quando puder, me manda o CNPJ que eu já confirmo aqui 🙂";
-export const TEXTO_CNPJ_DEPOIS = "Recebi o CNPJ, valeu! Já vou olhar antes da consultoria 🙂";
+export const TEXTO_CNPJ_DEPOIS = "Recebi o CNPJ, valeu! Já passei pro nosso time de consultoria 🙂";
 export const TEXTO_PRODUTOS_E_EMAIL = "Pra render: me manda foto dos 3 produtos que mais vendem (ou que você quer vender), com o preço de venda. E se quiser o convite na sua agenda, me passa seu e-mail 🙂";
 /** Legenda do vídeo de depoimentos (vai junto do vídeo, não como balão separado). */
 export const LEGENDA_VIDEO = "Enquanto isso, olha o que alguns clientes falam da gente:";

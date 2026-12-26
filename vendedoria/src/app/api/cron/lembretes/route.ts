@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { confirmarSemCnpj } from "@/lib/ai/sdr/julia/efeitos";
+import { recuperarAudios } from "@/lib/whatsapp/audio";
 import { enviarLembretesLigacao } from "@/lib/ai/sdr/julia/lembretes";
 
 // Lembretes 1 h antes das ligações marcadas pela Júlia e confirmação de quem não mandou o CNPJ (cron da Vercel, de 10 em 10 min).
@@ -12,5 +13,6 @@ export async function GET(req: Request) {
   }
   const semCnpj = await confirmarSemCnpj().catch((e) => { console.error("[Cron] confirmarSemCnpj falhou:", e); return 0; });
   const r = await enviarLembretesLigacao();
-  return NextResponse.json({ ok: true, semCnpj, ...r });
+  const audios = await recuperarAudios().catch((e) => { console.error("[Cron] recuperarAudios falhou:", e); return 0; });
+  return NextResponse.json({ ok: true, audios, semCnpj, ...r });
 }

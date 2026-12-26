@@ -5,9 +5,9 @@ import { Prisma } from "@prisma/client";
 import { processAIResponse } from "@/lib/ai/agent";
 import { processSdrResponse } from "@/lib/ai/sdr/agent";
 import { cancelFollowUpJobs } from "@/lib/queue/followup-queue";
-import { getMediaUrl, downloadMedia } from "@/lib/whatsapp/media";
 import { notificarNovaMensagem } from "@/lib/push/notificar";
-import { transcribeAudio } from "@/lib/ai/transcription";
+import { transcreverMensagem } from "@/lib/whatsapp/audio";
+import { AUDIO_PENDENTE } from "@/lib/whatsapp/audio-regras";
 import { normalizeBrazilianNumber, brazilianNumberVariants } from "@/lib/whatsapp/send";
 import { isManagerNumber, handleManagerMessage, type IncomingMediaInfo } from "@/lib/manager/handler";
 import { vincularProspectAoLead } from "@/lib/crm/pipeline-mover";
@@ -26,7 +26,7 @@ import { sincronizarConversasCrm } from "@/lib/crm-externo/conversas";
 // Trabalho pós-resposta (chamadas de IA, envio de WhatsApp) precisa de mais que o
 // default da função para terminar — a Vercel pode congelar a invocação assim que
 // a resposta HTTP é enviada, então todo esse trabalho roda dentro de after().
-export const maxDuration = 60;
+export const maxDuration = 120; // a transcrição de um áudio longo roda aqui antes da resposta da IA
 
 // ─── Webhook Verification (GET) ──────────────────────────────────────────────
 export async function GET(req: NextRequest) {
@@ -231,31 +231,7 @@ async function handleIncomingMessage(
   const mediaPayload = message.audio ?? message.voice;
 
   if (isAudio && mediaPayload?.id) {
-    const token =
-      providerConfig.accessToken ??
-      process.env.META_WHATSAPP_ACCESS_TOKEN;
-
-    if (token) {
-      try {
-        const mediaUrl = await getMediaUrl(mediaPayload.id, token);
-        const audioBuffer = await downloadMedia(mediaUrl, token);
-        const transcript = await transcribeAudio(
-          audioBuffer,
-          mediaPayload.mime_type ?? "audio/ogg"
-        );
-
-        if (transcript) {
-          content = `[Áudio transcrito]: ${transcript}`;
-        } else {
-          content = "[Áudio recebido — transcrição indisponível]";
-        }
-      } catch (err) {
-        console.error("[WhatsApp Webhook] Audio transcription failed:", err);
-        content = "[Áudio recebido — erro na transcrição]";
-      }
-    } else {
-      content = "[Áudio recebido]";
-    }
+    content = AUDIO_PENDENTE; // o texto entra depois da resposta à Meta (src/lib/whatsapp/audio.ts)
   } else if (message.type === "location") {
     const loc = message.location;
     if (loc) {
@@ -424,6 +400,12 @@ async function handleIncomingMessage(
     }
   }
 
+  // Áudio: transcreve depois de responder à Meta; os outros tipos já têm o conteúdo final.
+  const mensagemId = savedMessage.id;
+  const conteudoFinal = (): Promise<string> => isAudio && mediaPayload?.id
+    ? transcreverMensagem(mensagemId, mediaPayload.id, mediaPayload.mime_type, providerConfig.accessToken ?? process.env.META_WHATSAPP_ACCESS_TOKEN)
+    : Promise.resolve(content);
+
   const nomeCliente = conversation.profileName ?? conversation.customerWhatsappBusinessId;
   const preview = content.substring(0, 100) || (normalizedType !== "TEXT" ? `[${normalizedType}]` : "Nova mensagem");
   notificarNovaMensagem(nomeCliente, preview, conversation.id).catch((e) =>
@@ -450,10 +432,10 @@ async function handleIncomingMessage(
 
   if (isMaxOwnerNumber(phone)) {
     console.log(`[Webhook] Max owner message | from=${phone} → Max assistant`);
-    after(() =>
+    after(async () =>
       handleMaxMessage(
         {
-          text: message.text?.body ?? content,
+          text: message.text?.body ?? await conteudoFinal(),
           isAudio,
           media: inboundMediaId ? {
             mediaId: inboundMediaId,
@@ -471,8 +453,6 @@ async function handleIncomingMessage(
 
   if (isManagerNumber(phone)) {
     console.log(`[Webhook] Manager message detected | from=${phone} → admin handler`);
-    const msgText = message.text?.body ?? content;
-
     let managerMedia: IncomingMediaInfo | undefined;
     if (message.type === "image" && message.image?.id) {
       managerMedia = { mediaId: message.image.id, mimeType: message.image.mime_type ?? "image/jpeg", type: "image" };
@@ -480,9 +460,9 @@ async function handleIncomingMessage(
       managerMedia = { mediaId: message.document.id, mimeType: message.document.mime_type ?? "application/pdf", type: "document" };
     }
 
-    after(() =>
+    after(async () =>
       handleManagerMessage(
-        msgText,
+        message.text?.body ?? await conteudoFinal(),
         { businessPhoneNumberId: providerConfig.businessPhoneNumberId, organizationId: providerConfig.organizationId, accessToken: providerConfig.accessToken },
         phone,
         managerMedia,
@@ -493,6 +473,7 @@ async function handleIncomingMessage(
 
   if (providerConfig.agent?.kind !== "AI" || providerConfig.agent?.status !== "ACTIVE") {
     console.log("[Webhook] Agent not active — kind:", providerConfig.agent?.kind, "| status:", providerConfig.agent?.status);
+    if (isAudio) after(async () => { await conteudoFinal(); });
     return;
   }
 
@@ -524,8 +505,8 @@ async function handleIncomingMessage(
     return;
   }
 
-  after(() =>
-    runAIFlow(conversation.id, content, message.id, agentConfig).catch((e) =>
+  after(async () =>
+    runAIFlow(conversation.id, await conteudoFinal(), message.id, agentConfig).catch((e) =>
       console.error("[Webhook] AI flow error:", e),
     ),
   );

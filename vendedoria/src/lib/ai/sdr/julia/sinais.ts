@@ -61,6 +61,10 @@ export function escolherSlot(mensagem: string, oferecidos: string[], agora: Date
   if (curta && /^(o |a )?(1|primeir[oa]|1a|1o|opcao 1)\b/.test(t)) return cands[0].iso;
   if (curta && /^(o |a )?(2|segund[oa] opcao|segundo|2a|2o|opcao 2|o outro|a outra)\b/.test(t) && cands[1]) return cands[1].iso;
 
+  // falando (áudio) a pessoa completa a frase: "pode ser o primeiro", "acho que prefiro o segundo horário"
+  const falado = t.split(/\s+/).length <= 9 && !/\d/.test(t) && t.match(/\b(?:pode ser|quero|prefiro|fico com|vou de|melhor|marca|pra mim)\b.{0,12}\b(o primeiro|a primeira|o segundo|a segunda opcao|o outro)\b/);
+  if (falado) { const c = /primeir/.test(falado[1]) ? cands[0] : cands[1]; if (c) return c.iso; }
+
   let algum = false;
   // hora
   const hm = t.match(/\b(\d{1,2})\s*(?:h|:|horas?)\s*(\d{2})?\b/);

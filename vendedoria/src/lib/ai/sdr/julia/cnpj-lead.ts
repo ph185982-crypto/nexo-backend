@@ -2,6 +2,7 @@
 // os dados públicos na Receita (BrasilAPI; se falhar, Minha Receita, mesmo formato) e tirar os pontos de atenção para a
 // reunião. Nada aqui bloqueia a conversa: sem número, número errado ou consulta fora do ar, a consultoria é marcada igual.
 import type { SDRSession } from "../types";
+import { ROTULO_FAIXA } from "./icp";
 
 export interface DadosReceita {
   cnpj: string;
@@ -57,7 +58,7 @@ export function emNome(t: string): string {
 /** Razão social sem os números que o MEI carrega (começo do CNPJ na frente ou CPF no fim). */
 const razaoLimpa = (t: string) => t.replace(/^\d{2}\.?\d{3}\.?\d{3}\s+/, "").replace(/\s+\d{11}$/, "").trim();
 
-const PORTES: Record<string, string> = { "MICRO EMPRESA": "Microempresa (ME)", "EMPRESA DE PEQUENO PORTE": "Pequeno porte (EPP)", DEMAIS: "Médio ou grande porte" };
+const PORTES: Record<string, string> = { "MICRO EMPRESA": "Microempresa (ME, até R$ 360 mil por ano)", "EMPRESA DE PEQUENO PORTE": "Pequeno porte (EPP, de R$ 360 mil a R$ 4,8 milhões por ano)", DEMAIS: "Médio ou grande porte" };
 
 type Bruto = Record<string, unknown>;
 const txt = (v: unknown) => (typeof v === "string" ? v.trim() : "");
@@ -109,13 +110,23 @@ export function tempoAberta(abertura: string, agora: Date = new Date()): string 
   return `${a} ${a === 1 ? "ano" : "anos"}`;
 }
 
+// Faturamento mensal informado (faixa do roteiro) → por ano. A Receita não publica faturamento: o que existe é o que o
+// lead disse e o limite do porte da empresa.
+const POR_ANO: Record<number, string> = { 1: "até 240 mil por ano", 2: "240 a 600 mil por ano", 3: "600 mil a 1,2 milhão por ano", 4: "mais de 1,2 milhão por ano" };
+export function faturamentoInformado(faixa: number | undefined): string | null {
+  return faixa && POR_ANO[faixa] ? `${ROTULO_FAIXA[faixa as 1 | 2 | 3 | 4]} por mês (${POR_ANO[faixa]})` : null;
+}
+
 /** O que vale olhar antes da reunião. Só o que dá para afirmar com os dados. */
 export function pontosDeAtencao(s: Pick<SDRSession, "faixa_faturamento">, d: DadosReceita, agora: Date = new Date()): string[] {
   const p: string[] = [];
   if (d.situacao && d.situacao !== "ATIVA") p.push(`Situação na Receita: ${d.situacao.toLowerCase()}. Precisa regularizar antes de abrir as contas`);
   if (d.vende === false) p.push("Nenhuma atividade de comércio ou indústria no CNPJ: ver com o contador se precisa incluir");
   // 2 = 20 a 50 mil/mês: mais de 240 mil por ano, acima do teto do MEI em qualquer das regras em discussão
-  if (d.mei && (s.faixa_faturamento ?? 0) >= 2) p.push("É MEI e fatura acima do teto anual: ver a mudança para ME com o contador");
+  const fat = faturamentoInformado(s.faixa_faturamento);
+  if (d.mei && (s.faixa_faturamento ?? 0) >= 2) p.push(`É MEI e informou faturar ${fat}, acima do teto anual do MEI: ver a mudança para ME com o contador`);
+  // 3 = a partir de 600 mil por ano, acima do limite de microempresa (360 mil)
+  else if (/^Microempresa/.test(d.porte) && (s.faixa_faturamento ?? 0) >= 3) p.push(`Está como ME (até R$ 360 mil por ano) e informou faturar ${fat}: conferir o enquadramento com o contador`);
   if (d.abertura && meses(d.abertura, agora) < 6) p.push(`Empresa nova: aberta há ${tempoAberta(d.abertura, agora)}`);
   return p;
 }
