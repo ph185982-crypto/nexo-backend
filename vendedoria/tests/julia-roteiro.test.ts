@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { SDR_EMPTY_SESSION, type SDRSession, type SDRLLMResponse } from "@/lib/ai/sdr/types";
 import { turnoAbertura, turnoJulia, turnoPosPassagem, turnoRespostaAutomatica, planoFollowup, limparMensagensDoModelo, MOTIVO_SEM_RESPOSTA } from "@/lib/ai/sdr/julia/motor";
 import { gerarSlotsLigacao, deBRT, rotuloSlot, type Slot } from "@/lib/agenda/slots";
-import { textosConfirmacao, ROTEIRO_JULIA, PROIBIDO } from "@/lib/ai/sdr/julia/roteiro";
+import { textosConfirmacao, ROTEIRO_JULIA, PROIBIDO, ABERTURAS } from "@/lib/ai/sdr/julia/roteiro";
 import { faturamentoParaLead, lerFaixa, ehPrioridade, classificar } from "@/lib/ai/sdr/julia/icp";
 import { ehRespostaAutomatica, escolherSlot } from "@/lib/ai/sdr/julia/sinais";
 import { eventoDaColuna } from "@/lib/crm/funil-config";
@@ -299,4 +299,18 @@ test("modelo não anuncia rota: passagem pro Pedro e desqualificação são do c
   assert.deepEqual(limparMensagensDoModelo([...barradas, ...passam].map((text) => ({ text })), "julia"), passam.slice(0, 3));
   for (const t of passam) assert.deepEqual(limparMensagensDoModelo([{ text: t }], "julia"), [t], t);
   for (const t of barradas) assert.deepEqual(limparMensagensDoModelo([{ text: t }], "julia"), [], t);
+});
+
+test("Goiânia não aparece na conversa: só na resposta para quem pergunta de onde somos (26/12/2026)", () => {
+  for (const falas of Object.values(ABERTURAS)) {
+    for (const persona of ["pedro", "julia"] as const) {
+      for (const fala of falas) assert.doesNotMatch(aplicarPersona(fala, persona), /goi[âa]nia/i);
+    }
+  }
+  for (const persona of ["pedro", "julia"] as const) {
+    const linhas = roteiroDa(persona).split("\n").filter((l) => /goi[âa]nia/i.test(l));
+    assert.equal(linhas.length, 2, linhas.join("\n"));
+    assert.match(linhas[0], /^- "De onde vocês são\?"/);
+    assert.match(linhas[1], /^- Citar Goiânia ou outra cidade sem a pessoa perguntar/);
+  }
 });
