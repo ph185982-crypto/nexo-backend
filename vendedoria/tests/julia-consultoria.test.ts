@@ -127,3 +127,34 @@ test("Central: pedido da consultoria (Meet) com a chave; falha ou link estranho 
   assert.equal(await consultoriaNaCentral(pedido, { chave: null, fetchImpl: ok({}) }), null);
   assert.equal(chamadas.length, antes, "sem chave não chama");
 });
+
+test("agenda aberta até 04/01/2027: 9h–12h e 13h–18h; sem 01/01 nem domingo; depois voltam os horários normais", () => {
+  const agora = deBRT(2026, 12, 26, 18);
+  const porDia = new Map<string, number[]>();
+  for (const s of horariosLivresConsultoria({ agora, dias: 12 })) {
+    const b = new Date(s.inicio.getTime() - 3 * 3_600_000);
+    const k = b.toISOString().slice(0, 10);
+    porDia.set(k, [...(porDia.get(k) ?? []), b.getUTCHours()]);
+  }
+  const cheio = [9, 10, 11, 13, 14, 15, 16, 17];
+  for (const d of ["2026-12-28", "2026-12-29", "2026-12-30", "2026-12-31", "2027-01-04"]) assert.deepEqual(porDia.get(d), cheio, d);
+  assert.deepEqual(porDia.get("2027-01-02"), [9, 10, 11, 13], "sábado");
+  for (const d of ["2026-12-27", "2027-01-01", "2027-01-03"]) assert.equal(porDia.get(d), undefined, d);
+  assert.deepEqual(porDia.get("2027-01-05"), [12, 13, 17], "volta ao normal");
+  assert.deepEqual(gerarSlotsConsultoria({ agora }).map((s) => s.label), ["segunda (28/12) às 9h", "terça (29/12) às 15h"]);
+  const terca17 = deBRT(2026, 12, 29, 17).getTime(); // já ocupado por outro lead
+  assert.ok(!horariosLivresConsultoria({ agora, ocupados: [{ start: terca17, end: terca17 + 45 * 60_000 }] }).some((s) => s.inicio.getTime() === terca17));
+});
+
+test("escolha com horário de manhã: 'amanhã' não é 'de manhã' e '2 da tarde' não é a 2ª opção", () => {
+  const agora = deBRT(2026, 12, 28, 8);
+  const of = gerarSlotsConsultoria({ agora }).map((s) => s.iso); // hoje 9h, amanhã 15h
+  assert.equal(escolherSlot("amanhã", of, agora), of[1]);
+  assert.equal(escolherSlot("amanhã à tarde", of, agora), of[1]);
+  assert.equal(escolherSlot("de manhã", of, agora), of[0]);
+  assert.equal(escolherSlot("à tarde", of, agora), of[1]);
+  assert.equal(escolherSlot("boa tarde, pode ser hoje", of, agora), of[0]);
+  assert.equal(escolherSlot("3 da tarde", of, agora), of[1]);
+  assert.equal(escolherSlot("2 da tarde", of, agora), null);
+  assert.equal(escolherSlot("2", of, agora), of[1]);
+});
