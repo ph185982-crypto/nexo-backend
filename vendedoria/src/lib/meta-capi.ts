@@ -131,11 +131,22 @@ export async function enviarEventoMeta(
     const cfg = lerConfigCapi(opts.env);
     const lead = await prisma.lead.findUnique({
       where: { id: leadId },
-      select: { id: true, leadOrigin: true, ctwaClid: true, valorContrato: true },
+      select: {
+        id: true, leadOrigin: true, ctwaClid: true, valorContrato: true, organizationId: true,
+        comOportunidades: { select: { valorUnico: true, valorMensal: true }, orderBy: { criadoEm: "desc" }, take: 1 },
+      },
     });
     if (!lead) return { resultado: "IGNORADO", motivo: "lead não encontrado" };
     if (lead.leadOrigin !== "INBOUND") return { resultado: "IGNORADO", motivo: "lead não é INBOUND" };
     if (!lead.ctwaClid) return { resultado: "IGNORADO", motivo: "lead sem ctwa_clid" };
+
+    // Valor da venda: o informado ao mover para Ganho; senão, o da oportunidade; só sem nenhum dos dois, o padrão.
+    const op = lead.comOportunidades[0];
+    const valorVenda = lead.valorContrato || (op ? Number(op.valorUnico) + Number(op.valorMensal) : 0) || null;
+    // O WABA é o do número conectado: META_WABA_ID só precisa existir para trocar.
+    cfg.wabaId ??= (await prisma.whatsappProviderConfig.findFirst({
+      where: { organizationId: lead.organizationId, wabaId: { not: null } }, select: { wabaId: true },
+    }))?.wabaId || undefined;
 
     const eventId = eventIdDe(lead.id, eventName);
 
@@ -160,7 +171,7 @@ export async function enviarEventoMeta(
       if (claim.count === 0) return { resultado: "JA_REGISTRADO", status: "em andamento" };
     }
 
-    const corpo = montarCorpoEvento(cfg, { id: lead.id, ctwaClid: lead.ctwaClid, valorContrato: lead.valorContrato }, eventName);
+    const corpo = montarCorpoEvento(cfg, { id: lead.id, ctwaClid: lead.ctwaClid, valorContrato: valorVenda }, eventName);
     const salvar = (data: Prisma.MetaConversionEventUpdateInput) =>
       prisma.metaConversionEvent.update({
         where: { leadId_eventName: { leadId: lead.id, eventName } },
@@ -174,7 +185,7 @@ export async function enviarEventoMeta(
     }
 
     if (!cfg.token || !cfg.datasetId || !cfg.wabaId) {
-      await salvar({ status: "SKIPPED_NO_CONFIG", resposta: "Faltam META_CAPI_TOKEN, META_DATASET_ID ou META_WABA_ID" });
+      await salvar({ status: "SKIPPED_NO_CONFIG", resposta: `Falta configurar: ${[!cfg.token && "META_CAPI_TOKEN", !cfg.datasetId && "META_DATASET_ID", !cfg.wabaId && "META_WABA_ID"].filter(Boolean).join(", ")}` });
       console.warn(`[MetaCAPI] SKIPPED_NO_CONFIG | lead=${lead.id} | ${eventName}`);
       return { resultado: "SKIPPED_NO_CONFIG", tentativas: 0 };
     }

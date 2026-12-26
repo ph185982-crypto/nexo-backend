@@ -1,7 +1,11 @@
 # API de Conversões da Meta — Click-to-WhatsApp
 
 Fluxo: anúncio → clique → 1ª mensagem com `referral` → lead gravado com `ctwaClid` →
-lead entra em **Qualificados** (evento `LeadSubmitted`) → lead entra em **Ganho** (evento `Purchase`).
+lead entra em **Qualificados** ou marca a consultoria (evento `LeadSubmitted`) → lead entra em **Ganho** (evento `Purchase`, com o valor pedido na tela do funil; sem ele, o da oportunidade).
+
+Desde 26/12/2026 a IA leva todos os leads até a consultoria, com ou sem CNPJ/loja. O perfil fica gravado em `Lead.icpStatus` só para comparar quem compra.
+
+Falta para enviar de verdade: `META_CAPI_TOKEN` (permissões `whatsapp_business_management` e `whatsapp_business_manage_events`) e `META_DATASET_ID`. O WABA vem do número conectado; `META_WABA_ID` só serve para trocar.
 
 ## Peças
 

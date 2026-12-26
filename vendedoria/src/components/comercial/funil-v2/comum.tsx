@@ -7,6 +7,7 @@
 import { useEffect, useState } from "react";
 import { apiUrl } from "@/lib/api-url";
 import { Dialogo, botaoPrimario, botaoSecundario, campo } from "@/components/comercial/dialogo";
+import { lerValor } from "@/lib/comercial/contratos/modelo";
 import type { Tom } from "@/lib/crm/funil-v2";
 
 /** Campo compacto (filtros e selects em linha): o `campo` do diálogo é largura total. */
@@ -93,6 +94,30 @@ export function DialogoPerda({ leadId, nome, sugerido, onCancelar, onConfirmar }
         <button type="button" className={botaoSecundario} onClick={onCancelar}>Cancelar</button>
         <button type="button" className={botaoPrimario} disabled={!motivoId} onClick={() => onConfirmar(motivoId, detalhe.trim() || null)}>Marcar como perdido</button>
       </div>
+    </Dialogo>
+  );
+}
+
+/** Ganho pede o valor fechado: é ele que vai para a Meta (evento de compra) e para a receita do funil. */
+export function DialogoGanho({ nome, sugerido, onCancelar, onConfirmar }: {
+  nome: string; sugerido?: number | null; onCancelar: () => void; onConfirmar: (valor: number) => void;
+}) {
+  const [texto, setTexto] = useState(sugerido && sugerido > 0 ? sugerido.toLocaleString("pt-BR") : "");
+  const valor = lerValor(texto);
+  const ok = valor !== null && valor > 0;
+  return (
+    <Dialogo titulo="Venda fechada" onFechar={onCancelar}>
+      <form onSubmit={(ev) => { ev.preventDefault(); if (ok) onConfirmar(valor); }}>
+        <p className="mb-4 text-[13px] text-muted-foreground">{nome} → <strong className="text-foreground">Ganho</strong>. Se o lead veio de anúncio, a Meta é avisada da compra com este valor.</p>
+        <label className="mb-5 block">
+          <span className="mb-1 block text-[12px] font-semibold text-muted-foreground">Valor fechado (R$)</span>
+          <input value={texto} onChange={(ev) => setTexto(ev.target.value)} inputMode="decimal" autoFocus placeholder="Ex.: 2.500,00" className={campo} data-valor-ganho />
+        </label>
+        <div className="flex flex-wrap justify-end gap-2">
+          <button type="button" className={botaoSecundario} onClick={onCancelar}>Cancelar</button>
+          <button type="submit" className={botaoPrimario} disabled={!ok}>Marcar como ganho</button>
+        </div>
+      </form>
     </Dialogo>
   );
 }

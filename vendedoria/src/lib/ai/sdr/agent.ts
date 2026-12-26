@@ -169,9 +169,10 @@ export function formatHandoffMessage(
   const icp = avaliarQualificacao({ ...session, tem_loja_fisica: session.loja_fisica === "sim" || session.tem_loja_fisica });
   const fat = icp.faturamentoMensal != null ? `R$ ${icp.faturamentoMensal.toLocaleString("pt-BR")}/mês` : "não informado";
 
-  return `🔥 NOVO LEAD QUALIFICADO — LIGAÇÃO MARCADA
+  const horario = reuniao?.label || session.disponibilidade?.trim();
+  return `${horario ? "🔥 NOVO LEAD — LIGAÇÃO MARCADA" : "📋 O QUE JÁ SEI DO LEAD"}
 
-📅 Ligação: ${reuniao?.label || session.disponibilidade?.trim() || "a combinar"}${reuniao?.meetLink ? `\n🎥 Meet: ${reuniao.meetLink}` : ""}
+📅 Ligação: ${horario || "ainda não marcada"}${reuniao?.meetLink ? `\n🎥 Meet: ${reuniao.meetLink}` : ""}
 
 👤 ${session.nome || "não informado"} — ${session.empresa || "empresa não informada"}
 📱 WhatsApp: +${phone}
@@ -652,7 +653,8 @@ async function runSdrResponse(
     // O modelo escreveu a despedida (acha que o lead já respondeu tudo), mas o código ainda não sabe loja/estoque ou
     // CNPJ: lê da conversa o que o lead já disse e o modelo não gravou, em vez de perguntar de novo (casos Eloisa e
     // Daniela, 17/11). A despedida em si nunca sai (limparMensagensDoModelo) — quem decide a passagem é o código.
-    if (saida.icp === "PENDENTE" && parsed && (parsed.action === "handoff" || parsed.messages.some((m) => pareceFechamento(m.text)))) {
+    const falta = lojaOuEstoque(saida.sessao) === null || cnpjAtivo(saida.sessao) === null;
+    if (falta && parsed && (parsed.action === "handoff" || parsed.messages.some((m) => pareceFechamento(m.text)))) {
       const faltando: ItemHandoff[] = [];
       if (lojaOuEstoque(saida.sessao) === null) faltando.push("loja_fisica");
       if (cnpjAtivo(saida.sessao) === null) faltando.push("cnpj");
@@ -671,15 +673,6 @@ async function runSdrResponse(
   if (saida.acao === "marcar_ligacao") {
     await saveSdrSession(conversationId, saida.sessao).catch(() => {});
     await efetivarPassagem({ conversationId, sessao: saida.sessao, slotIso: saida.slotEscolhido ?? null, lead: leadRef, provedor: p, citar: incomingMessageId, sandbox, agora: now });
-    return;
-  }
-
-  // ── Conversa já encerrada (FORA/MORNO): responde só pergunta, sem repetir a despedida nem mexer no funil ───────
-  if (saida.acao === "ja_encerrado") {
-    const novas = filtrarRepetidas(saida.mensagens.map((t) => ({ text: aplicarPersona(t, personaAtual()), delay: 0 })), ultimasDaIA(recentMessages, 6)).map((m) => m.text);
-    await saveSdrSession(conversationId, saida.sessao).catch(() => {});
-    if (novas.length) await enviarBaloes(conversationId, p, phone, novas, incomingMessageId, sandbox);
-    console.log(`[Júlia] Já encerrado (${saida.icp}) — ${novas.length ? "respondeu a pergunta" : "sem resposta"} | conv=${conversationId}`);
     return;
   }
 
@@ -706,19 +699,12 @@ async function runSdrResponse(
   // ── Efeitos no CRM ───────────────────────────────────────────────────────────────────────────────────
   const s = saida.sessao;
   switch (saida.acao) {
-    case "fora":
-      await moverLeadPorTipo(lead.id, p.organizationId, "FORA_ICP", "Sem loja e sem estoque próprio — rota FORA", undefined,
-        { motivoEncerramento: MOTIVO.FORA_ICP, ator: "AI_AGENT", origem: "IA", dadosCrm: dadosParaEventoCrm(s) });
-      await encerrarFollowups(conversationId);
-      break;
-    case "morno":
-      // Funil único (09/12): morno encerra como Perdido, motivo "Sem interesse agora".
-      await moverLeadPorTipo(lead.id, p.organizationId, "LOST", "Tem loja/estoque, sem CNPJ — rota MORNO", undefined,
-        { motivoEncerramento: MOTIVO.SEM_INTERESSE_AGORA, ator: "AI_AGENT", origem: "IA", dadosCrm: dadosParaEventoCrm(s) });
-      await encerrarFollowups(conversationId);
-      break;
     case "oferecer_horarios":
-      if (!session.qualificado_em) {
+      // "Qualificados" continua sendo só de quem tem loja/estoque + CNPJ; os outros recebem os horários em Qualificação.
+      if (saida.icp !== "QUALIFICADO") {
+        const destino = destinoDoTurno({ primeira, qualificado: Boolean(s.qualificado_em), coluna: await colunaDoLead(lead.id) });
+        if (destino) await moverLeadPorTipo(lead.id, p.organizationId, destino, "Respondeu as perguntas — horários oferecidos");
+      } else if (!session.qualificado_em) {
         await moverLeadPorTipo(lead.id, p.organizationId, "QUALIFICADO", "Qualificado pela Júlia (loja/estoque + CNPJ) — horários oferecidos", undefined, { dadosCrm: dadosParaEventoCrm(s) });
       }
       if (ehPrioridade(s)) await marcarPrioridade(lead.id, p.organizationId).catch(() => {});
