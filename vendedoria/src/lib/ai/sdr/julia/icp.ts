@@ -46,7 +46,7 @@ export function lerFaixa(texto: string): Faixa | null {
   if (/acima de 100|mais de 100|\b(1|um) milh|milh(ao|oes)|> ?100/.test(t)) return 4;
   if (/50 a 100|50 e 100|entre 50/.test(t)) return 3;
   if (/20 a 50|20 e 50|entre 20/.test(t)) return 2;
-  if (/ate 20|menos de 20|abaixo de 20|nao fatur|ainda nao vend|zero|nada ainda/.test(t)) return 1;
+  if (/ate 20\b|menos de 20\b|abaixo de 20\b|nao fatur|ainda nao vend|zero|nada ainda/.test(t)) return 1;
   const v = parseFaturamentoMensal(texto);
   if (v === null) return null;
   return faixaDoValor(v);

@@ -85,7 +85,7 @@ function fetchFalso(enviados: string[], respostaIA: () => unknown, contador: { n
   return () => { globalThis.fetch = original; };
 }
 
-test("caso Ana (28/10): IA sem resposta nova → Pedro assume, lead escalado, follow-up cancelado", { skip: !temBanco, timeout: 60_000 }, async () => {
+test("caso Ana (28/10) na regra de 27/12: sem resposta nova, a IA pergunta de outro jeito, nunca repete e continua na conversa", { skip: !temBanco, timeout: 60_000 }, async () => {
   process.env.SDR_DEBOUNCE_MS = "0";
   process.env.OPENAI_API_KEY = "fake-openai-key";
   delete process.env.DEEPSEEK_API_KEY;
@@ -113,29 +113,28 @@ test("caso Ana (28/10): IA sem resposta nova → Pedro assume, lead escalado, fo
   await prisma.whatsappMessage.create({ data: { id: msgId, content: "https://www.instagram.com/vg_injetados", type: "TEXT", role: "USER", sentAt: new Date(), conversationId: f.conv.id } });
   try {
     await processSdrResponse(f.conv.id, "https://www.instagram.com/vg_injetados", { id: "a", aiProvider: "OPENAI", aiModel: "gpt-4o" }, msgId);
-    const paraLead = enviados.filter((m) => m.startsWith(f.phone));
-    assert.equal(paraLead.length, 1, `lead deveria receber só a transferência: ${JSON.stringify(paraLead)}`);
-    assert.match(paraLead[0], /pra não te fazer repetir nada/);
-    assert.ok(!/loja física|nome da sua empresa/.test(paraLead[0]), "não repete a pergunta");
-    const conv = await prisma.whatsappConversation.findUnique({ where: { id: f.conv.id } });
-    assert.equal(conv?.humanTakeover, true);
-    const l = await prisma.lead.findUnique({ where: { id: f.lead.id }, include: { kanbanColumn: true } });
-    assert.equal(l?.status, "ESCALATED");
-    // "Ligação marcada" é só de quem marcou a ligação; quem não foi qualificado fica onde está
-    assert.notEqual(l?.kanbanColumn.name, "Ligação marcada");
-    const n = await prisma.ownerNotification.findFirst({ where: { leadId: f.lead.id, type: "ESCALATION" } });
-    assert.ok(n && /IA TRAVOU/.test(n.body) && /Vg injetados/.test(n.body), n?.body);
-    assert.ok(enviados.some((m) => m.startsWith("5562900000001") && /IA TRAVOU/.test(m)), "Pedro avisado no WhatsApp");
-    const fu = await prisma.conversationFollowUp.findUnique({ where: { conversationId: f.conv.id } });
-    assert.equal(fu?.status, "DONE");
-
-    // Depois disso a IA não fala mais: a próxima mensagem do lead fica com o Pedro.
-    const msg2 = `wamid.H71b${Date.now()}`;
-    await prisma.whatsappMessage.create({ data: { id: msg2, content: "oi?", type: "TEXT", role: "USER", sentAt: new Date(Date.now() + 1000), conversationId: f.conv.id } });
-    const chamadas = contador.n;
-    await processSdrResponse(f.conv.id, "oi?", { id: "a", aiProvider: "OPENAI", aiModel: "gpt-4o" }, msg2);
-    assert.equal(enviados.filter((m) => m.startsWith(f.phone)).length, 1, "nada novo ao lead");
-    assert.equal(contador.n, chamadas, "modelo não é chamado");
+    const doLead = () => enviados.filter((m) => m.startsWith(f.phone));
+    assert.equal(doLead().length, 1, JSON.stringify(doLead()));
+    assert.match(doLead()[0], /hoje você tem loja ou estoque, ou ainda está começando\?/, "outro jeito de perguntar");
+    const continua = async () => {
+      assert.equal((await prisma.whatsappConversation.findUnique({ where: { id: f.conv.id } }))?.humanTakeover, false);
+      assert.notEqual((await prisma.lead.findUnique({ where: { id: f.lead.id } }))?.status, "ESCALATED");
+      assert.equal((await prisma.conversationFollowUp.findUnique({ where: { conversationId: f.conv.id } }))?.status, "ACTIVE", "o follow-up segue");
+      assert.equal(await prisma.ownerNotification.count({ where: { leadId: f.lead.id, type: "ESCALATION" } }), 0);
+    };
+    await continua();
+    const diz = async (texto: string, n: number) => {
+      const id = `wamid.H71${n}${Date.now()}`;
+      await prisma.whatsappMessage.create({ data: { id, content: texto, type: "TEXT", role: "USER", sentAt: new Date(Date.now() + n * 1000), conversationId: f.conv.id } });
+      await processSdrResponse(f.conv.id, texto, { id: "a", aiProvider: "OPENAI", aiModel: "gpt-4o" }, id);
+    };
+    // Já esgotou os jeitos de perguntar: quieta neste turno, mas ainda na conversa.
+    await diz("vg injetados", 2);
+    assert.equal(doLead().length, 1, "não repete nada");
+    await continua();
+    // O lead respondeu: segue o roteiro normalmente.
+    await diz("Tenho loja física sim", 3);
+    assert.match(doLead().at(-1)!, /fatura mais ou menos quanto por mês/);
   } finally {
     restaurar();
     await f.limpar();

@@ -21,7 +21,9 @@ export function temCnpjConfirmado(cnpj: string | null | undefined): boolean {
 /** "R$ 40 mil", "40k", "50.000", "1,5 milhão", "600 mil por ano" → faturamento MENSAL em reais, ou null. */
 export function parseFaturamentoMensal(valor: string | null | undefined): number | null {
   if (!valor) return null;
-  const t = valor.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+  const t = valor.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase()
+    // ano não é dinheiro: "até 2020 vendia cerca 60 mil" virava R$ 2.020.000
+    .replace(/\b(ate|em|desde|de|ano)\s+(20[12]\d)\b(?!\s*(mil|k|reais|por mes))/g, " ");
 
   // Faixa "30 a 50 mil": usa o piso (conservador — só qualifica se o piso bate).
   const faixa = t.match(/(\d[\d.,]*)\s*(?:a|ate|-|e)\s*(\d[\d.,]*)\s*(mil|k|milhao|milhoes|mi)?/);

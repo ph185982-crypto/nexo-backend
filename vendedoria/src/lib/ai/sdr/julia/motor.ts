@@ -6,7 +6,7 @@ import type { SDRSession, SDRLLMResponse } from "../types";
 import { pareceNomeDePessoa } from "../handoff-gate";
 import {
   ABERTURAS, PERGUNTA_CNPJ, PERGUNTA_FATURAMENTO, PERGUNTA_LOJA, PROIBIDO_SEMPRE, FATURAMENTO_FUTURO,
-  TEXTO_FOLLOWUP_2, TEXTO_RECEBI_FOTO, TEXTO_RESPOSTA_AUTOMATICA,
+  TEXTO_FOLLOWUP_2, TEXTO_PRESENCIAL, TEXTO_RECEBI_FOTO, TEXTO_RESPOSTA_AUTOMATICA,
   TEXTO_CNPJ_DEPOIS, TEXTO_CNPJ_INVALIDO, TEXTO_CNPJ_LEMBRETE, TEXTO_CNPJ_PORQUE, TEXTO_NOME_LEMBRETE, TEXTO_NOME_PORQUE, textoNomeRecebido, textoPedirCnpj, textoPedirNome,
   sem, textoFollowup1, textoFollowup1Pergunta, textoFollowup1Qualificado, textosConfirmacao, textosNovosHorarios, textosRetomarHorarios, textosQualificado,
   tipoDeAbertura, type Abertura,
@@ -57,6 +57,8 @@ export function perguntaDoTexto(t: string): Pergunta | "horario" | null {
 const LOJA_SIM = /(tenho|temos|tem|possuo|minha|nossa)\s+(uma\s+)?(loja|fabrica|confeccao|atacado|distribuidora|estoque|ponto)|loja fisica|loja de rua|fabrica propria|estoque proprio|sou (fabricante|atacadista)|produzo|fabrico|confecciono/;
 const LOJA_NAO = /(nao tenho|nao temos|sem) (loja|estoque|fabrica)|so (online|pela internet|no instagram|no insta)|vendo so online|afiliad|dropship|revendo sem estoque|ainda e (uma )?ideia|so a ideia|ainda nao (tenho|comecei)|nenhum dos dois|nao tenho nenhum/;
 
+/** Resposta de uma palavra à pergunta da loja: "Loja", "Física", "Fabricante". */
+const LOJA_CURTA = /^((e |so |somente |uma |a )*)(loja( propria| de \w+)?|fisica|fabric\w+|confeccao|atacad\w+|distribuidora|estoque)[\s.!]*$/;
 const COMECANDO = /comecando|(vou|quero|pretendo) comecar|do zero|nunca vendi/;
 
 /** Lê loja/estoque da mensagem: explícito sempre; "sim"/"não" curto só se a pergunta foi essa. */
@@ -73,6 +75,7 @@ export function lerLojaEstoque(mensagem: string, perguntaAnterior?: string | nul
     if (num !== null && t.trim().length <= 3) return { valor: num, ...(num ? { tipo: "loja ou estoque" } : {}) };
     const sn = simOuNao(mensagem);
     if (sn !== null) return { valor: sn, ...(sn ? { tipo: "loja ou estoque" } : {}) };
+    if (LOJA_CURTA.test(t.trim())) return { valor: true, tipo: /fabric|confec/.test(t) ? "fábrica" : /atacad|distrib/.test(t) ? "atacado" : /estoque/.test(t) ? "estoque próprio" : "loja física" };
     // "Estou começando agora" responde a pergunta: ainda não tem loja (26/12: a IA perguntou a mesma coisa 3 vezes).
     if (COMECANDO.test(t)) return { valor: false };
   }
@@ -157,6 +160,7 @@ function turnoCnpj(s: SDRSession, mensagem: string, icp: Icp, respostas: string[
 export function turnoAbertura(sessao: SDRSession, mensagem: string): SaidaTurno {
   const abertura: Abertura = tipoDeAbertura(mensagem);
   const s: SDRSession = { ...sessao, abertura, etapa: "descoberta", status: "em_qualificacao" };
+  if (abertura === "tenho_fabrica") { s.loja_fisica = "sim"; s.tem_loja_fisica = true; s.tipo_estoque ||= "confecção ou atacado"; }
   if (abertura === "tenho_loja") { s.loja_fisica = "sim"; s.tem_loja_fisica = true; s.tipo_estoque ||= "loja física"; }
   s.ultima_pergunta = abertura === "comecando" || abertura === "outra" ? "loja" : undefined;
   return { acao: "abertura", mensagens: [...ABERTURAS[abertura]], sessao: s, icp: classificar(s) };
@@ -184,6 +188,7 @@ export function limparMensagensDoModelo(msgs: Array<{ text: string }> | undefine
   const nome = proibidoDaPersona(persona);
   return (msgs ?? [])
     .map((m) => String(m?.text ?? "").replace(/\*\*/g, "").trim())
+    .filter((t) => !/^[1-4]\s?\)/.test(t)) // pedaço solto da lista de faturamento, que só o código manda
     .filter((t) => t && !PROIBIDO_SEMPRE.test(t) && !nome.test(t) && !FATURAMENTO_FUTURO.test(t) && !citaPreco(t) && !anunciaRota(t))
     .slice(0, 3);
 }
@@ -286,9 +291,14 @@ export function turnoJulia(e: {
     const semHorario = (t: string) => !/hor[aá]rio|\b\d{1,2}\s?h(\d{2})?\b|\b\d{1,2}:\d{2}\b/i.test(t);
     const jaEscolhera = perguntaAnterior === "cnpj_numero" || perguntaAnterior === "nome";
     const quisTrocar = jaEscolhera || pediuTrocarHorario(e.mensagem);
+    const presencial = /presencial|pessoalmente|ao vivo/.test(sem(e.mensagem));
+    // Já ofereceu e o lead falou de outra coisa: responde e lembra os horários com outro texto; na 4ª vez, só responde.
+    const vez = perguntaAnterior === "horario" && !quisTrocar ? s.horario_lembrado ?? 0 : 0;
+    s.horario_lembrado = perguntaAnterior === "horario" && !quisTrocar ? vez + 1 : 0;
+    const semConvite = (t: string) => respostaAPergunta.length > 0 || !/45 minutos|3 a[cç][oõ]es|consultoria gratuita/i.test(t);
     const msgs = perguntaAnterior === "horario" || jaEscolhera
-      ? [...(respostaAPergunta.length ? respostaAPergunta : quisTrocar ? [] : reacao).filter(semHorario),
-        ...(quisTrocar ? textosNovosHorarios : textosRetomarHorarios)(a.label, b?.label ?? null)]
+      ? [...(presencial ? [TEXTO_PRESENCIAL] : (respostaAPergunta.length ? respostaAPergunta : quisTrocar ? [] : reacao).filter((t) => semHorario(t) && semConvite(t))),
+        ...(quisTrocar ? textosNovosHorarios(a.label, b?.label ?? null) : textosRetomarHorarios(a.label, b?.label ?? null, vez))]
       : [...respostaAPergunta, ...textosQualificado(nome, a.label, b?.label ?? null, lojaOuEstoque(s) === true)];
     return {
       acao: "oferecer_horarios", mensagens: msgs.slice(-3),
