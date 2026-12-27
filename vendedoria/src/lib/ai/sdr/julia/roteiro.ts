@@ -152,6 +152,10 @@ export function textosQualificado(nome: string | null, horario1: string, horario
 export function textosNovosHorarios(horario1: string, horario2: string | null): string[] {
   return [`Sem problema! ${opcoes(horario1, horario2, "Qual fica melhor?")}`];
 }
+/** O lead falou de outra coisa em vez de escolher: repete as opções, sem tratar como troca de horário. */
+export function textosRetomarHorarios(horario1: string, horario2: string | null): string[] {
+  return [`Pra gente marcar a consultoria: ${opcoes(horario1, horario2, "Qual fica melhor?").replace(/^T/, "t")}`];
+}
 
 /** Linha do horário + link (ou o aviso de que o link chega 1 h antes). */
 export function linhaConsultoria(rotuloHorario: string, meet: string | null): string {

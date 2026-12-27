@@ -230,6 +230,7 @@ export async function tratarPosPassagem(a: {
   await saveSdrSession(conversationId, s).catch(() => {});
   await prisma.lead.update({ where: { id: lead.id }, data: { reuniaoEm: inicio } }).catch(() => {});
   await enviarBaloes(conversationId, p, lead.phoneNumber, [linhaConsultoria(rotulo, r?.meetLink ?? null)], a.citar, a.sandbox);
+  if (r) await emitirEventoCrm({ tipo: "reuniao.agendada", leadId: lead.id, reuniaoEm: inicio.toISOString(), dados: dadosParaEventoCrm(s) });
   if (!a.sandbox) await notificar(avisoDaConsultoria(lead, s, inicio, r?.meetLink ?? null, { titulo: "🔁 *CONSULTORIA REMARCADA*" }), p, lead.id, conversationId);
 }
 

@@ -5,7 +5,7 @@ import { detectDesinteresse } from "@/lib/ai/agent";
 import { cancelFollowUpJobs } from "@/lib/queue/followup-queue";
 import { moverLeadPorTipo } from "@/lib/crm/pipeline-mover";
 import { MOTIVO } from "@/lib/crm/motivos";
-import { destinoDoTurno } from "@/lib/crm/funil-unico";
+import { destinoDoTurno, etapaDaColuna } from "@/lib/crm/funil-unico";
 import { loadSdrSession, saveSdrSession } from "./session";
 import { avaliarQualificacao } from "./qualificacao";
 import { decidirHandoff, faltandoParaHandoff, pareceNomeDePessoa, temHorario, type ItemHandoff } from "./handoff-gate";
@@ -449,6 +449,46 @@ function normalizarSessao(s: SDRSession, anterior: SDRSession): SDRSession {
   return out;
 }
 
+const DIAS_PARADO_PARA_REABRIR = 7;
+
+/**
+ * Lead passado pelo fluxo antigo (ESCALATED) sem ninguém atendendo: a IA está ligada na conversa (humanTakeover=false) e
+ * não há consultoria marcada, mas o status o deixava mudo para sempre (26/12: clicou de novo no anúncio e ficou sem
+ * resposta). Volta para a IA, que atende todos até a consultoria. Fica de fora quem o dono já conduz: Proposta, Contrato,
+ * Ganho, consultoria por vir, ou card em Consultoria com conversa recente. Decide com a trava, para não atropelar uma
+ * passagem em andamento.
+ */
+async function reabrirParaIA(conversationId: string, agora: Date): Promise<boolean> {
+  if (!(await acquireAiLock(conversationId))) return false;
+  try {
+    const c = await prisma.whatsappConversation.findUnique({
+      where: { id: conversationId },
+      select: { humanTakeover: true, provider: { select: { organizationId: true } }, lead: { select: { id: true, status: true, reuniaoEm: true, kanbanColumn: { select: { name: true, type: true } } } } },
+    });
+    if (!c?.lead || !c.provider || c.humanTakeover || c.lead.status === "BLOCKED") return false;
+    if (c.lead.status !== "ESCALATED") return true; // outra mensagem do lead acabou de reabrir
+    if (c.lead.reuniaoEm && c.lead.reuniaoEm > agora) return false;
+    const s = { ...SDR_EMPTY_SESSION, ...(await loadSdrSession(conversationId)) };
+    if (s.etapa === "ligacao_marcada" || s.etapa === "remarcando") return false;
+    const etapa = c.lead.kanbanColumn ? etapaDaColuna(c.lead.kanbanColumn) : "leads";
+    if (["proposta", "contrato", "ganho"].includes(etapa)) return false;
+    const ultima = await prisma.whatsappMessage.findFirst({ where: { conversationId, role: "ASSISTANT" }, orderBy: { sentAt: "desc" }, select: { sentAt: true } });
+    const parado = !ultima || agora.getTime() - ultima.sentAt.getTime() > DIAS_PARADO_PARA_REABRIR * 86_400_000;
+    if (etapa === "reuniao" && !parado) return false;
+
+    // Conversa parada recomeça pela abertura (os dados de meses atrás não valem); recente continua de onde parou.
+    await saveSdrSession(conversationId, parado
+      ? { ...SDR_EMPTY_SESSION, mode: "SDR", nome: s.nome, empresa: s.empresa, reaberta: true }
+      : { ...s, mode: "SDR", status: "em_qualificacao", etapa: "qualificacao" });
+    await prisma.lead.updateMany({ where: { id: c.lead.id, status: "ESCALATED" }, data: { status: "OPEN", lastActivityAt: agora } });
+    await moverLeadPorTipo(c.lead.id, c.provider.organizationId, parado ? "CONTATO_1" : "EM_QUALIFICACAO", "Voltou a escrever — a IA retomou o atendimento");
+    console.log(`[SDR] Conv ${conversationId}: lead antigo voltou a escrever — IA retomou`);
+    return true;
+  } finally {
+    await releaseAiLock(conversationId);
+  }
+}
+
 export async function processSdrResponse(
   conversationId: string,
   userMessage: string,
@@ -507,7 +547,7 @@ export async function processSdrResponse(
   }
 
   // ── Guards de segurança — mesmos do agente padrão ────────────────────────────
-  if (conversation.lead.status === "ESCALATED") {
+  if (conversation.lead.status === "ESCALATED" && (conversation.humanTakeover || !(await reabrirParaIA(conversationId, now)))) {
     console.log(`[SDR] Conv ${conversationId} já está ESCALATED — ignorando`);
     return;
   }
@@ -639,14 +679,16 @@ async function runSdrResponse(
   } catch { /* não crítico */ }
 
   // ── Áudio que não deu para ouvir: pede por escrito (uma vez), sem mexer no roteiro ───────────────────
-  if (audioNaoLido(userMessage) && recentMessages.some((m) => m.role === "ASSISTANT")) {
+  if (audioNaoLido(userMessage) && !session.reaberta && recentMessages.some((m) => m.role === "ASSISTANT")) {
     const ultimaDaIa = [...recentMessages].reverse().find((m) => m.role === "ASSISTANT")?.content;
     if (ultimaDaIa !== TEXTO_AUDIO_NAO_LIDO) await enviarBaloes(conversationId, p, phone, [TEXTO_AUDIO_NAO_LIDO], incomingMessageId, sandbox);
     return;
   }
 
   // ── Turno do roteiro ─────────────────────────────────────────────────────────────────────────────────
-  const primeira = !recentMessages.some((m) => m.role === "ASSISTANT") && (session.etapa === "boas_vindas" || !session.abertura);
+  const reaberta = session.reaberta === true;
+  const primeira = reaberta || (!recentMessages.some((m) => m.role === "ASSISTANT") && (session.etapa === "boas_vindas" || !session.abertura));
+  if (reaberta) session = { ...session, reaberta: undefined };
   let saida: SaidaTurno;
   if (primeira) {
     saida = turnoAbertura(session, userMessage);
@@ -692,7 +734,7 @@ async function runSdrResponse(
 
   // ── Nunca repete ao lead o que acabou de dizer (texto fixo repetido vira "Só pra confirmar: …") ────────
   // (compara já na persona em uso: o que está gravado na conversa saiu com aplicarPersona)
-  const jaEnviadas = ultimasDaIA(recentMessages, 6);
+  const jaEnviadas = reaberta ? [] : ultimasDaIA(recentMessages, 6); // a abertura antiga não conta como repetição
   const propostas = saida.mensagens.map((t) => aplicarPersona(t, personaAtual()));
   let mensagens = filtrarRepetidas(propostas.map((text) => ({ text, delay: 0 })), jaEnviadas).map((m) => m.text);
   // (na espera do CNPJ, repetir "fico no aguardo" não é travar: só não manda de novo)

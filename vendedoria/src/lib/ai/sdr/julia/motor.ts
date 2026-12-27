@@ -8,13 +8,13 @@ import {
   ABERTURAS, PERGUNTA_CNPJ, PERGUNTA_FATURAMENTO, PERGUNTA_LOJA, PROIBIDO_SEMPRE, FATURAMENTO_FUTURO,
   TEXTO_FOLLOWUP_2, TEXTO_RECEBI_FOTO, TEXTO_RESPOSTA_AUTOMATICA,
   TEXTO_CNPJ_DEPOIS, TEXTO_CNPJ_INVALIDO, TEXTO_CNPJ_LEMBRETE, TEXTO_CNPJ_PORQUE, textoPedirCnpj,
-  sem, textoFollowup1, textoFollowup1Pergunta, textoFollowup1Qualificado, textosConfirmacao, textosNovosHorarios, textosQualificado,
+  sem, textoFollowup1, textoFollowup1Pergunta, textoFollowup1Qualificado, textosConfirmacao, textosNovosHorarios, textosRetomarHorarios, textosQualificado,
   tipoDeAbertura, type Abertura,
 } from "./roteiro";
 import { proibidoDaPersona, type Persona } from "./persona";
 import { classificar, cnpjAtivo, lerFaixa, lojaOuEstoque, proximaPergunta, simOuNao, type Icp, type Pergunta } from "./icp";
 import { lerNumeroCnpj } from "./cnpj-lead";
-import { ehMidia, ehRespostaAutomatica, escolherSlot, extrairEmail, pediuTrocarHorario } from "./sinais";
+import { lerProduto, ehMidia, ehRespostaAutomatica, escolherSlot, extrairEmail, pediuTrocarHorario } from "./sinais";
 
 export type AcaoTurno =
   | "abertura" | "perguntar" | "oferecer_horarios" | "pedir_cnpj" | "marcar_ligacao"
@@ -170,6 +170,7 @@ export function turnoJulia(e: {
     const v = up[k];
     if (typeof v === "string" && v.trim()) (s[k] as string) = v.trim().slice(0, 200);
   }
+  if (!s.segmento?.trim()) s.segmento = lerProduto(e.mensagem) ?? s.segmento;
   if (Array.isArray(up.marketplace_atual) && up.marketplace_atual.length) s.marketplace_atual = Array.from(new Set([...(s.marketplace_atual ?? []), ...up.marketplace_atual.filter((x) => typeof x === "string")]));
   if (Array.isArray(up.objecoes_mencionadas) && up.objecoes_mencionadas.length) s.objecoes_mencionadas = Array.from(new Set([...(s.objecoes_mencionadas ?? []), ...up.objecoes_mencionadas.filter((x) => typeof x === "string")]));
 
@@ -232,8 +233,12 @@ export function turnoJulia(e: {
       // agenda sem horário livre nos próximos 14 dias: o Pedro combina direto
       return { acao: "marcar_ligacao", mensagens: [], sessao: { ...s, ultima_pergunta: undefined }, icp };
     }
+    // O modelo às vezes também lista os horários: só o código oferece, para não sair a mesma oferta duas vezes.
+    const semHorario = (t: string) => !/hor[aá]rio|\b\d{1,2}\s?h(\d{2})?\b|\b\d{1,2}:\d{2}\b/i.test(t);
+    const quisTrocar = perguntaAnterior === "cnpj_numero" || pediuTrocarHorario(e.mensagem);
     const msgs = perguntaAnterior === "horario" || perguntaAnterior === "cnpj_numero"
-      ? [...respostaAPergunta, ...textosNovosHorarios(a.label, b?.label ?? null)]
+      ? [...(respostaAPergunta.length ? respostaAPergunta : quisTrocar ? [] : reacao).filter(semHorario),
+        ...(quisTrocar ? textosNovosHorarios : textosRetomarHorarios)(a.label, b?.label ?? null)]
       : [...respostaAPergunta, ...textosQualificado(nome, a.label, b?.label ?? null, lojaOuEstoque(s) === true)];
     return {
       acao: "oferecer_horarios", mensagens: msgs.slice(-3),
