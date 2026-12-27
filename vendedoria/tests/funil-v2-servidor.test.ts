@@ -195,3 +195,53 @@ test("hoje v2: consultoria de hoje, resultado pendente, sem resposta, qualificad
     await o.limpar();
   }
 });
+
+test("quadro v2: valor sempre presente (padrão só na leitura), soma da coluna e busca por telefone, CNPJ e empresa", { skip: !temBanco, timeout: 60_000 }, async () => {
+  const marca = `v${Date.now()}`;
+  const o = await cenario(marca);
+  const com = await import("./_comercial-cenario");
+  await com.garantirOrganizacao();
+  const funil = await com.cenario(true); // funil padrão de teste: o Ganho cria a oportunidade nele
+  try {
+    const { montarQuadroV2, fichaV2 } = await import("@/lib/crm/funil-v2-servidor");
+    const { moverNoFunil } = await import("@/lib/crm/funil-unico-servidor");
+    const fone = String(Date.now()).slice(-7);
+    const cnpj = `11${String(Date.now()).slice(-10)}81`;
+    const cnpj2 = `22${String(Date.now()).slice(-10)}90`;
+    const a = await o.lead("Em qualificação", { nome: "Semvalor", extra: { phoneNumber: `5562${fone}0` }, msgs: [["ASSISTANT", -1]] }); // sem o nono dígito
+    const b = await o.lead("Em qualificação", { nome: "Comcontrato", extra: { valorContrato: 2500, empresa: `Empresa ${marca} B` }, msgs: [["ASSISTANT", -1]] });
+    const c = await o.lead("Ligação marcada", { nome: "Marcada", extra: { reuniaoEm: new Date(Date.now() + 26 * H) }, msgs: [["ASSISTANT", -1]] });
+    await o.prisma.whatsappConversation.updateMany({ where: { leadId: c.id }, data: { sessaoProspeccao: { sdr: { cnpj_numero: cnpj, receita: { nome_fantasia: `Fantasia ${marca} 100%`, razao_social: "X" } } } } });
+    await o.prisma.contratoEmitido.create({ data: { leadId: b.id, modelo: "growth", razaoSocial: "Teste", cnpj: cnpj2.replace(/(..)(...)(...)(....)(..)/, "$1.$2.$3/$4-$5"), filename: "x.pdf", formJson: {} } });
+
+    const q = await montarQuadroV2({ anuncio: `AD${marca}`, periodo: "tudo" });
+    const qual = q.colunas.find((x) => x.chave === "qualificacao")!;
+    assert.deepEqual(Object.fromEntries(qual.cartoes.map((x) => [x.id, [x.valor, x.valorPadrao]])), { [a.id]: [1897, true], [b.id]: [2500, false] });
+    assert.equal(qual.soma, 4397);
+    const um = await montarQuadroV2({ anuncio: `AD${marca}`, limites: { qualificacao: 1 } });
+    const cortada = um.colunas.find((x) => x.chave === "qualificacao")!;
+    assert.deepEqual([cortada.cartoes.length, cortada.total, cortada.soma], [1, 2, 4397], "a soma é da coluna inteira");
+    assert.equal((await o.prisma.lead.findUniqueOrThrow({ where: { id: a.id } })).valorContrato, null, "o padrão não é gravado");
+
+    const achou = async (busca: string) => (await montarQuadroV2({ busca, anuncio: `AD${marca}` })).colunas.flatMap((x) => x.cartoes.map((y) => y.id));
+    const nono = `9${fone}0`;
+    assert.deepEqual(await achou(`(62) ${nono.slice(0, 5)}-${nono.slice(5)}`), [a.id], "telefone com máscara e nono dígito");
+    assert.deepEqual(await achou(`+55 62 ${nono}`), [a.id]);
+    assert.deepEqual(await achou(cnpj), [c.id], "CNPJ que o lead mandou");
+    assert.deepEqual(await achou(cnpj.replace(/(..)(...)(...)(....)(..)/, "$1.$2.$3/$4-$5")), [c.id], "com pontuação");
+    assert.deepEqual(await achou(cnpj2), [b.id], "CNPJ do contrato, gravado com pontuação");
+    assert.deepEqual(await achou(`fantasia ${marca} 100%`), [c.id], "nome fantasia da Receita; % é texto");
+    assert.deepEqual(await achou(`empresa ${marca} b`), [b.id]);
+
+    for (const [id, tipo] of [[funil.leads.id, "TRIAGE"], [funil.qualif.id, "EM_QUALIFICACAO"], [funil.proposta.id, "PROPOSTA_NEGOCIACAO"], [funil.ganha.id, "GANHO"], [funil.perdida.id, "LOST"]] as const) await o.prisma.comEtapa.update({ where: { id }, data: { kanbanColumnType: tipo } });
+    // Ganho: o valor confirmado é o que fica (e é ele que a Meta lê)
+    const r = await moverNoFunil({ leadId: c.id, para: "ganho", ator: "teste", valor: 3000 });
+    assert.ok(r.ok, JSON.stringify(r));
+    assert.equal((await o.prisma.lead.findUniqueOrThrow({ where: { id: c.id } })).valorContrato, 3000);
+    assert.equal((await fichaV2(c.id))!.cartao.valor, 3000);
+  } finally {
+    await o.prisma.contratoEmitido.deleteMany({ where: { lead: { organizationId: o.org.id } } });
+    await funil.limpar();
+    await o.limpar();
+  }
+});

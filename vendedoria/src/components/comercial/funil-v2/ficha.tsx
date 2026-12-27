@@ -6,7 +6,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { hrefNaZona } from "@/lib/zona-comercial";
-import { moeda } from "@/lib/comercial/formatar";
+import { reaisInteiros } from "@/lib/comercial/valor";
 import { COLUNAS_V2, haQuanto, type ColunaV2 } from "@/lib/crm/funil-v2";
 import type { CartaoV2, FichaV2 } from "@/lib/crm/funil-v2-servidor";
 import { botaoPrimario, botaoSecundario, campo } from "@/components/comercial/dialogo";
@@ -79,6 +79,7 @@ export function Ficha({ leadId, inicial, onFechar, onMover, onMudou }: {
               </p>
             )}
           </div>
+          {c && <span className="mt-1 flex-none text-[15px] font-bold tabular-nums" title={c.valorPadrao ? "Plano inicial" : undefined} data-valor>{reaisInteiros(c.valor)}</span>}
           <button type="button" onClick={onFechar} aria-label="Fechar painel" className="grid h-9 w-9 place-items-center rounded-full text-[20px] leading-none text-muted-foreground hover:bg-accent hover:text-foreground">×</button>
         </header>
 
@@ -91,7 +92,7 @@ export function Ficha({ leadId, inicial, onFechar, onMover, onMudou }: {
             <div className="flex flex-wrap gap-2">
               {c.conversaId && <Link className={botaoPrimario} href={hrefNaZona(`/crm/conversations?id=${c.conversaId}`)}>Abrir conversa</Link>}
               {c.meet && c.reuniaoEm && <a className={botaoSecundario} href={c.meet} target="_blank" rel="noreferrer">Entrar no Meet ({dataHora(c.reuniaoEm)})</a>}
-              {c.oportunidade && <Link className={botaoSecundario} href={`/comercial/oportunidades?funil=${c.oportunidade.funilId}&abrir=${c.oportunidade.id}`}>Propostas e contrato{c.oportunidade.valor > 0 ? ` · ${moeda(c.oportunidade.valor)}` : ""}</Link>}
+              {c.oportunidade && <Link className={botaoSecundario} href={`/comercial/oportunidades?funil=${c.oportunidade.funilId}&abrir=${c.oportunidade.id}`}>Propostas e contrato</Link>}
             </div>
             <div className="flex flex-wrap items-end gap-3">
               <label className="min-w-[180px] flex-1">

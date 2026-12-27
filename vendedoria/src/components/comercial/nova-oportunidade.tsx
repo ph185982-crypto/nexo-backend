@@ -3,12 +3,14 @@
 import { useState } from "react";
 import { botaoPrimario, botaoSecundario, campo, Dialogo } from "./dialogo";
 import { apiUrl } from "@/lib/api-url";
+import { VALOR_PLANO_INICIAL } from "@/lib/comercial/valor";
+import { lerValor } from "@/lib/comercial/contratos/modelo";
 
 export function NovaOportunidade({ funilId, onFechar, onCriada }: { funilId: string; onFechar: () => void; onCriada: () => void }) {
   const [nome, setNome] = useState("");
   const [contatoNome, setContatoNome] = useState("");
   const [telefone, setTelefone] = useState("");
-  const [valorUnico, setValorUnico] = useState("");
+  const [valorUnico, setValorUnico] = useState(VALOR_PLANO_INICIAL.toLocaleString("pt-BR"));
   const [erro, setErro] = useState<string | null>(null);
   const [salvando, setSalvando] = useState(false);
 
@@ -16,7 +18,7 @@ export function NovaOportunidade({ funilId, onFechar, onCriada }: { funilId: str
     e.preventDefault();
     setSalvando(true);
     setErro(null);
-    const valor = valorUnico.trim() === "" ? 0 : Number(valorUnico.includes(",") ? valorUnico.replace(/\./g, "").replace(",", ".") : valorUnico);
+    const valor = valorUnico.trim() === "" ? 0 : lerValor(valorUnico) ?? NaN;
     if (!Number.isFinite(valor) || valor < 0) { setErro("Valor inválido"); setSalvando(false); return; }
     const r = await fetch(apiUrl("/api/comercial/oportunidades"), {
       method: "POST", headers: { "content-type": "application/json" },
