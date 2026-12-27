@@ -8,6 +8,8 @@ Vercel deploy check (read-only, no token needed — MCP server auth already wire
 - Production alias: `nexo-backend-ph185982-cryptos-projects.vercel.app`
 - Never store raw Vercel API tokens here or in any repo file. If one is pasted in chat, don't use it — the MCP tools don't need it — and tell the user to revoke it.
 
+**Publicação (ordem do dono, 27/12/2026):** pode publicar em produção sem pedir OK antes, depois de testes, tipos e lint verdes; confira o deploy e avise o que mudou. Continua precisando de OK: apagar ou alterar dados de produção, gastar dinheiro e escrever a leads fora do fluxo automático.
+
 Branches: `master` = production. `claude/prf-adaptive-study-app-xc2x76` = feature branch, merge (not rebase) into master to ship.
 
 ## nexo-vendedoria (WhatsApp CRM/SDR, in `vendedoria/`)
