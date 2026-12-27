@@ -109,13 +109,14 @@ PROIBIDO
 
 // ── Textos fixos (o código manda direto, sem passar pelo modelo) ────────────────────────────────────
 
-export type Abertura = "tenho_loja" | "ja_vendo" | "comecando" | "outra";
+export type Abertura = "tenho_loja" | "tenho_fabrica" | "ja_vendo" | "comecando" | "outra";
 
-/** Qual das 3 opções do anúncio abriu a conversa (ou "outra"). */
+/** Qual opção do anúncio abriu a conversa (ou "outra"). */
 export function tipoDeAbertura(primeiraMensagem: string): Abertura {
   const t = sem(primeiraMensagem);
-  if (/tenho loja e quero vender/.test(t)) return "tenho_loja";
-  if (/ja vendo nos marketplaces/.test(t)) return "ja_vendo";
+  if (/tenho (uma )?confeccao ou atacado/.test(t)) return "tenho_fabrica";
+  if (/tenho (uma )?loja( fisica)? e quero vender/.test(t)) return "tenho_loja";
+  if (/ja vendo (nos marketplaces|online)/.test(t)) return "ja_vendo";
   if (/estou comecando agora/.test(t)) return "comecando";
   return "outra";
 }
@@ -123,6 +124,7 @@ export function tipoDeAbertura(primeiraMensagem: string): Abertura {
 const OI = `Oi! Aqui é a ${NOME_SDR}, da ${EMPRESA} 👋`;
 export const ABERTURAS: Record<Abertura, string[]> = {
   tenho_loja: [OI, "Que bom! A gente coloca a sua loja pra vender no Mercado Livre e na Shopee, com o nosso time operando junto.", "Me conta: o que você vende?"],
+  tenho_fabrica: [OI, "Que bom! A gente coloca os seus produtos pra vender no Mercado Livre e na Shopee, com o nosso time operando junto.", "Me conta: o que você fabrica ou vende no atacado?"],
   ja_vendo: [OI, "Boa! A gente entra junto na operação pra fazer a loja vender mais no Mercado Livre e na Shopee.", "Me conta: o que você vende e em quais marketplaces está hoje?"],
   comecando: [OI, "Que bom! A gente ajuda a vender no Mercado Livre e na Shopee, com o nosso time operando junto.", "Me conta: o que você vende ou quer vender? E já tem loja ou estoque próprio?"],
   outra: [OI, "A gente coloca a sua loja pra vender no Mercado Livre e na Shopee, com o nosso time operando junto.", "Pra eu te direcionar: o que você vende? E tem loja física, fábrica ou atacado com estoque próprio?"],
@@ -152,10 +154,22 @@ export function textosQualificado(nome: string | null, horario1: string, horario
 export function textosNovosHorarios(horario1: string, horario2: string | null): string[] {
   return [`Sem problema! ${opcoes(horario1, horario2, "Qual fica melhor?")}`];
 }
-/** O lead falou de outra coisa em vez de escolher: repete as opções, sem tratar como troca de horário. */
-export function textosRetomarHorarios(horario1: string, horario2: string | null): string[] {
-  return [`Pra gente marcar a consultoria: ${opcoes(horario1, horario2, "Qual fica melhor?").replace(/^T/, "t")}`];
+/** O lead falou de outra coisa em vez de escolher: lembra as opções, com outro texto a cada vez; depois da 3ª, não insiste mais. */
+export function textosRetomarHorarios(horario1: string, horario2: string | null, vez = 0): string[] {
+  if (vez === 0) return [`Pra gente marcar a consultoria: ${opcoes(horario1, horario2, "Qual fica melhor?").replace(/^T/, "t")}`];
+  if (vez === 1) return [`${horario2 ? `Consegue ${horario1} ou ${horario2}` : `Consegue ${horario1}`}? Se não der, me fala o dia e o período que eu vejo outro 🙂`];
+  if (vez === 2) return ["Sem pressa 🙂 Quando quiser marcar, me fala o dia e o horário que ficam bons e eu já deixo agendado."];
+  return [];
 }
+/** Quer a consultoria presencial: é por vídeo. */
+export const TEXTO_PRESENCIAL = "A consultoria é por vídeo, então você faz daí mesmo, pelo celular, sem precisar se deslocar 🙂";
+
+/** Outro jeito de fazer a mesma pergunta, para quando a IA já usou o texto do roteiro e o lead não respondeu. */
+export const REFORMULADAS: Partial<Record<string, string>> = {
+  loja: "Pra eu entender o seu caso: hoje você tem loja ou estoque, ou ainda está começando?",
+  cnpj: "Só pra eu seguir: a empresa já tem CNPJ? Pode responder só sim ou não 🙂",
+  faturamento: "Pode ser uma ideia do valor: quanto a loja vende por mês hoje, mais ou menos?",
+};
 
 /** Linha do horário + link (ou o aviso de que o link chega 1 h antes). */
 export function linhaConsultoria(rotuloHorario: string, meet: string | null): string {

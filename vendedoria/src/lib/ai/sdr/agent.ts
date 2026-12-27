@@ -25,7 +25,7 @@ import { aplicarPersona, carregarPersona, personaAtual } from "./julia/persona";
 import { turnoAbertura, turnoJulia, turnoRespostaAutomatica, type SaidaTurno } from "./julia/motor";
 import { agendarFollowup, efetivarPassagem, encerrarFollowups, enviarBaloes, marcarPrioridade, tratarPosPassagem } from "./julia/efeitos";
 import { cnpjAtivo, ehPrioridade, lojaOuEstoque } from "./julia/icp";
-import { TEXTO_OPT_OUT } from "./julia/roteiro";
+import { REFORMULADAS, TEXTO_OPT_OUT } from "./julia/roteiro";
 import { MENSAGEM_FALHA_SDR } from "./fallback";
 import { deepseekAtivo, deepseekChat } from "@/lib/ai/deepseek";
 import { ehApenasCortesia, TEXTO_REACAO } from "./cortesia";
@@ -246,7 +246,7 @@ export async function notificarHandoff(
 // follow-ups — ninguém quer "ficou alguma dúvida?" em cima de um lead irritado.
 async function transferirParaHumano(args: {
   conversationId: string;
-  motivo: MotivoHumano | "ia_travou";
+  motivo: MotivoHumano;
   session: SDRSession;
   lead: { id: string; phoneNumber: string; profileName: string | null };
   provider: { businessPhoneNumberId: string; accessToken: string | null; organizationId: string };
@@ -266,9 +266,7 @@ async function transferirParaHumano(args: {
   }).catch((e) => console.error("[SDR] Falha ao marcar humanTakeover:", e));
 
   const nome = session.nome || (pareceNomeDePessoa(lead.profileName) ? lead.profileName : null);
-  const texto = aplicarPersona(motivo === "ia_travou"
-    ? `${nome ? `${nome.split(/\s+/)[0]}, ` : ""}pra não te fazer repetir nada, vou te passar direto pra um consultor nosso, que continua a conversa por aqui 🙏`
-    : mensagemDeTransferencia(motivo, nome), await carregarPersona());
+  const texto = aplicarPersona(mensagemDeTransferencia(motivo, nome), await carregarPersona());
   try {
     const wamid = await sendWhatsAppMessage(provider.businessPhoneNumberId, lead.phoneNumber, texto, token);
     await prisma.whatsappMessage.create({
@@ -283,9 +281,7 @@ async function transferirParaHumano(args: {
     where: { id: lead.id, status: { not: "ESCALATED" } },
     data: { status: "ESCALATED", lastActivityAt: now },
   }).catch(() => ({ count: 0 }));
-  const motivoTexto = motivo === "pediu_humano" ? "Lead pediu para falar com uma pessoa"
-    : motivo === "frustrado" ? "Lead demonstrou frustração com a IA"
-    : "IA travou (sem resposta nova para dar)";
+  const motivoTexto = motivo === "pediu_humano" ? "Lead pediu para falar com uma pessoa" : "Lead demonstrou frustração com a IA";
   // Não vai para "Ligação marcada" (lá só entra quem marcou a ligação): qualificado vai para "Qualificados"; os demais ficam onde estão.
   if (session.icp === "QUALIFICADO" || session.qualificado_em) await moverLeadPorTipo(lead.id, provider.organizationId, "QUALIFICADO", `${motivoTexto} — Pedro assume a conversa`);
   await prisma.leadActivity.create({
@@ -740,15 +736,13 @@ async function runSdrResponse(
   // (na espera do nome ou do CNPJ, repetir "fico no aguardo" não é travar: só não manda de novo)
   if (!mensagens.length && propostas.length && saida.acao !== "pedir_cnpj" && saida.acao !== "pedir_nome") {
     const ult = propostas[propostas.length - 1];
-    const confirmar = `Só pra confirmar: ${ult.charAt(0).toLowerCase()}${ult.slice(1)}`;
-    if (filtrarRepetidas([{ text: confirmar }], jaEnviadas).length === 0) {
-      // Já confirmou uma vez e o lead seguiu sem responder: a IA não tem nada novo a dizer. Em vez de mandar a mesma
-      // mensagem de novo (loop do caso Ana, 28/10), o Pedro assume a conversa.
-      await saveSdrSession(conversationId, saida.sessao).catch(() => {});
-      await transferirParaHumano({ conversationId, motivo: "ia_travou", session: saida.sessao, lead, provider, ultimaMensagem: userMessage });
-      return;
-    }
-    mensagens = [confirmar];
+    // Já disse isso: pergunta de outro jeito. Sem nada novo a dizer, fica quieta neste turno (nunca repete, caso Ana de
+    // 28/10) e CONTINUA na conversa: responde a próxima mensagem e o follow-up segue. A IA não passa o lead por ter
+    // travado (regra do dono: ela atende todos até a consultoria; caso de 27/12).
+    const outra = REFORMULADAS[saida.sessao.ultima_pergunta ?? ""];
+    const candidatas = [...(outra ? [aplicarPersona(outra, personaAtual())] : []), `Só pra confirmar: ${ult.charAt(0).toLowerCase()}${ult.slice(1)}`];
+    mensagens = filtrarRepetidas(candidatas.map((text) => ({ text })), jaEnviadas).map((m) => m.text).slice(0, 1);
+    if (!mensagens.length) console.warn(`[Júlia] Nada novo a dizer neste turno, segue na conversa | conv=${conversationId}`);
   }
   await saveSdrSession(conversationId, saida.sessao).catch((e) => console.error("[SDR] Falha ao salvar sessão parcial:", e));
   await enviarBaloes(conversationId, p, phone, mensagens, incomingMessageId, sandbox);

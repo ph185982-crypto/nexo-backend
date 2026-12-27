@@ -39,7 +39,7 @@ export interface SDRSession {
 
   // ── Roteiro da Júlia (src/lib/ai/sdr/julia) ─────────────────────────────────
   /** Qual opção do anúncio abriu a conversa. */
-  abertura?: "tenho_loja" | "ja_vendo" | "comecando" | "outra";
+  abertura?: "tenho_loja" | "tenho_fabrica" | "ja_vendo" | "comecando" | "outra";
   /** Tipo de loja/estoque como o lead disse (ex.: "loja física", "fábrica", "atacado"). */
   tipo_estoque?: string;
   /** Faixa do faturamento ATUAL (1..4; 0 = não quis dizer). */
@@ -50,6 +50,8 @@ export interface SDRSession {
   ultima_pergunta?: "loja" | "cnpj" | "faturamento" | "horario" | "nome" | "cnpj_numero";
   /** Horários oferecidos (ISO), na ordem em que apareceram para o lead. */
   slots_oferecidos?: string[];
+  /** Quantas vezes já lembrou os horários porque o lead falou de outra coisa (cada vez com outro texto; depois para de insistir). */
+  horario_lembrado?: number;
   /** Horário que o lead escolheu, esperando o CNPJ para confirmar (ISO). */
   horario_escolhido?: string;
   /** Quando a IA perguntou o nome para o agendamento (pergunta uma vez; sem resposta, marca assim mesmo). */
