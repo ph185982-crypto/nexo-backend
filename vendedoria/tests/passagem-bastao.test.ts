@@ -4,7 +4,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { AUDIO_FALHOU } from "@/lib/whatsapp/audio-regras";
 import { ehRespostaAutomatica, lerProduto } from "@/lib/ai/sdr/julia/sinais";
-import { turnoJulia } from "@/lib/ai/sdr/julia/motor";
+import { lerLojaEstoque, turnoJulia } from "@/lib/ai/sdr/julia/motor";
 import { SDR_EMPTY_SESSION, type SDRSession } from "@/lib/ai/sdr/types";
 
 const temBanco = Boolean(process.env.DATABASE_URL);
@@ -21,6 +21,12 @@ test("repetir mídia ou o botão do anúncio não é resposta automática; repet
 test("o que o lead vende é lido da fala dele", () => {
   for (const [fala, produto] of [["Tenho loja de perfumes importados", "perfumes importados"], ["Vendo acessórios, tenho uma loja no centro", "acessórios"], ["trabalho com moda fitness e quero crescer", "moda fitness"],
     ["Já vendo online e quero crescer", null], ["Vendo na feira", null], ["Tenho loja física", null], ["loja de Goiânia", null], ["Sim", null]] as const) assert.equal(lerProduto(fala), produto, fala);
+});
+
+test("'estou começando' responde a pergunta da loja; quem disse que tem loja continua com loja", () => {
+  for (const fala of ["Estou começando agora", "Vendo calçados mais tô começando agora", "vou começar do zero"]) assert.deepEqual(lerLojaEstoque(fala, "loja"), { valor: false }, fala);
+  assert.equal(lerLojaEstoque("Tenho uma loja e estou começando no online", "loja")?.valor, true);
+  assert.equal(lerLojaEstoque("Estou começando agora", "cnpj"), null);
 });
 
 test("escolha do horário: a oferta sai uma vez e só é 'Sem problema!' quando o lead pediu troca", () => {
