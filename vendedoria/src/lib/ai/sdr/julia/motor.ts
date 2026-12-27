@@ -51,6 +51,8 @@ export function perguntaDoTexto(t: string): Pergunta | "horario" | null {
 const LOJA_SIM = /(tenho|temos|tem|possuo|minha|nossa)\s+(uma\s+)?(loja|fabrica|confeccao|atacado|distribuidora|estoque|ponto)|loja fisica|loja de rua|fabrica propria|estoque proprio|sou (fabricante|atacadista)|produzo|fabrico|confecciono/;
 const LOJA_NAO = /(nao tenho|nao temos|sem) (loja|estoque|fabrica)|so (online|pela internet|no instagram|no insta)|vendo so online|afiliad|dropship|revendo sem estoque|ainda e (uma )?ideia|so a ideia|ainda nao (tenho|comecei)|nenhum dos dois|nao tenho nenhum/;
 
+const COMECANDO = /comecando|(vou|quero|pretendo) comecar|do zero|nunca vendi/;
+
 /** Lê loja/estoque da mensagem: explícito sempre; "sim"/"não" curto só se a pergunta foi essa. */
 export function lerLojaEstoque(mensagem: string, perguntaAnterior?: string | null): { valor: boolean; tipo?: string } | null {
   const t = sem(mensagem);
@@ -65,6 +67,8 @@ export function lerLojaEstoque(mensagem: string, perguntaAnterior?: string | nul
     if (num !== null && t.trim().length <= 3) return { valor: num, ...(num ? { tipo: "loja ou estoque" } : {}) };
     const sn = simOuNao(mensagem);
     if (sn !== null) return { valor: sn, ...(sn ? { tipo: "loja ou estoque" } : {}) };
+    // "Estou começando agora" responde a pergunta: ainda não tem loja (26/12: a IA perguntou a mesma coisa 3 vezes).
+    if (COMECANDO.test(t)) return { valor: false };
   }
   return null;
 }
