@@ -172,6 +172,12 @@ export function textoPedirNome(rotuloHorario: string): string[] {
 export const TEXTO_NOME_PORQUE = "É só pra colocar no agendamento e o consultor saber com quem vai falar 🙂 Como você se chama?";
 export const TEXTO_NOME_LEMBRETE = "E pra eu fazer o agendamento, como você se chama?";
 
+/** Consultoria já marcada, mas sem saber com quem: pergunta para completar o agendamento. */
+export function textoNomeDepois(rotuloHorario: string): string {
+  return `Só pra completar o seu agendamento de ${rotuloHorario}: como você se chama? 🙂`;
+}
+export const textoNomeRecebido = (nome: string) => `Obrigado, ${nome}! Seu nome já está no agendamento 🙂`;
+
 /** `rotuloHorario` null = o horário já foi repetido na pergunta do nome. */
 export function textoPedirCnpj(nome: string | null, rotuloHorario: string | null): string[] {
   return [

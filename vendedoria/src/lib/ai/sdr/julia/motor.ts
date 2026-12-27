@@ -7,7 +7,7 @@ import { pareceNomeDePessoa } from "../handoff-gate";
 import {
   ABERTURAS, PERGUNTA_CNPJ, PERGUNTA_FATURAMENTO, PERGUNTA_LOJA, PROIBIDO_SEMPRE, FATURAMENTO_FUTURO,
   TEXTO_FOLLOWUP_2, TEXTO_RECEBI_FOTO, TEXTO_RESPOSTA_AUTOMATICA,
-  TEXTO_CNPJ_DEPOIS, TEXTO_CNPJ_INVALIDO, TEXTO_CNPJ_LEMBRETE, TEXTO_CNPJ_PORQUE, TEXTO_NOME_LEMBRETE, TEXTO_NOME_PORQUE, textoPedirCnpj, textoPedirNome,
+  TEXTO_CNPJ_DEPOIS, TEXTO_CNPJ_INVALIDO, TEXTO_CNPJ_LEMBRETE, TEXTO_CNPJ_PORQUE, TEXTO_NOME_LEMBRETE, TEXTO_NOME_PORQUE, textoNomeRecebido, textoPedirCnpj, textoPedirNome,
   sem, textoFollowup1, textoFollowup1Pergunta, textoFollowup1Qualificado, textosConfirmacao, textosNovosHorarios, textosRetomarHorarios, textosQualificado,
   tipoDeAbertura, type Abertura,
 } from "./roteiro";
@@ -322,9 +322,9 @@ export function turnoRespostaAutomatica(sessao: SDRSession, mensagem: string, an
   return { acao: "auto_resposta_pausa", mensagens: [], sessao: { ...sessao, auto_resposta: { detectada_em: agora.toISOString() } }, icp };
 }
 
-export type AcaoPosPassagem = "silencio" | "recebi_foto" | "oferecer_novos_horarios" | "remarcar" | "convite_email" | "cnpj_depois";
+export type AcaoPosPassagem = "silencio" | "recebi_foto" | "oferecer_novos_horarios" | "remarcar" | "convite_email" | "cnpj_depois" | "nome_depois";
 
-/** Depois da passagem a Júlia fica em silêncio, com 3 exceções: foto (uma vez), e-mail (convite) e troca de horário. */
+/** Depois da passagem a Júlia fica em silêncio, com exceções: foto (uma vez), e-mail (convite), CNPJ, troca de horário e o nome, se ela perguntou. */
 export function turnoPosPassagem(e: { sessao: SDRSession; mensagem: string; slotsLivres: Slot[]; agora?: Date }): { acao: AcaoPosPassagem; mensagens: string[]; sessao: SDRSession; slotEscolhido?: string; email?: string } {
   const s = { ...e.sessao };
   const email = extrairEmail(e.mensagem);
@@ -341,6 +341,10 @@ export function turnoPosPassagem(e: { sessao: SDRSession; mensagem: string; slot
     if (livres.length) {
       return { acao: "oferecer_novos_horarios", mensagens: textosNovosHorarios(livres[0].label, livres[1]?.label ?? null), sessao: { ...s, etapa: "remarcando", slots_oferecidos: livres.map((x) => x.iso) } };
     }
+  }
+  if (s.ultima_pergunta === "nome" && !pareceNomeDePessoa(s.nome)) {
+    const nome = lerNome(e.mensagem, true);
+    if (nome) return { acao: "nome_depois", mensagens: [textoNomeRecebido(nome.split(" ")[0])], sessao: { ...s, nome, ultima_pergunta: undefined } };
   }
   if (ehMidia(e.mensagem) && !s.foto_respondida) return { acao: "recebi_foto", mensagens: [TEXTO_RECEBI_FOTO], sessao: { ...s, foto_respondida: true } };
   return { acao: "silencio", mensagens: [], sessao: s };

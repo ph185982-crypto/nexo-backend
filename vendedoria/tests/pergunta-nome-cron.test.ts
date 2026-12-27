@@ -13,7 +13,7 @@ test("perguntou o nome e ficou sem resposta: em 15 min marca sem ele, e o compro
     return new Response(JSON.stringify({ messages: [{ id: `wamid.N${Math.random()}` }] }), { status: 200 });
   }) as typeof fetch;
   const { prisma } = await import("@/lib/prisma/client");
-  const { confirmarSemCnpj } = await import("@/lib/ai/sdr/julia/efeitos");
+  const { confirmarSemCnpj, pedirNomesPendentes, tratarPosPassagem } = await import("@/lib/ai/sdr/julia/efeitos");
   const { saveSdrSession, loadSdrSession } = await import("@/lib/ai/sdr/session");
   const { buscarSlotsConsultoria } = await import("@/lib/agenda/reuniao");
   const org = await prisma.whatsappBusinessOrganization.create({ data: { name: `n${Date.now()}`, documentId: "1", documentType: "CNPJ", tipo: "PROSPECCAO" } });
@@ -34,6 +34,24 @@ test("perguntou o nome e ficou sem resposta: em 15 min marca sem ele, e o compro
     assert.ok(ev && !/teu retorno/.test(ev.title), ev?.title);
     assert.ok(enviados.some((m) => /Nome não informado/.test(m)), enviados.join(" | "));
     assert.ok(!enviados.some((m) => /\bTudo[,!.]/.test(m)), enviados.join(" | "));
+
+    // Depois de marcada: pergunta uma vez, e a resposta corrige lead, compromisso e aviso.
+    await prisma.whatsappMessage.create({ data: { content: "o primeiro", type: "TEXT", role: "USER", sentAt: new Date(), conversationId: conv.id } });
+    await saveSdrSession(conv.id, { ...(await loadSdrSession(conv.id)), pedir_nome_depois: true });
+    enviados.length = 0;
+    assert.equal(await pedirNomesPendentes(), 1);
+    assert.equal(await pedirNomesPendentes(), 0, "não pergunta duas vezes");
+    assert.equal(enviados.length, 1); assert.match(enviados[0], /^5562900004444: Só pra completar o seu agendamento de .*como você se chama\?/);
+    const responder = async (mensagem: string) => tratarPosPassagem({ conversationId: conv.id, sessao: await loadSdrSession(conv.id), mensagem,
+      lead: { id: lead.id, phoneNumber: lead.phoneNumber, profileName: lead.profileName }, provedor: { businessPhoneNumberId: cfg.businessPhoneNumberId, accessToken: "fake", organizationId: org.id } });
+    await responder("Perfeito");
+    assert.equal(enviados.length, 1, "'Perfeito' não é nome: silêncio");
+    await responder("Me chamo Joana");
+    assert.ok(enviados.some((m) => /^5562900004444: Obrigado, Joana!/.test(m)), enviados.join(" | "));
+    assert.ok(enviados.some((m) => /CHEGOU O NOME: Joana/.test(m)) && enviados.some((m) => /Oi, Joana!/.test(m)), enviados.join(" | "));
+    assert.equal((await prisma.calendarEvent.findFirst({ where: { leadId: lead.id, status: "SCHEDULED" } }))?.title, "Consultoria Avanteza – Joana");
+    assert.equal((await prisma.lead.findUnique({ where: { id: lead.id } }))?.profileName, "Joana");
+    const n = enviados.length; await responder("Carlos"); assert.equal(enviados.length, n, "depois disso, silêncio");
   } finally {
     globalThis.fetch = original;
     await prisma.calendarEvent.deleteMany({ where: { organizationId: org.id } });
