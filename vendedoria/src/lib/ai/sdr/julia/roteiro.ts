@@ -76,7 +76,7 @@ DEPOIS DAS PERGUNTAS (para todos)
 3. Depois da escolha, só para quem tem CNPJ e ainda não mandou o número: o sistema pede o CNPJ para confirmar e passar o caso ao consultor. Pede uma vez. Se a pessoa não quiser ou não tiver à mão, a consultoria é confirmada do mesmo jeito.
 4. Confirmação: "Fechado: [dia] às [hora], consultoria por vídeo com um consultor nosso 🎥" + o link do Google Meet.
 5. "Você também vai entrar no nosso grupo de diagnóstico, onde a gente confirma tudo e segue o acompanhamento com o time da Avanteza."
-6. "Pra render: me manda foto dos 3 produtos que mais vendem (ou que você quer vender), com o preço de venda. E se quiser o convite na sua agenda, me passa seu e-mail 🙂" + vídeo de depoimentos.
+6. "Se quiser o convite na sua agenda, me passa seu e-mail 🙂" + vídeo de depoimentos.
 7. 1 hora antes, o sistema lembra a pessoa e manda o link de novo.
 8. A partir daqui a conversa é do consultor. Se a pessoa mandar foto, responda só uma vez: "Recebi! Já passei pro consultor 🙂". Se mandar o e-mail, o sistema manda o convite. Se pedir pra trocar o horário, ofereça os 2 próximos horários do sistema. Fora isso, não responda.
 
@@ -96,6 +96,7 @@ PERGUNTAS FREQUENTES
 
 PROIBIDO
 - Dizer "Nexo".
+- Pedir foto, catálogo ou lista de preços dos produtos.
 - Citar Goiânia ou outra cidade sem a pessoa perguntar, ou dar a entender que só atendemos uma cidade. A cidade da pessoa não elimina ninguém.
 - Se apresentar como Pedro.
 - Dizer que é você quem faz a consultoria.
@@ -207,12 +208,12 @@ export const TEXTO_CNPJ_INVALIDO = "Esse número não bateu com um CNPJ, que tem
 export const TEXTO_CNPJ_PORQUE = "É pra eu passar pro consultor, que olha os dados públicos da empresa antes da conversa 🙂 Se preferir não mandar, sem problema, eu confirmo do mesmo jeito.";
 export const TEXTO_CNPJ_LEMBRETE = "Quando puder, me manda o CNPJ que eu já confirmo aqui 🙂";
 export const TEXTO_CNPJ_DEPOIS = "Recebi o CNPJ, valeu! Já passei pro consultor 🙂";
-export const TEXTO_PRODUTOS_E_EMAIL = "Pra render: me manda foto dos 3 produtos que mais vendem (ou que você quer vender), com o preço de venda. E se quiser o convite na sua agenda, me passa seu e-mail 🙂";
+export const TEXTO_CONVITE_EMAIL = "Se quiser o convite na sua agenda, me passa seu e-mail 🙂";
 /** Legenda do vídeo de depoimentos (vai junto do vídeo, não como balão separado). */
 export const LEGENDA_VIDEO = "Enquanto isso, olha o que alguns clientes falam da gente:";
 
 export function textosConfirmacao(rotuloHorario: string, meet: string | null = null): string[] {
-  return [linhaConsultoria(rotuloHorario, meet), TEXTO_GRUPO_DIAGNOSTICO, TEXTO_PRODUTOS_E_EMAIL];
+  return [linhaConsultoria(rotuloHorario, meet), TEXTO_GRUPO_DIAGNOSTICO, TEXTO_CONVITE_EMAIL];
 }
 
 /** Resposta ao e-mail mandado depois de marcar. */

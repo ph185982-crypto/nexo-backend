@@ -41,8 +41,6 @@ export function mensagemDoGrupo(s: SDRSession, perfil: string | null, inicio: Da
     ...(q ? ["", `📅 ${q.dia}, ${q.data}, às ${q.hora}`, "⏱️ 45 minutos, por vídeo", ...(meet ? [`🎥 ${meet}`] : [])] : []),
     "",
     `Vou olhar ${alvo} com você e te mostrar um plano de 3 ações pros próximos 30 dias nos marketplaces.`,
-    "",
-    "Pra render mais, manda aqui a foto dos 3 produtos principais, com o preço de venda (se já mandou, não precisa repetir).",
     ...(q ? ["", "Pode me confirmar se esse horário está certo pra você?"] : []),
   ].join("\n");
 }

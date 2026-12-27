@@ -48,7 +48,7 @@ function simular(nome: string, passos: Passo[]): Resultado {
   return { conversa, sessao: s, acoes, todasDaJulia };
 }
 
-test("1. Tenho loja + moda + CNPJ + faixa 3 → 2 horários, escolhe, confirmação + 3 produtos + vídeo; depois só 'Recebi!' uma vez", () => {
+test("1. Tenho loja + moda + CNPJ + faixa 3 → 2 horários, escolhe, confirmação + convite por e-mail + vídeo; depois só 'Recebi!' uma vez", () => {
   const r = simular("Cenário 1 — qualificado", [
     { lead: "Tenho loja e quero vender no Mercado Livre e na Shopee" },
     { lead: "Vendo moda feminina, tenho uma loja no centro", llm: llm(["Boa, moda feminina sai muito no marketplace."], { segmento: "moda feminina", frase_chave: "loja de moda feminina no centro" }) },
@@ -70,7 +70,7 @@ test("1. Tenho loja + moda + CNPJ + faixa 3 → 2 horários, escolhe, confirmaç
   assert.match(r.todasDaJulia.join("\n"), /Tenho hoje às 12h15 ou hoje às 18h30\. Qual fica melhor pra você\?/);
   assert.match(r.todasDaJulia.join("\n"), /Fechado: hoje às 18h30, consultoria por vídeo com um consultor nosso 🎥\nLink pra entrar: https:\/\/meet\.google\.com\/abc-defg-hij/);
   assert.match(r.todasDaJulia.join("\n"), /grupo de diagnóstico/);
-  assert.match(r.todasDaJulia.join("\n"), /foto dos 3 produtos/);
+  assert.doesNotMatch(r.todasDaJulia.join("\n"), /foto|3 produtos|preço de venda/i, "27/12: não pede mais foto dos produtos");
   assert.match(r.todasDaJulia.join("\n"), /me passa seu e-mail/);
   assert.deepEqual(r.acoes.slice(6), ["recebi_foto", "silencio", "silencio"]);
   assert.equal(r.todasDaJulia.filter((t) => t === "Recebi! Já passei pro consultor 🙂").length, 1);
