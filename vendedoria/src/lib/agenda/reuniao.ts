@@ -29,7 +29,7 @@ export async function buscarSlotsLigacao(organizationId: string, quantidade = 2,
   return gerarSlotsLigacao({ agora, ocupados: await ocupadosDaOrg(organizationId, agora), quantidade });
 }
 
-/** Os 2 horários de consultoria que a Júlia oferece (o mais próximo + outro dia e outro período). */
+/** Os 2 horários de consultoria que a Júlia oferece (o mais próximo + um no próximo dia com horário livre). */
 export async function buscarSlotsConsultoria(organizationId: string, agora: Date = new Date(), excluir: string[] = []): Promise<Slot[]> {
   return gerarSlotsConsultoria({ agora, ocupados: await ocupadosDaOrg(organizationId, agora), excluir });
 }

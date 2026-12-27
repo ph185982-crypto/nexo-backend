@@ -6,7 +6,7 @@ import type { SDRSession, SDRLLMResponse } from "../types";
 import { pareceNomeDePessoa } from "../handoff-gate";
 import {
   ABERTURAS, PERGUNTA_CNPJ, PERGUNTA_FATURAMENTO, PERGUNTA_LOJA, PROIBIDO_SEMPRE, FATURAMENTO_FUTURO,
-  TEXTO_FOLLOWUP_2, TEXTO_PRESENCIAL, TEXTO_RECEBI_FOTO, TEXTO_RESPOSTA_AUTOMATICA,
+  TEXTO_FOLLOWUP_2, TEXTO_PRESENCIAL, textoPresencialComHorarios, TEXTO_RECEBI_FOTO, TEXTO_RESPOSTA_AUTOMATICA,
   TEXTO_CNPJ_DEPOIS, TEXTO_CNPJ_INVALIDO, TEXTO_CNPJ_LEMBRETE, TEXTO_CNPJ_PORQUE, TEXTO_NOME_LEMBRETE, TEXTO_NOME_PORQUE, textoNomeRecebido, textoPedirCnpj, textoPedirNome,
   sem, textoFollowup1, textoFollowup1Pergunta, textoFollowup1Qualificado, textosConfirmacao, textosNovosHorarios, textosRetomarHorarios, textosQualificado,
   tipoDeAbertura, type Abertura,
@@ -389,7 +389,7 @@ export function planoFollowup(sessao: SDRSession, step: number, slotsLivres: Slo
   if (step <= 1) {
     const falta = proximaPergunta(s);
     if (!falta && slotsLivres[0]) {
-      return { acao: "enviar", texto: textoFollowup1Qualificado(nome, slotsLivres[0].label, slotsLivres[1]?.label ?? null), encerrar: false, sessao: { ...s, slots_oferecidos: slotsLivres.slice(0, 2).map((x) => x.iso), ultima_pergunta: "horario" } };
+      return { acao: "enviar", texto: s.explicar_video ? textoPresencialComHorarios(slotsLivres[0].label, slotsLivres[1]?.label ?? null) : textoFollowup1Qualificado(nome, slotsLivres[0].label, slotsLivres[1]?.label ?? null), encerrar: false, sessao: { ...s, explicar_video: undefined, slots_oferecidos: slotsLivres.slice(0, 2).map((x) => x.iso), ultima_pergunta: "horario" } };
     }
     if (falta && falta !== "loja") {
       return { acao: "enviar", texto: textoFollowup1Pergunta(nome, PERGUNTA_TEXTO[falta]), encerrar: false, sessao: { ...s, ultima_pergunta: falta, ...(falta === "faturamento" ? { faturamento_perguntado: true } : {}) } };
