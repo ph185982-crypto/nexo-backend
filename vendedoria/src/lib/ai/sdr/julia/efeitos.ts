@@ -84,7 +84,7 @@ export async function encerrarFollowups(conversationId: string): Promise<void> {
 
 /**
  * Passagem para o Pedro: marca a consultoria gratuita (CalendarEvent "Consultoria Avanteza – [nome]", Meet pelo Google da
- * Central), confirma ao lead com o link, o grupo de diagnóstico, os 3 produtos/e-mail e o vídeo, liga humanTakeover SEMPRE,
+ * Central), confirma ao lead com o link, o grupo de diagnóstico, o convite por e-mail e o vídeo, liga humanTakeover SEMPRE,
  * move para Reunião e avisa o Pedro. Devolve a sessão final, ou null se o
  * horário acabou de ser ocupado (aí já reofereceu outros horários ao lead).
  */
@@ -138,7 +138,7 @@ export async function efetivarPassagem(a: {
     ultima_pergunta: s.nome_pedido_em && !nomeDaPessoa(s, lead.profileName) ? "nome" : undefined };
   await saveSdrSession(conversationId, s).catch(() => {});
 
-  // Lead: confirmação com link + grupo de diagnóstico + 3 produtos/e-mail + vídeo (ou, sem horário, o Pedro combina direto).
+  // Lead: confirmação com link + grupo de diagnóstico + convite por e-mail + vídeo (ou, sem horário, o Pedro combina direto).
   const video = videoDepoimentos();
   if (rotulo) {
     await enviarBaloes(conversationId, p, lead.phoneNumber, textosConfirmacao(rotulo, meet), a.citar, a.sandbox);

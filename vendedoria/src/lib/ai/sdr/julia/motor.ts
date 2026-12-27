@@ -183,13 +183,16 @@ export function anunciaRota(t: string): boolean {
   return ANUNCIA_ROTA.test(sem(t));
 }
 
-/** Mensagens do modelo que podem sair: sem Nexo/600, sem pergunta de faturamento futuro, sem anunciar rota, no máximo 3. */
+/** Pedido de foto dos produtos: o dono tirou do roteiro em 27/12/2026. */
+const PEDE_FOTO = /\b(mand[ae]r?|envi[ae]r?|pass[ae]r?|mostr[ae]r?|tem|teria)\b[^.!?\n]*\b(fotos?|imagens?|imagem)\b/i;
+
+/** Mensagens do modelo que podem sair: sem Nexo/600, sem pedir foto, sem pergunta de faturamento futuro, sem anunciar rota, no máximo 3. */
 export function limparMensagensDoModelo(msgs: Array<{ text: string }> | undefined, persona: Persona = "julia"): string[] {
   const nome = proibidoDaPersona(persona);
   return (msgs ?? [])
     .map((m) => String(m?.text ?? "").replace(/\*\*/g, "").trim())
     .filter((t) => !/^[1-4]\s?\)/.test(t)) // pedaço solto da lista de faturamento, que só o código manda
-    .filter((t) => t && !PROIBIDO_SEMPRE.test(t) && !nome.test(t) && !FATURAMENTO_FUTURO.test(t) && !citaPreco(t) && !anunciaRota(t))
+    .filter((t) => t && !PROIBIDO_SEMPRE.test(t) && !nome.test(t) && !FATURAMENTO_FUTURO.test(t) && !citaPreco(t) && !anunciaRota(t) && !PEDE_FOTO.test(t))
     .slice(0, 3);
 }
 

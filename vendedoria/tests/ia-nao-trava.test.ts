@@ -5,6 +5,8 @@ import assert from "node:assert/strict";
 import { SDR_EMPTY_SESSION, type SDRSession } from "@/lib/ai/sdr/types";
 import { lerLojaEstoque, limparMensagensDoModelo, planoFollowup, turnoAbertura, turnoJulia } from "@/lib/ai/sdr/julia/motor";
 import { lerFaixa } from "@/lib/ai/sdr/julia/icp";
+import { ROTEIRO_JULIA, textosConfirmacao } from "@/lib/ai/sdr/julia/roteiro";
+import { mensagemDoGrupo } from "@/lib/ai/sdr/julia/aviso";
 import { parseFaturamentoMensal } from "@/lib/ai/sdr/qualificacao";
 import { deBRT, gerarSlotsConsultoria, type Slot } from "@/lib/agenda/slots";
 
@@ -66,4 +68,13 @@ test("devolvido à IA depois de perguntar se podia ser presencial: o follow-up e
   const p = planoFollowup(s, 1, SLOTS);
   assert.equal(p.texto, "Sobre ser presencial: a consultoria é por vídeo, então você faz daí mesmo, pelo celular, sem precisar se deslocar 🙂\nTenho dia 28 às 11h ou dia 31 às 15h. Qual fica melhor pra você?");
   assert.equal(p.sessao.explicar_video, undefined); assert.equal(p.sessao.ultima_pergunta, "horario");
+});
+
+test("27/12: ninguém pede foto dos produtos (roteiro, confirmação, mensagem do grupo e o que o modelo inventar)", () => {
+  assert.match(ROTEIRO_JULIA, /PROIBIDO[\s\S]*- Pedir foto, catálogo ou lista de preços dos produtos\./);
+  assert.doesNotMatch(ROTEIRO_JULIA, /manda foto|3 produtos/);
+  assert.doesNotMatch(textosConfirmacao("terça às 9h").join("\n"), /foto|produtos/i);
+  assert.match(textosConfirmacao("terça às 9h").join("\n"), /me passa seu e-mail/);
+  assert.doesNotMatch(mensagemDoGrupo({ ...SDR_EMPTY_SESSION, nome: "Marcos Teste" }, null, new Date(SLOTS[0].iso), null), /foto|produtos/i);
+  assert.deepEqual(limparMensagensDoModelo([{ text: "Me manda umas fotos das suas peças?" }, { text: "Consegue enviar a imagem dos produtos?" }, { text: "Que legal, moda feminina vende bem!" }]), ["Que legal, moda feminina vende bem!"]);
 });
