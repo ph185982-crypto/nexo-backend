@@ -44,7 +44,8 @@ const STATUS = new Set(["SCHEDULED", "CANCELLED", "COMPLETED"]);
 
 export async function ligacoesParaCentral(de: Date, ate: Date): Promise<LigacaoParaCentral[]> {
   const evs = await prisma.calendarEvent.findMany({
-    where: { leadId: { not: null }, oportunidadeId: null, startTime: { gte: de, lt: ate } },
+    // (a consultoria é ligada à oportunidade, mas é daqui que a Central tira o evento e o Meet)
+    where: { leadId: { not: null }, OR: [{ oportunidadeId: null }, { title: { startsWith: "Consultoria Avanteza" } }], startTime: { gte: de, lt: ate } },
     orderBy: { startTime: "asc" },
     take: 500,
     select: {

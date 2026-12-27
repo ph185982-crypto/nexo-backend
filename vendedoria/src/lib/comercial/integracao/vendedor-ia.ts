@@ -7,6 +7,7 @@ import { criarTarefa } from "@/lib/comercial/atividades/tarefas";
 import { criarCompromisso } from "@/lib/comercial/atividades/compromissos";
 import { registrarFeedback } from "@/lib/comercial/atividades/feedback";
 import { INTENCOES, type Intencao } from "@/lib/comercial/atividades/intencoes";
+import { TITULO_CONSULTORIA } from "@/lib/agenda/reuniao";
 import { primeiroAdminAtivo } from "@/lib/comercial/auth/admin";
 
 export interface EventoVendedorIa {
@@ -185,6 +186,17 @@ async function reuniaoAgendada(lead: Lead, reuniaoEm?: string | null): Promise<R
   const existe = await prisma.calendarEvent.findFirst({ where: { oportunidadeId: op.id, startTime: inicio, origem: "INTEGRACAO" }, select: { id: true } });
   if (existe) return { status: "IGNORADO", detalhe: "compromisso já existe", oportunidadeId: op.id };
   const admin = await primeiroAdminAtivo();
+  // A consultoria já nasceu na agenda (é ela que tem o link e que a Central leva ao Google): liga à oportunidade em vez
+  // de criar um segundo compromisso, que ficaria preso no horário antigo quando o lead remarca.
+  const consultoria = await prisma.calendarEvent.findFirst({
+    where: { leadId: lead.id, startTime: inicio, title: { startsWith: TITULO_CONSULTORIA } }, orderBy: { createdAt: "desc" }, select: { id: true, status: true },
+  });
+  if (consultoria?.status === "CANCELLED") return { status: "IGNORADO", detalhe: "consultoria já remarcada ou cancelada", oportunidadeId: op.id };
+  if (consultoria) {
+    await prisma.calendarEvent.update({ where: { id: consultoria.id }, data: { oportunidadeId: op.id, responsavelId: admin?.id ?? null } });
+    await registrarFeedback({ oportunidadeId: op.id, tipo: "SISTEMA", texto: "O Vendedor IA marcou a consultoria.", autor: "vendedor-ia", autorNome: "Vendedor IA" });
+    return { status: "PROCESSADO", oportunidadeId: op.id };
+  }
   await criarCompromisso({
     assunto: `Ligação com ${lead.nome?.trim() || lead.empresa?.trim() || "lead"}`, tipo: "LIGACAO", inicio, fim: new Date(inicio.getTime() + 30 * 60_000),
     descricao: lead.dorPrincipal ? `Dor principal: ${lead.dorPrincipal}` : null, responsavelId: admin?.id ?? null, oportunidadeId: op.id, origem: "INTEGRACAO",

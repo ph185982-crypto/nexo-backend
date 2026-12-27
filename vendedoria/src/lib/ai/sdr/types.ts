@@ -56,6 +56,8 @@ export interface SDRSession {
   cnpj_pedido_em?: string;
   /** Já insistiu uma vez (número errado ou dúvida): na próxima, confirma sem ele. */
   cnpj_insistiu?: boolean;
+  /** Lead antigo (passado pelo fluxo velho) que voltou a escrever: a próxima resposta é a abertura do roteiro. */
+  reaberta?: boolean;
   /** CNPJ que o lead mandou (14 caracteres) e os dados públicos da Receita. */
   cnpj_numero?: string;
   receita?: import("./julia/cnpj-lead").DadosReceita;

@@ -10,11 +10,17 @@ export function normalizarMensagem(t: string): string {
 
 const AUTOMATICA = /(agradece (o |seu )?contato|como podemos ajudar|mensagem autom[aá]tica|no momento n[aã]o (estamos|podemos)|hor[aá]rio de atendimento|obrigad[oa] por entrar em contato|em breve retornaremos)/i;
 
+// Repetir isto é coisa de gente, não de robô: dois áudios ou duas fotos seguidas viram o mesmo rótulo na conversa, e quem
+// clica de novo no anúncio manda o mesmo texto do botão (caso de 26/12: 2 áudios pausaram o lead por 24 h).
+const ROTULO_DE_MIDIA = /^\s*\[[^\]]+\]/;
+const BOTAO_DO_ANUNCIO = /(ja vendo|tenho (uma )?loja|estou comecando|quero (crescer|vender|saber|mais)|tenho interesse|mais informac)/;
+
 /** Resposta automática: igual à mensagem anterior do lead, ou com cara de mensagem de ausência/saudação automática. */
 export function ehRespostaAutomatica(mensagem: string, anteriorDoLead?: string | null): boolean {
   const n = normalizarMensagem(mensagem);
   if (!n) return false;
-  if (anteriorDoLead && normalizarMensagem(anteriorDoLead) === n && n.length >= 12) return true;
+  const repetidaPorGente = ROTULO_DE_MIDIA.test(mensagem) || BOTAO_DO_ANUNCIO.test(sem(mensagem));
+  if (!repetidaPorGente && anteriorDoLead && normalizarMensagem(anteriorDoLead) === n && n.length >= 12) return true;
   const limpa = mensagem.replace(/[‎‏​⁠﻿]/g, "");
   return AUTOMATICA.test(limpa) || AUTOMATICA.test(sem(limpa));
 }
@@ -27,6 +33,14 @@ export function ehMidia(mensagem: string): boolean {
 const TROCA = /(remarc|reagend|trocar? (o |de )?hor|mudar? (o |de )?hor|outro hor|outro dia|adiar|n[aã]o (vou )?(consigo|posso|d[aá])( nesse| neste| no| esse| este| nesse hor| amanh[aã]| hoje)?|n[aã]o vai dar|pode ser (outro|mais tarde|amanh)|muda(r)? pra)/i;
 export function pediuTrocarHorario(mensagem: string): boolean {
   return TROCA.test(sem(mensagem)) || TROCA.test(mensagem);
+}
+
+const DIZ_O_PRODUTO = /(?:\bvend(?:o|emos)|\btrabalh(?:o|amos) com|\bfabric(?:o|amos)|\b(?:loja|f[aá]brica|atacado|confec[cç][aã]o)(?: f[ií]sica)? de)\s+([^.,;:!?\n]{3,60})/i;
+const NAO_E_PRODUTO = /^(online|on-line|pel[ao]s?|n[ao]s?|em|por|s[oó]|muito|pouco|bem|mais|tudo|j[aá]|ainda|sim|goi[aâ]nia|an[aá]polis|bairro|rua|shopping)\b/i;
+/** O que o lead vende, quando ele diz com todas as letras ("tenho loja de perfumes") e o modelo não gravou. */
+export function lerProduto(mensagem: string): string | null {
+  const p = mensagem.match(DIZ_O_PRODUTO)?.[1]?.replace(/\s+(e )?(tenho|quero|mas|porque|aqui|no|na|em|pra|para)\b.*$/i, "").trim();
+  return p && p.length >= 3 && !NAO_E_PRODUTO.test(p) ? p : null;
 }
 
 /** E-mail na mensagem (o lead manda para receber o convite da consultoria). */
