@@ -1,15 +1,16 @@
 // Funil v2: quadro com próxima ação, barra do funil (coorte + custo), visão Hoje, lista, ficha do lead e ações em lote.
 // Regras puras em funil-v2.ts; etapas e mover em funil-unico(-servidor).ts — mover continua passando por moverNoFunil,
 // o caminho único (Comercial pelo mover.ts, Lead pelo aplicarMudancaDeEtapa).
-import type { Prisma } from "@prisma/client";
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma/client";
 import { FILTRO_TRAFEGO, etapaDaColuna, type EtapaFunil } from "@/lib/crm/funil-unico";
 import { moverNoFunil } from "@/lib/crm/funil-unico-servidor";
 import {
-  COLUNAS_V2, FIM_CONSULTORIA_MIN, IA_ATRASADA_MIN, LIMITE_DIAS, barraDoFunil, colunaDaEtapaV2, custosDoFunil, diasDeCalendario,
+  COLUNAS_V2, digitosDaBusca, variantesTelefone, FIM_CONSULTORIA_MIN, IA_ATRASADA_MIN, LIMITE_DIAS, barraDoFunil, colunaDaEtapaV2, custosDoFunil, diasDeCalendario,
   ordenarCartoes, proximaAcao, resolverPeriodo, semResposta, tentativaDe, type BarraFunil, type ColunaV2, type Custos,
   type PeriodoId, type ProximaAcao,
 } from "@/lib/crm/funil-v2";
+import { valorDaOportunidade } from "@/lib/comercial/valor";
 import { gastoNaCentral } from "@/lib/integracoes/avanteza-central";
 
 const MIN = 60_000;
@@ -40,19 +41,29 @@ export interface CartaoV2 {
   ultimaNossa: string | null;
   noGrupo: boolean;
   oportunidade: { id: string; funilId: string; valor: number } | null;
+  /** Valor mostrado: o confirmado no Ganho, o da oportunidade ou o plano inicial (`valorPadrao`). */
+  valor: number;
+  valorPadrao: boolean;
   acao: ProximaAcao;
 }
 
 const SELECT = {
   id: true, phoneNumber: true, profileName: true, empresa: true, faturamentoMensal: true, icpStatus: true, reuniaoEm: true,
-  adHeadline: true, adSourceId: true, etapaDesdeEm: true, createdAt: true,
+  adHeadline: true, adSourceId: true, etapaDesdeEm: true, createdAt: true, valorContrato: true,
   motivoEncerramento: { select: { nome: true } }, kanbanColumn: { select: { name: true, type: true } },
   tags: { select: { tag: { select: { name: true } } } },
   conversations: { select: { id: true, humanTakeover: true, followUp: { select: { status: true, nextSendAt: true } } }, orderBy: { lastMessageAt: "desc" as const }, take: 1 },
-  comOportunidades: { select: { id: true, funilId: true, valorUnico: true, valorMensal: true }, where: { status: "EM_ANDAMENTO" }, orderBy: { criadoEm: "desc" as const }, take: 1 },
+  comOportunidades: { select: { id: true, funilId: true, status: true, valorUnico: true, valorMensal: true }, orderBy: [{ status: "asc" as const }, { criadoEm: "desc" as const }], take: 1 },
   calendarEvents: { select: { startTime: true, googleMeetLink: true, title: true, status: true }, where: { status: { not: "CANCELLED" }, OR: TITULOS_CONSULTORIA.map((t) => ({ title: { startsWith: t } })) }, orderBy: { startTime: "desc" as const }, take: 1 },
 } satisfies Prisma.LeadSelect;
 type LinhaLead = Prisma.LeadGetPayload<{ select: typeof SELECT }>;
+
+/** A oportunidade que vale no cartão: a em andamento (vem primeiro na ordem); num lead encerrado, a mais recente. */
+function oportunidadeDoLead(ops: Array<{ status: string; valorUnico: Prisma.Decimal; valorMensal: Prisma.Decimal }>, fechado: boolean) {
+  const op = ops[0];
+  if (!op || (!fechado && op.status !== "EM_ANDAMENTO")) return null;
+  return Number(op.valorUnico) + Number(op.valorMensal);
+}
 
 /** Última mensagem do lead e nossa, por conversa (uma consulta só, agrupada). */
 async function ultimasMensagens(conversas: string[]): Promise<Map<string, { lead: Date | null; nossa: Date | null }>> {
@@ -77,7 +88,10 @@ async function paraCartoes(leads: LinhaLead[], agora: Date): Promise<CartaoV2[]>
     const ev = l.calendarEvents[0];
     const reuniao = l.reuniaoEm ?? ev?.startTime ?? null;
     const fu = conv?.followUp?.status === "ACTIVE" ? conv.followUp.nextSendAt : null;
-    const op = l.comOportunidades[0];
+    const fechado = etapa === "ganho" || etapa === "perdido";
+    const valorOp = oportunidadeDoLead(l.comOportunidades, fechado);
+    const op = valorOp === null ? null : l.comOportunidades[0];
+    const v = valorDaOportunidade({ fechado: l.valorContrato, oportunidade: valorOp });
     const acao = proximaAcao({
       etapa, etapaDesdeEm: l.etapaDesdeEm, reuniaoEm: reuniao, ultimaDoLead: um?.lead ?? null, ultimaNossa: um?.nossa ?? null,
       followupEm: fu, humano: !!conv?.humanTakeover, icpQualificado: l.icpStatus === "QUALIFICADO", motivo: l.motivoEncerramento?.nome ?? null,
@@ -90,7 +104,8 @@ async function paraCartoes(leads: LinhaLead[], agora: Date): Promise<CartaoV2[]>
       motivo: l.motivoEncerramento?.nome ?? null, conversaId: conv?.id ?? null, humano: !!conv?.humanTakeover,
       ultimaDoLead: um?.lead?.toISOString() ?? null, ultimaNossa: um?.nossa?.toISOString() ?? null,
       noGrupo: l.tags.some((t) => t.tag.name === TAG_GRUPO),
-      oportunidade: op ? { id: op.id, funilId: op.funilId, valor: Number(op.valorUnico) + Number(op.valorMensal) } : null,
+      oportunidade: op ? { id: op.id, funilId: op.funilId, valor: valorOp! } : null,
+      valor: v.valor, valorPadrao: v.padrao,
       acao,
     };
   });
@@ -100,14 +115,37 @@ async function paraCartoes(leads: LinhaLead[], agora: Date): Promise<CartaoV2[]>
 
 export interface FiltrosV2 { busca?: string | null; anuncio?: string | null; periodo?: string | null; agora?: Date }
 
-function filtroBusca(q: string | null | undefined): Prisma.LeadWhereInput {
+/** Leads achados pelo CNPJ (número que o lead mandou, contratos e cadastro) ou pelo nome da empresa na Receita. */
+async function idsPelaEmpresa(termo: string, digitos: string | null): Promise<string[]> {
+  if (digitos) {
+    const como = `%${digitos}%`;
+    const r = await prisma.$queryRaw<Array<{ id: string }>>(Prisma.sql`
+      select "leadId" as id from "WhatsappConversation" where "leadId" is not null and "sessaoProspeccao" #>> '{sdr,cnpj_numero}' like ${como}
+      union select "leadId" from contrato_emitido where "leadId" is not null and regexp_replace(coalesce(cnpj, ''), '\\D', '', 'g') like ${como}
+      union select "leadId" from com_contato where "leadId" is not null and regexp_replace(coalesce(documento, ''), '\\D', '', 'g') like ${como}
+      union select o."leadId" from com_oportunidade o join com_contato c on c.id = o."contatoId" where o."leadId" is not null and regexp_replace(coalesce(c.documento, ''), '\\D', '', 'g') like ${como}
+      limit 500`);
+    return r.map((x) => x.id);
+  }
+  const como = `%${termo.replace(/[\\%_]/g, "\\$&")}%`;
+  const r = await prisma.$queryRaw<Array<{ id: string }>>(Prisma.sql`
+    select "leadId" as id from "WhatsappConversation" where "leadId" is not null
+      and ("sessaoProspeccao" #>> '{sdr,receita,nome_fantasia}' ilike ${como} or "sessaoProspeccao" #>> '{sdr,receita,razao_social}' ilike ${como})
+    limit 500`);
+  return r.map((x) => x.id);
+}
+
+/** Uma busca só: nome, empresa, telefone (com ou sem máscara, 55 e nono dígito) e CNPJ (com ou sem pontuação). */
+async function filtroBusca(q: string | null | undefined): Promise<Prisma.LeadWhereInput> {
   const termo = (q ?? "").trim().slice(0, 80);
   if (termo.length < 2) return {};
-  const digitos = termo.replace(/\D/g, "");
+  const digitos = digitosDaBusca(termo);
+  const ids = await idsPelaEmpresa(termo, digitos);
   return { OR: [
     { profileName: { contains: termo, mode: "insensitive" } },
     { empresa: { contains: termo, mode: "insensitive" } },
-    ...(digitos.length >= 4 ? [{ phoneNumber: { contains: digitos } }] : []),
+    ...(digitos ? variantesTelefone(digitos).map((d) => ({ phoneNumber: { contains: d } })) : []),
+    ...(ids.length ? [{ id: { in: ids } }] : []),
   ] };
 }
 const filtroAnuncio = (a: string | null | undefined): Prisma.LeadWhereInput => (a && /^[\w-]{1,64}$/.test(a) ? { adSourceId: a } : {});
@@ -123,7 +161,10 @@ async function idsDasColunas(): Promise<Map<ColunaV2, string[]>> {
 
 export interface ColunaQuadroV2 {
   chave: ColunaV2; nome: string; descricao: string; quem: "IA" | "VOCE" | "FIM";
-  total: number; urgentes: number; cartoes: CartaoV2[]; temMais: boolean;
+  total: number; urgentes: number;
+  /** Soma dos valores de todos os cards da coluna (não só os carregados). */
+  soma: number;
+  cartoes: CartaoV2[]; temMais: boolean;
 }
 export interface QuadroV2 {
   colunas: ColunaQuadroV2[];
@@ -152,7 +193,7 @@ export async function montarQuadroV2(o: FiltrosV2 & { limites?: Partial<Record<C
   const agora = o.agora ?? new Date();
   const per = resolverPeriodo(o.periodo, agora);
   const ids = await idsDasColunas();
-  const comum: Prisma.LeadWhereInput[] = [FILTRO_TRAFEGO, filtroBusca(o.busca), filtroAnuncio(o.anuncio)];
+  const comum: Prisma.LeadWhereInput[] = [FILTRO_TRAFEGO, await filtroBusca(o.busca), filtroAnuncio(o.anuncio)];
 
   const colunas = await Promise.all(COLUNAS_V2.map(async (def): Promise<ColunaQuadroV2> => {
     const fechada = def.chave === "ganho" || def.chave === "perdido";
@@ -161,13 +202,15 @@ export async function montarQuadroV2(o: FiltrosV2 & { limites?: Partial<Record<C
       AND: [...comum, ...(fechada && per.de ? [{ OR: [{ encerradoEm: { gte: per.de } }, { encerradoEm: null, etapaDesdeEm: { gte: per.de } }] }] : [])],
     };
     const limite = o.limites?.[def.chave] ?? LIMITE_PADRAO;
-    const [total, leads] = await Promise.all([
-      prisma.lead.count({ where }),
+    const [valores, leads] = await Promise.all([
+      prisma.lead.findMany({ where, select: { valorContrato: true, comOportunidades: { select: { status: true, valorUnico: true, valorMensal: true }, orderBy: SELECT.comOportunidades.orderBy, take: 1 } } }),
       prisma.lead.findMany({ where, select: SELECT, orderBy: [{ etapaDesdeEm: "desc" }, { id: "asc" }], take: fechada ? limite : Math.max(limite, TETO_ABERTAS) }),
     ]);
+    const total = valores.length;
+    const soma = valores.reduce((n, l) => n + valorDaOportunidade({ fechado: l.valorContrato, oportunidade: oportunidadeDoLead(l.comOportunidades, fechada) }).valor, 0);
     const todos = ordenarCartoes(await paraCartoes(leads, agora));
     const cartoes = todos.slice(0, limite);
-    return { chave: def.chave, nome: def.nome, descricao: def.descricao, quem: def.quem, total, urgentes: todos.filter((c) => c.acao.urgente).length, cartoes, temMais: total > cartoes.length };
+    return { chave: def.chave, nome: def.nome, descricao: def.descricao, quem: def.quem, total, soma: Math.round(soma * 100) / 100, urgentes: todos.filter((c) => c.acao.urgente).length, cartoes, temMais: total > cartoes.length };
   }));
 
   const [todos, doTrafego, porAnuncio] = await Promise.all([
@@ -323,7 +366,7 @@ export async function listarV2(o: FiltrosV2 & { coluna?: string | null; ordem?: 
   const porPagina = 50;
   const pagina = Math.max(1, Math.min(o.pagina ?? 1, 1000));
   const where: Prisma.LeadWhereInput = {
-    AND: [FILTRO_TRAFEGO, filtroBusca(o.busca), filtroAnuncio(o.anuncio),
+    AND: [FILTRO_TRAFEGO, await filtroBusca(o.busca), filtroAnuncio(o.anuncio),
       ...(coluna ? [{ kanbanColumnId: { in: ids.get(coluna)! } }] : []),
       ...(per.de ? [{ createdAt: { gte: per.de } }] : [])],
   };

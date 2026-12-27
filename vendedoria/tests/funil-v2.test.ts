@@ -5,6 +5,8 @@ import {
   COLUNAS_V2, barraDoFunil, colunaDaEtapaV2, custosDoFunil, diasDeCalendario, haQuanto, ordenarCartoes, proximaAcao,
   quandoMarcado, resolverPeriodo, semResposta, tentativaDe, type LeadDaCoorte, type SinaisLead,
 } from "@/lib/crm/funil-v2";
+import { FUNIS_V2, VISTAS_V2, achadosFora, digitosDaBusca, ehVistaV2, variantesTelefone } from "@/lib/crm/funil-v2";
+import { VALOR_PLANO_INICIAL, reaisInteiros, valorDaOportunidade } from "@/lib/comercial/valor";
 import { CHAVES_FUNIL, ETAPAS_FUNIL } from "@/lib/crm/funil-unico";
 
 // Quinta, 10/12/2026, 15:00 em Brasília.
@@ -84,7 +86,7 @@ test("próxima ação: proposta, contrato, ganho e perdido", () => {
 });
 
 test("ordem dos cartões: parado primeiro, depois hoje, consultoria mais próxima antes", () => {
-  const c = (id: string, tom: "parado" | "quente" | "ok" | "neutro", reuniaoEm: string | null, desde: string) => ({ id, acao: { texto: "", tom, quem: "VOCE" as const, urgente: false }, reuniaoEm, etapaDesdeEm: desde });
+  const c = (id: string, tom: "parado" | "quente" | "ok" | "neutro", reuniaoEm: string | null, desde: string) => ({ id, acao: { texto: "", curto: "", tom, quem: "VOCE" as const, urgente: false }, reuniaoEm, etapaDesdeEm: desde });
   const r = ordenarCartoes([
     c("ok-depois", "ok", "2026-12-12T12:00:00Z", "2026-12-01T00:00:00Z"),
     c("neutro", "neutro", null, "2026-12-10T00:00:00Z"),
@@ -135,4 +137,47 @@ test("período: 7/30/90 dias a partir da meia-noite de Brasília, mês corrente 
   assert.equal(resolverPeriodo("mes", AGORA).deDia, "2026-12-01");
   assert.equal(resolverPeriodo("tudo", AGORA).de, null);
   assert.equal(resolverPeriodo("lixo", AGORA).id, "30");
+});
+
+test("dois funis: toda coluna aparece numa vista e nenhuma nas duas; Perdido é só filtro", () => {
+  const nos = [...FUNIS_V2.qualificacao.colunas, ...FUNIS_V2.vendas.colunas];
+  assert.equal(new Set(nos).size, nos.length);
+  assert.deepEqual(new Set([...nos, ...VISTAS_V2.perdidos.colunas]), new Set(COLUNAS_V2.map((c) => c.chave)));
+  assert.ok(!nos.includes("perdido"));
+  assert.ok(ehVistaV2("vendas") && ehVistaV2("perdidos") && !ehVistaV2("toString") && !ehVistaV2(null));
+});
+
+test("busca que cai no outro funil avisa onde achou", () => {
+  assert.deepEqual(achadosFora("qualificacao", { leads: 0, reuniao: 1, ganho: 1, perdido: 3 }), [{ vista: "vendas", total: 2 }, { vista: "perdidos", total: 3 }]);
+  assert.deepEqual(achadosFora("ganhos", { ganho: 2 }), [], "o que já está na tela não conta como achado fora");
+  assert.deepEqual(achadosFora("vendas", { reuniao: 5 }), []);
+});
+
+test("busca por número: telefone e CNPJ com ou sem máscara; nome com número não vira telefone", () => {
+  assert.equal(digitosDaBusca("(62) 99999-0001"), "62999990001");
+  assert.equal(digitosDaBusca("11.222.333/0001-81"), "11222333000181");
+  assert.equal(digitosDaBusca("Loja 2024"), null);
+  assert.equal(digitosDaBusca("123"), null);
+  assert.ok(variantesTelefone("62999990001").includes("6299990001"), "sem o nono dígito");
+  assert.ok(variantesTelefone("6299990001").includes("62999990001"), "com o nono dígito");
+  assert.ok(variantesTelefone("5562999990001").includes("6299990001"), "com o 55");
+});
+
+test("valor da oportunidade: confirmado no ganho > oportunidade > plano inicial de R$ 1.897", () => {
+  assert.equal(VALOR_PLANO_INICIAL, 1897);
+  assert.deepEqual(valorDaOportunidade({}), { valor: 1897, padrao: true });
+  assert.deepEqual(valorDaOportunidade({ fechado: 0, oportunidade: 0 }), { valor: 1897, padrao: true });
+  assert.deepEqual(valorDaOportunidade({ oportunidade: 900 }), { valor: 900, padrao: false });
+  assert.deepEqual(valorDaOportunidade({ fechado: 2500, oportunidade: 900 }), { valor: 2500, padrao: false });
+  assert.equal(reaisInteiros(1897), "R$ 1.897");
+  assert.equal(reaisInteiros(1897.5), "R$ 1.897,50");
+});
+
+test("situação do cartão cabe em uma linha curta", () => {
+  const casos = [
+    { ...base }, { ...base, etapaDesdeEm: h(-24 * 58) }, { ...base, etapa: "qualificacao" as const, ultimaDoLead: h(-24 * 58) },
+    { ...base, etapa: "qualificacao" as const, etapaDesdeEm: h(-24 * 19), ultimaNossa: h(-24 * 19) }, { ...base, etapa: "tentativa2" as const, followupEm: h(20) },
+    { ...base, etapa: "reuniao" as const, reuniaoEm: h(-30) }, { ...base, etapa: "contrato" as const, etapaDesdeEm: h(-24 * 9) }, { ...base, etapa: "ganho" as const }, { ...base, etapa: "perdido" as const },
+  ];
+  for (const c of casos) { const a = proximaAcao(c, AGORA); assert.ok(a.curto.length > 0 && a.curto.length <= 46, `${a.curto} (${a.curto.length})`); }
 });

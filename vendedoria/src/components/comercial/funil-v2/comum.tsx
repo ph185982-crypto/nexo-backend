@@ -18,21 +18,10 @@ export function telefone(t: string) {
   return d.length >= 10 ? `(${d.slice(0, 2)}) ${d.slice(2, d.length - 4)}-${d.slice(-4)}` : t;
 }
 export const iniciais = (n: string) => n.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]?.toUpperCase()).join("") || "?";
-export const reais = (v: number | null | undefined) =>
-  v == null ? "—" : `R$ ${v.toLocaleString("pt-BR", { minimumFractionDigits: v < 100 ? 2 : 0, maximumFractionDigits: v < 100 ? 2 : 0 })}`;
-export const pct = (v: number | null | undefined) => (v == null ? "—" : `${v.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%`);
 export const dataHora = (iso: string) =>
   new Date(iso).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 export const horaDe = (iso: string) => new Date(iso).toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" });
 
-/** Faixa lateral do cartão por tom. */
-export const FAIXA: Record<Tom, string> = {
-  parado: "before:bg-destructive-texto",
-  atencao: "before:bg-aviso-texto",
-  quente: "before:bg-laranja",
-  ok: "before:bg-ok-texto",
-  neutro: "before:bg-transparent",
-};
 /** Selo da próxima ação. */
 export const SELO: Record<Tom, string> = {
   parado: "bg-[hsl(var(--destructive-texto)/0.12)] text-destructive-texto",
@@ -120,8 +109,4 @@ export function DialogoGanho({ nome, sugerido, onCancelar, onConfirmar }: {
       </form>
     </Dialogo>
   );
-}
-
-export function Vazio({ children }: { children: React.ReactNode }) {
-  return <p className="rounded-xl border border-dashed border-border px-4 py-6 text-center text-[12.5px] text-muted-foreground">{children}</p>;
 }

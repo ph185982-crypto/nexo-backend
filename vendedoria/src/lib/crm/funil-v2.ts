@@ -53,6 +53,48 @@ export function tentativaDe(e: EtapaFunil): 1 | 2 | 3 | null {
   return e === "tentativa1" ? 1 : e === "tentativa2" ? 2 : e === "tentativa3" ? 3 : null;
 }
 
+// ─── Os dois funis da tela (pedido do dono, 27/12/2026) ──────────────────────────────────────────
+// Qualificação = leads com a IA; Vendas = já qualificados, com você. Perdido não é coluna: é filtro.
+
+export type FunilV2 = "qualificacao" | "vendas";
+export type VistaV2 = FunilV2 | "ganhos" | "perdidos";
+export const FUNIS_V2: Record<FunilV2, { nome: string; colunas: readonly ColunaV2[] }> = {
+  qualificacao: { nome: "Qualificação", colunas: ["leads", "followup", "qualificacao"] },
+  vendas: { nome: "Vendas", colunas: ["reuniao", "proposta", "contrato", "ganho"] },
+};
+export const VISTAS_V2: Record<VistaV2, { nome: string; colunas: readonly ColunaV2[] }> = {
+  ...FUNIS_V2,
+  ganhos: { nome: "Ganhos", colunas: ["ganho"] },
+  perdidos: { nome: "Perdidos", colunas: ["perdido"] },
+};
+export const ehVistaV2 = (v: unknown): v is VistaV2 => typeof v === "string" && Object.prototype.hasOwnProperty.call(VISTAS_V2, v);
+
+/** Outras vistas onde a busca também achou alguém, quando a vista aberta não achou ninguém ou achou só parte. */
+export function achadosFora(vista: VistaV2, totais: Partial<Record<ColunaV2, number>>): Array<{ vista: VistaV2; total: number }> {
+  const aqui = new Set(VISTAS_V2[vista].colunas);
+  const de = (cols: readonly ColunaV2[]) => cols.filter((c) => !aqui.has(c)).reduce((n, c) => n + (totais[c] ?? 0), 0);
+  return (["qualificacao", "vendas", "perdidos"] as const)
+    .filter((v) => v !== vista)
+    .map((v) => ({ vista: v, total: de(VISTAS_V2[v].colunas) }))
+    .filter((x) => x.total > 0);
+}
+
+/** Pedaços de telefone/CNPJ digitados viram só dígitos; com letra no meio é nome, não número. */
+export function digitosDaBusca(termo: string): string | null {
+  if (/[a-zà-ú]/i.test(termo)) return null;
+  const d = termo.replace(/\D/g, "");
+  return d.length >= 4 ? d : null;
+}
+/** Formas do mesmo celular no banco: com/sem o 55 e com/sem o 9 depois do DDD. */
+export function variantesTelefone(digitos: string): string[] {
+  const d = digitos.length >= 12 && digitos.startsWith("55") ? digitos.slice(2) : digitos;
+  const r = new Set([digitos, d]);
+  if (d.length === 11 && d[2] === "9") r.add(d.slice(0, 2) + d.slice(3));
+  if (d.length === 10) r.add(`${d.slice(0, 2)}9${d.slice(2)}`);
+  if (d.length === 9 && d[0] === "9") r.add(d.slice(1));
+  return [...r];
+}
+
 // ─── Datas em linguagem de gente (horário de Brasília) ───────────────────────────────────────────
 
 const SEMANA = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
@@ -112,6 +154,8 @@ export interface SinaisLead {
 
 export interface ProximaAcao {
   texto: string;
+  /** A mesma situação em poucas palavras: é a única linha de situação do cartão. */
+  curto: string;
   tom: Tom;
   /** Quem tem que agir. */
   quem: "IA" | "VOCE" | "LEAD" | "FIM";
@@ -140,65 +184,68 @@ export function semResposta(s: Pick<SinaisLead, "ultimaDoLead" | "ultimaNossa">,
   return agora.getTime() - s.ultimaDoLead.getTime() > min * MIN;
 }
 
+const maiuscula = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+
 export function proximaAcao(s: SinaisLead, agora: Date): ProximaAcao {
   const dias = Math.floor((agora.getTime() - s.etapaDesdeEm.getTime()) / DIA);
-  if (s.etapa === "ganho") return { texto: "Cliente ganho 🎉", tom: "ok", quem: "FIM", urgente: false };
-  if (s.etapa === "perdido") return { texto: s.motivo ? `Perdido: ${s.motivo}` : "Perdido (sem motivo)", tom: "neutro", quem: "FIM", urgente: false };
+  if (s.etapa === "ganho") return { texto: "Cliente ganho 🎉", curto: "Venda fechada", tom: "ok", quem: "FIM", urgente: false };
+  if (s.etapa === "perdido") return { texto: s.motivo ? `Perdido: ${s.motivo}` : "Perdido (sem motivo)", curto: s.motivo ?? "Sem motivo", tom: "neutro", quem: "FIM", urgente: false };
 
   // Mensagem do lead sem resposta: é o que mais custa (lead quente esfriando).
   if (semResposta(s, agora)) {
     const ha = haQuanto(s.ultimaDoLead!, agora);
-    if (s.humano) return { texto: `Você assumiu: o lead escreveu ${ha}. Responda`, tom: "parado", quem: "VOCE", urgente: true };
-    if (ETAPAS_DA_IA.includes(s.etapa)) return { texto: `O lead escreveu ${ha} e a IA não respondeu. Responda você`, tom: "parado", quem: "VOCE", urgente: true };
-    return { texto: `O lead escreveu ${ha}. Responda`, tom: "parado", quem: "VOCE", urgente: true };
+    const curto = `Responder · ${ha}`;
+    if (s.humano) return { texto: `Você assumiu: o lead escreveu ${ha}. Responda`, curto, tom: "parado", quem: "VOCE", urgente: true };
+    if (ETAPAS_DA_IA.includes(s.etapa)) return { texto: `O lead escreveu ${ha} e a IA não respondeu. Responda você`, curto, tom: "parado", quem: "VOCE", urgente: true };
+    return { texto: `O lead escreveu ${ha}. Responda`, curto, tom: "parado", quem: "VOCE", urgente: true };
   }
 
   if (s.etapa === "leads") {
     if (!s.ultimaNossa) {
       const parado = agora.getTime() - s.etapaDesdeEm.getTime() > IA_ATRASADA_MIN * MIN;
       return parado
-        ? { texto: `Chegou ${haQuanto(s.etapaDesdeEm, agora)} e ninguém respondeu. Responda você`, tom: "parado", quem: "VOCE", urgente: true }
-        : { texto: "A IA está respondendo", tom: "neutro", quem: "IA", urgente: false };
+        ? { texto: `Chegou ${haQuanto(s.etapaDesdeEm, agora)} e ninguém respondeu. Responda você`, curto: `Responder · ${haQuanto(s.etapaDesdeEm, agora)}`, tom: "parado", quem: "VOCE", urgente: true }
+        : { texto: "A IA está respondendo", curto: "IA respondendo", tom: "neutro", quem: "IA", urgente: false };
     }
-    return { texto: "Aguardando o lead responder", tom: "neutro", quem: "LEAD", urgente: false };
+    return { texto: "Aguardando o lead responder", curto: "Aguardando resposta", tom: "neutro", quem: "LEAD", urgente: false };
   }
 
   const t = tentativaDe(s.etapa);
   if (t) {
     if (s.followupEm && s.followupEm.getTime() < agora.getTime() - 2 * HORA) {
-      return { texto: `Follow-up atrasado (era ${quandoMarcado(s.followupEm, agora)})`, tom: "atencao", quem: "IA", urgente: false };
+      return { texto: `Follow-up atrasado (era ${quandoMarcado(s.followupEm, agora)})`, curto: "Follow-up atrasado", tom: "atencao", quem: "IA", urgente: false };
     }
     if (s.followupEm) {
       const q = quandoMarcado(s.followupEm, agora);
       return t === 3
-        ? { texto: `Sem resposta: vai para Perdido ${q}`, tom: "neutro", quem: "IA", urgente: false }
-        : { texto: `IA manda o ${t}º follow-up ${q}`, tom: "neutro", quem: "IA", urgente: false };
+        ? { texto: `Sem resposta: vai para Perdido ${q}`, curto: `Vai para Perdido ${q}`, tom: "neutro", quem: "IA", urgente: false }
+        : { texto: `IA manda o ${t}º follow-up ${q}`, curto: `${t}º follow-up ${q}`, tom: "neutro", quem: "IA", urgente: false };
     }
-    return { texto: `${t}ª tentativa: aguardando o lead`, tom: "neutro", quem: "LEAD", urgente: false };
+    return { texto: `${t}ª tentativa: aguardando o lead`, curto: `${t}ª tentativa`, tom: "neutro", quem: "LEAD", urgente: false };
   }
 
   if (s.etapa === "qualificacao") {
     const lim = LIMITE_DIAS.qualificacao!;
-    if (dias >= lim.parado) return { texto: `Parado há ${dias} dias. Encerrar ou chamar de novo?`, tom: "parado", quem: "VOCE", urgente: true };
-    if (s.icpQualificado && !s.reuniaoEm) return { texto: "Qualificado: a IA está oferecendo horários", tom: dias >= lim.atencao ? "atencao" : "ok", quem: "IA", urgente: false };
-    if (dias >= lim.atencao) return { texto: `Sem resposta há ${dias} dias`, tom: "atencao", quem: "LEAD", urgente: false };
-    return { texto: "A IA está qualificando", tom: "neutro", quem: "IA", urgente: false };
+    if (dias >= lim.parado) return { texto: `Parado há ${dias} dias. Encerrar ou chamar de novo?`, curto: `Parado há ${dias} dias`, tom: "parado", quem: "VOCE", urgente: true };
+    if (s.icpQualificado && !s.reuniaoEm) return { texto: "Qualificado: a IA está oferecendo horários", curto: "IA oferecendo horários", tom: dias >= lim.atencao ? "atencao" : "ok", quem: "IA", urgente: false };
+    if (dias >= lim.atencao) return { texto: `Sem resposta há ${dias} dias`, curto: `Sem resposta há ${dias} dias`, tom: "atencao", quem: "LEAD", urgente: false };
+    return { texto: "A IA está qualificando", curto: "IA qualificando", tom: "neutro", quem: "IA", urgente: false };
   }
 
   if (s.etapa === "reuniao") {
-    if (!s.reuniaoEm) return { texto: "Marcar a consultoria", tom: "atencao", quem: "VOCE", urgente: true };
+    if (!s.reuniaoEm) return { texto: "Marcar a consultoria", curto: "Marcar a consultoria", tom: "atencao", quem: "VOCE", urgente: true };
     const fim = s.reuniaoEm.getTime() + FIM_CONSULTORIA_MIN * MIN;
-    if (agora.getTime() >= fim) return { texto: `Consultoria foi ${quandoMarcado(s.reuniaoEm, agora)}. Registre o resultado`, tom: "parado", quem: "VOCE", urgente: true };
-    if (agora.getTime() >= s.reuniaoEm.getTime()) return { texto: "Consultoria acontecendo agora", tom: "quente", quem: "VOCE", urgente: true };
+    if (agora.getTime() >= fim) return { texto: `Consultoria foi ${quandoMarcado(s.reuniaoEm, agora)}. Registre o resultado`, curto: "Registrar resultado", tom: "parado", quem: "VOCE", urgente: true };
+    if (agora.getTime() >= s.reuniaoEm.getTime()) return { texto: "Consultoria acontecendo agora", curto: "Consultoria agora", tom: "quente", quem: "VOCE", urgente: true };
     const hoje = diasDeCalendario(s.reuniaoEm, agora) === 0;
-    return { texto: `Consultoria ${quandoMarcado(s.reuniaoEm, agora)}`, tom: hoje ? "quente" : "ok", quem: "VOCE", urgente: hoje };
+    return { texto: `Consultoria ${quandoMarcado(s.reuniaoEm, agora)}`, curto: maiuscula(quandoMarcado(s.reuniaoEm, agora)), tom: hoje ? "quente" : "ok", quem: "VOCE", urgente: hoje };
   }
 
   const lim = LIMITE_DIAS[s.etapa];
   const nome = s.etapa === "proposta" ? "Proposta enviada" : "Contrato em assinatura";
-  if (lim && dias >= lim.parado) return { texto: `${nome} há ${dias} dias. Cobrar o cliente`, tom: "parado", quem: "VOCE", urgente: true };
-  if (lim && dias >= lim.atencao) return { texto: `${nome} há ${dias} dias. Acompanhar`, tom: "atencao", quem: "VOCE", urgente: false };
-  return { texto: dias === 0 ? `${nome} hoje` : `${nome} há ${dias} ${dias === 1 ? "dia" : "dias"}`, tom: "ok", quem: "LEAD", urgente: false };
+  if (lim && dias >= lim.parado) return { texto: `${nome} há ${dias} dias. Cobrar o cliente`, curto: `Cobrar · há ${dias} dias`, tom: "parado", quem: "VOCE", urgente: true };
+  if (lim && dias >= lim.atencao) return { texto: `${nome} há ${dias} dias. Acompanhar`, curto: `Acompanhar · há ${dias} dias`, tom: "atencao", quem: "VOCE", urgente: false };
+  return { texto: dias === 0 ? `${nome} hoje` : `${nome} há ${dias} ${dias === 1 ? "dia" : "dias"}`, curto: dias === 0 ? `${nome} hoje` : `${nome} há ${dias} ${dias === 1 ? "dia" : "dias"}`, tom: "ok", quem: "LEAD", urgente: false };
 }
 
 /** Ordem dos cartões numa coluna: o que precisa de você primeiro; depois o mais recente. */
