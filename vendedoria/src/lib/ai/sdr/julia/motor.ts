@@ -7,17 +7,17 @@ import { pareceNomeDePessoa } from "../handoff-gate";
 import {
   ABERTURAS, PERGUNTA_CNPJ, PERGUNTA_FATURAMENTO, PERGUNTA_LOJA, PROIBIDO_SEMPRE, FATURAMENTO_FUTURO,
   TEXTO_FOLLOWUP_2, TEXTO_RECEBI_FOTO, TEXTO_RESPOSTA_AUTOMATICA,
-  TEXTO_CNPJ_DEPOIS, TEXTO_CNPJ_INVALIDO, TEXTO_CNPJ_LEMBRETE, TEXTO_CNPJ_PORQUE, textoPedirCnpj,
+  TEXTO_CNPJ_DEPOIS, TEXTO_CNPJ_INVALIDO, TEXTO_CNPJ_LEMBRETE, TEXTO_CNPJ_PORQUE, TEXTO_NOME_LEMBRETE, TEXTO_NOME_PORQUE, textoPedirCnpj, textoPedirNome,
   sem, textoFollowup1, textoFollowup1Pergunta, textoFollowup1Qualificado, textosConfirmacao, textosNovosHorarios, textosRetomarHorarios, textosQualificado,
   tipoDeAbertura, type Abertura,
 } from "./roteiro";
 import { proibidoDaPersona, type Persona } from "./persona";
 import { classificar, cnpjAtivo, lerFaixa, lojaOuEstoque, proximaPergunta, simOuNao, type Icp, type Pergunta } from "./icp";
 import { lerNumeroCnpj } from "./cnpj-lead";
-import { lerProduto, ehMidia, ehRespostaAutomatica, escolherSlot, extrairEmail, pediuTrocarHorario } from "./sinais";
+import { lerNome, lerProduto, ehMidia, ehRespostaAutomatica, escolherSlot, extrairEmail, pediuTrocarHorario } from "./sinais";
 
 export type AcaoTurno =
-  | "abertura" | "perguntar" | "oferecer_horarios" | "pedir_cnpj" | "marcar_ligacao"
+  | "abertura" | "perguntar" | "oferecer_horarios" | "pedir_nome" | "pedir_cnpj" | "marcar_ligacao"
   | "silencio" | "auto_resposta_pausa" | "auto_resposta_parar";
 
 export interface SaidaTurno {
@@ -31,8 +31,14 @@ export interface SaidaTurno {
 
 export const PERGUNTA_TEXTO: Record<Pergunta, string> = { loja: PERGUNTA_LOJA, cnpj: PERGUNTA_CNPJ, faturamento: PERGUNTA_FATURAMENTO };
 
-export function primeiroNome(s: Pick<SDRSession, "nome">, perfil?: string | null): string | null {
-  const n = pareceNomeDePessoa(s.nome) ? s.nome : pareceNomeDePessoa(perfil) ? String(perfil) : "";
+/** Nome da pessoa: o que ela disse; senão o do perfil, quando é nome de pessoa. */
+export function nomeDaPessoa(s: Pick<SDRSession, "nome" | "perfil_nao_e_nome">, perfil?: string | null): string | null {
+  if (pareceNomeDePessoa(s.nome)) return s.nome.trim();
+  return !s.perfil_nao_e_nome && pareceNomeDePessoa(perfil) ? String(perfil).trim() : null;
+}
+
+export function primeiroNome(s: Pick<SDRSession, "nome" | "perfil_nao_e_nome">, perfil?: string | null): string | null {
+  const n = nomeDaPessoa(s, perfil) ?? "";
   const p = n.trim().split(/\s+/)[0];
   return p ? p.charAt(0).toUpperCase() + p.slice(1) : null;
 }
@@ -85,20 +91,58 @@ export function lerCnpj(mensagem: string, perguntaAnterior?: string | null): boo
 const VAI_MANDAR = /\b(ja (te )?(mando|passo|envio)|(vou|deixa eu|estou|to) (pegar|ver|procurar|buscar|mandar|enviar|pegando|procurando|vendo)|(um|1) (momento|minuto|minutinho|instante|segundo)|pera ?i|calma|aguarda|so um)/;
 const SO_CONCORDOU = /^(ok|okay|sim|claro|certo|beleza|blz|ta|ta bom|ta certo|pode ser|perfeito|combinado|isso|com certeza|otimo|opa)$/;
 
+/** Limpa a resposta curta para comparar com SO_CONCORDOU. */
+const enxuto = (mensagem: string) => sem(mensagem).replace(/[!.,;🙂👍]+/gu, " ").replace(/\s+/g, " ").trim();
+
+/** Com o horário já escolhido, o lead fala de outro: o ISO do outro oferecido, "outro_dia" (reoferecer) ou null (não falou de horário). */
+function mudouHorario(s: SDRSession, mensagem: string, agora: Date): string | null {
+  const t = enxuto(mensagem);
+  // Só quando fala mesmo do horário: "te mando à noite" é sobre o CNPJ, não uma troca para o horário da noite.
+  const falaDoHorario = /(\d ?(h|:)|\bas \d|horario|\bprimeiro\b|\bsegundo\b|\bo outro\b)/.test(t) && !/(mand|envi|pass[oa]|cnpj)/.test(t);
+  const outro = falaDoHorario ? escolherSlot(mensagem, s.slots_oferecidos ?? [], agora) : null;
+  if (outro && outro !== s.horario_escolhido) return outro;
+  return !/cnpj/.test(t) && pediuTrocarHorario(mensagem) && /hor|dia|remarc|reagend|amanha|mais tarde|\d ?h\b/.test(t) ? "outro_dia" : null;
+}
+
+/** Horário escolhido: pede o que ainda falta para agendar (nome, depois CNPJ), uma vez cada; sem mais nada a pedir, marca. */
+function agendar(s: SDRSession, iso: string, icp: Icp, perfil: string | null | undefined, agora: Date, depoisDoNome = false): SaidaTurno {
+  const rotulo = rotuloSlot(new Date(iso), agora);
+  const nome = primeiroNome(s, perfil);
+  if (!nome && !s.nome_pedido_em) {
+    return { acao: "pedir_nome", mensagens: textoPedirNome(rotulo), icp, sessao: { ...s, horario_escolhido: iso, nome_pedido_em: agora.toISOString(), ultima_pergunta: "nome" } };
+  }
+  if (cnpjAtivo(s) === true && !s.cnpj_numero && !s.cnpj_pedido_em) {
+    return { acao: "pedir_cnpj", mensagens: textoPedirCnpj(nome, depoisDoNome ? null : rotulo), icp, sessao: { ...s, horario_escolhido: iso, cnpj_pedido_em: agora.toISOString(), ultima_pergunta: "cnpj_numero" } };
+  }
+  return { acao: "marcar_ligacao", mensagens: [], icp, slotEscolhido: iso, sessao: { ...s, horario_reuniao: iso, horario_escolhido: undefined, ultima_pergunta: undefined } };
+}
+
+/** Turno em que a IA espera o nome. O horário já foi escolhido: sem o nome, segue o agendamento do mesmo jeito. */
+function turnoNome(s: SDRSession, mensagem: string, icp: Icp, respostas: string[], perfil: string | null | undefined, agora: Date): SaidaTurno | null {
+  const seguir = (iso = s.horario_escolhido!) => agendar(s, iso, icp, perfil, agora, iso === s.horario_escolhido);
+  const esperar = (msgs: string[], insistiu = s.nome_insistiu): SaidaTurno => ({ acao: "pedir_nome", mensagens: msgs, icp, sessao: { ...s, nome_pedido_em: agora.toISOString(), nome_insistiu: insistiu, ultima_pergunta: "nome" } });
+  if (primeiroNome(s, perfil)) return seguir();
+  const outro = mudouHorario(s, mensagem, agora);
+  if (outro) return outro === "outro_dia" ? null : seguir(outro);
+  if (SO_CONCORDOU.test(enxuto(mensagem))) return esperar([]);
+  if (leadFezPergunta(mensagem) && !s.nome_insistiu) {
+    const sobreNome = /nome|pra que|para que|por ?que|precisa|golpe/.test(sem(mensagem));
+    return esperar(!sobreNome && respostas.length ? [...respostas, TEXTO_NOME_LEMBRETE] : [TEXTO_NOME_PORQUE], true);
+  }
+  return seguir();
+}
+
 /** Turno em que a IA espera o número do CNPJ. O horário já foi escolhido: qualquer saída que não seja esperar, confirma. */
 function turnoCnpj(s: SDRSession, mensagem: string, icp: Icp, respostas: string[], agora: Date): SaidaTurno | null {
   const lido = lerNumeroCnpj(mensagem);
-  const t = sem(mensagem).replace(/[!.,;🙂👍]+/gu, " ").replace(/\s+/g, " ").trim();
+  const t = enxuto(mensagem);
   const marcar = (iso: string): SaidaTurno => ({ acao: "marcar_ligacao", mensagens: [], sessao: { ...s, horario_reuniao: iso, horario_escolhido: undefined, ultima_pergunta: undefined }, icp, slotEscolhido: iso });
   const esperar = (msgs: string[], insistiu = s.cnpj_insistiu): SaidaTurno => ({ acao: "pedir_cnpj", mensagens: msgs, sessao: { ...s, cnpj_pedido_em: agora.toISOString(), cnpj_insistiu: insistiu, ultima_pergunta: "cnpj_numero" }, icp });
   if (lido && lido !== "invalido") return marcar(s.horario_escolhido!);
   if (lido === "invalido") return s.cnpj_insistiu ? marcar(s.horario_escolhido!) : esperar([TEXTO_CNPJ_INVALIDO], true);
   // Mudou de ideia sobre o horário: outro dos oferecidos já confirma; "outro dia/horário" volta a oferecer.
-  // Só quando fala mesmo do horário: "te mando à noite" é sobre o CNPJ, não uma troca para o horário da noite.
-  const falaDoHorario = /(\d ?(h|:)|\bas \d|horario|\bprimeiro\b|\bsegundo\b|\bo outro\b)/.test(t) && !/(mand|envi|pass[oa]|cnpj)/.test(t);
-  const outro = falaDoHorario ? escolherSlot(mensagem, s.slots_oferecidos ?? [], agora) : null;
-  if (outro && outro !== s.horario_escolhido) return marcar(outro);
-  if (!/cnpj/.test(t) && pediuTrocarHorario(mensagem) && /hor|dia|remarc|reagend|amanha|mais tarde|\d ?h\b/.test(t)) return null;
+  const outro = mudouHorario(s, mensagem, agora);
+  if (outro) return outro === "outro_dia" ? null : marcar(outro);
   if (VAI_MANDAR.test(t) && !/\bnao\b/.test(t)) return esperar(["Combinado, fico no aguardo 🙂"]);
   if (SO_CONCORDOU.test(t)) return esperar([]);
   if (leadFezPergunta(mensagem)) {
@@ -166,10 +210,19 @@ export function turnoJulia(e: {
   const agora = e.agora ?? new Date();
   const s: SDRSession = { ...e.sessao };
   const perguntaAnterior = s.ultima_pergunta ?? null;
-  const up = (e.llm?.updateSession ?? {}) as Partial<SDRSession> & { horario_escolhido?: string; faixa_faturamento?: number };
+  const up = (e.llm?.updateSession ?? {}) as Partial<SDRSession> & { horario_escolhido?: string; faixa_faturamento?: number; perfil_e_nome?: string };
 
   // 1) O que o modelo leu (campos descritivos) — só preenche o que ainda está vazio, menos loja/CNPJ/faixa (abaixo).
-  if (up.nome && !pareceNomeDePessoa(s.nome) && pareceNomeDePessoa(up.nome)) s.nome = up.nome.trim();
+  if (up.perfil_e_nome === "nao") s.perfil_nao_e_nome = true;
+  if (!pareceNomeDePessoa(s.nome)) {
+    const dito = lerNome(e.mensagem, perguntaAnterior === "nome");
+    // o modelo às vezes devolve o próprio perfil como "nome": só vale se o perfil for mesmo nome de pessoa
+    const doPerfil = s.perfil_nao_e_nome && sem(up.nome ?? "").trim() === sem(e.nomePerfil ?? "").trim();
+    const doModelo = up.nome && !doPerfil && pareceNomeDePessoa(up.nome) ? up.nome.trim() : null;
+    // resposta solta ("Carlos da Silva aqui"): se o modelo achou o nome dentro dela, vale o recorte dele
+    if (doModelo && (!dito || sem(e.mensagem).includes(sem(doModelo)))) s.nome = doModelo;
+    else if (dito) s.nome = dito;
+  }
   for (const k of ["empresa", "segmento", "frase_chave", "tipo_estoque"] as const) {
     const v = up[k];
     if (typeof v === "string" && v.trim()) (s[k] as string) = v.trim().slice(0, 200);
@@ -212,23 +265,15 @@ export function turnoJulia(e: {
   // Loja e CNPJ respondidos (sim ou não): o roteiro é o mesmo para todos — faturamento e depois os horários. O perfil
   // não encerra a conversa (regra do dono, 26/12); só quem bate o ICP ganha a marca de qualificado.
   if (lojaOuEstoque(s) !== null && cnpjAtivo(s) !== null) {
-    if (perguntaAnterior === "cnpj_numero" && s.horario_escolhido) {
-      const t = turnoCnpj(s, e.mensagem, icp, respostaAPergunta, agora);
+    if ((perguntaAnterior === "cnpj_numero" || perguntaAnterior === "nome") && s.horario_escolhido) {
+      const t = perguntaAnterior === "nome" ? turnoNome(s, e.mensagem, icp, respostaAPergunta, e.nomePerfil, agora) : turnoCnpj(s, e.mensagem, icp, respostaAPergunta, agora);
       if (t) return t;
       s.horario_escolhido = undefined; // quer outro horário: oferece de novo (o CNPJ não é pedido outra vez)
     }
     const oferecidos = s.slots_oferecidos ?? [];
     let escolhido = escolherSlot(e.mensagem, oferecidos, agora);
     if (!escolhido && up.horario_escolhido && oferecidos.includes(up.horario_escolhido)) escolhido = up.horario_escolhido;
-    if (escolhido && perguntaAnterior === "horario") {
-      if (cnpjAtivo(s) === true && !s.cnpj_numero && !s.cnpj_pedido_em) {
-        return {
-          acao: "pedir_cnpj", mensagens: textoPedirCnpj(nome, rotuloSlot(new Date(escolhido), agora)), icp,
-          sessao: { ...s, horario_escolhido: escolhido, cnpj_pedido_em: agora.toISOString(), ultima_pergunta: "cnpj_numero" },
-        };
-      }
-      return { acao: "marcar_ligacao", mensagens: [], sessao: { ...s, horario_reuniao: escolhido, ultima_pergunta: undefined }, icp, slotEscolhido: escolhido };
-    }
+    if (escolhido && perguntaAnterior === "horario") return agendar(s, escolhido, icp, e.nomePerfil, agora);
     if (proximaPergunta(s) === "faturamento") {
       return { acao: "perguntar", mensagens: [...(respostaAPergunta.length ? respostaAPergunta : reacao), PERGUNTA_FATURAMENTO].slice(-3), sessao: { ...s, faturamento_perguntado: true, ultima_pergunta: "faturamento", status: "em_qualificacao" }, icp };
     }
@@ -239,8 +284,9 @@ export function turnoJulia(e: {
     }
     // O modelo às vezes também lista os horários: só o código oferece, para não sair a mesma oferta duas vezes.
     const semHorario = (t: string) => !/hor[aá]rio|\b\d{1,2}\s?h(\d{2})?\b|\b\d{1,2}:\d{2}\b/i.test(t);
-    const quisTrocar = perguntaAnterior === "cnpj_numero" || pediuTrocarHorario(e.mensagem);
-    const msgs = perguntaAnterior === "horario" || perguntaAnterior === "cnpj_numero"
+    const jaEscolhera = perguntaAnterior === "cnpj_numero" || perguntaAnterior === "nome";
+    const quisTrocar = jaEscolhera || pediuTrocarHorario(e.mensagem);
+    const msgs = perguntaAnterior === "horario" || jaEscolhera
       ? [...(respostaAPergunta.length ? respostaAPergunta : quisTrocar ? [] : reacao).filter(semHorario),
         ...(quisTrocar ? textosNovosHorarios : textosRetomarHorarios)(a.label, b?.label ?? null)]
       : [...respostaAPergunta, ...textosQualificado(nome, a.label, b?.label ?? null, lojaOuEstoque(s) === true)];

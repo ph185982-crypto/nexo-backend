@@ -737,8 +737,8 @@ async function runSdrResponse(
   const jaEnviadas = reaberta ? [] : ultimasDaIA(recentMessages, 6); // a abertura antiga não conta como repetição
   const propostas = saida.mensagens.map((t) => aplicarPersona(t, personaAtual()));
   let mensagens = filtrarRepetidas(propostas.map((text) => ({ text, delay: 0 })), jaEnviadas).map((m) => m.text);
-  // (na espera do CNPJ, repetir "fico no aguardo" não é travar: só não manda de novo)
-  if (!mensagens.length && propostas.length && saida.acao !== "pedir_cnpj") {
+  // (na espera do nome ou do CNPJ, repetir "fico no aguardo" não é travar: só não manda de novo)
+  if (!mensagens.length && propostas.length && saida.acao !== "pedir_cnpj" && saida.acao !== "pedir_nome") {
     const ult = propostas[propostas.length - 1];
     const confirmar = `Só pra confirmar: ${ult.charAt(0).toLowerCase()}${ult.slice(1)}`;
     if (filtrarRepetidas([{ text: confirmar }], jaEnviadas).length === 0) {
@@ -756,8 +756,9 @@ async function runSdrResponse(
   // ── Efeitos no CRM ───────────────────────────────────────────────────────────────────────────────────
   const s = saida.sessao;
   switch (saida.acao) {
+    case "pedir_nome":
     case "pedir_cnpj":
-      break; // o horário já foi escolhido: sem follow-up; se não responder, o cron confirma sem o CNPJ
+      break; // o horário já foi escolhido: sem follow-up; se não responder, o cron confirma sem o nome/CNPJ
     case "oferecer_horarios":
       // "Qualificados" continua sendo só de quem tem loja/estoque + CNPJ; os outros recebem os horários em Qualificação.
       if (saida.icp !== "QUALIFICADO") {

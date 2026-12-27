@@ -1,6 +1,7 @@
 // Sinais lidos da mensagem do lead, sem modelo: resposta automática, foto/mídia, troca de horário e escolha
 // de um dos horários oferecidos.
 import { partesBRT } from "@/lib/agenda/slots";
+import { pareceNomeDePessoa } from "../handoff-gate";
 import { sem } from "./roteiro";
 
 /** Normaliza para comparar: sem U+200E/U+200F/U+200B, sem acento, sem pontuação e espaços, minúsculas. */
@@ -107,4 +108,17 @@ export function escolherSlot(mensagem: string, oferecidos: string[], agora: Date
   // confirmação curta quando só há 1 opção
   if (!algum && cands.length === 1 && /^(sim|pode ser|fechado|ok|beleza|blz|combinado|perfeito|fica bom|bom|otimo|show)\b/.test(t)) return cands[0].iso;
   return algum && filtro.length === 1 ? filtro[0].iso : null;
+}
+
+const APRESENTOU = /(?:meu nome (?:é|e|eh)|me chamo|(?:pode )?me chama(?:r)? de)\s+(.+)/iu;
+const APRESENTOU_CURTO = /^(?:aqui (?:é|e|eh)|(?:quem )?fala(?:ndo)? (?:é|e|eh)?|sou|é|eh)\s+(.+)/iu;
+
+/** Nome da PESSOA na mensagem: "meu nome é X" sempre; "X", "sou X", "aqui é o X" só quando a IA acabou de perguntar o nome. */
+export function lerNome(mensagem: string, perguntouNome = false): string | null {
+  const t = mensagem.trim().replace(/^((oi|olá|ola|opa|bom dia|boa tarde|boa noite|prazer|claro|sim)[\s,!.]+)+/iu, "");
+  const bruto = APRESENTOU.exec(t)?.[1] ?? (perguntouNome && !t.includes("?") ? APRESENTOU_CURTO.exec(t)?.[1] ?? t : null);
+  if (!bruto || /[\d[\]@]|https?:/.test(bruto)) return null;
+  const nome = bruto.replace(/^(o|a)\s+/iu, "").split(/[\n,.;:!?()]|\s+(?:e|mas|da loja|do|aqui|tenho|vendo|sou)\s+/iu)[0].replace(/[^\p{L}\s'’-]/gu, "").replace(/\s+/g, " ").trim();
+  if (!pareceNomeDePessoa(nome)) return null;
+  return nome.split(" ").map((p) => /^(d[aeo]s?|e)$/i.test(p) ? p.toLowerCase() : p === p.toLowerCase() || (p.length > 2 && p === p.toUpperCase()) ? p.charAt(0).toUpperCase() + p.slice(1).toLowerCase() : p).join(" ");
 }

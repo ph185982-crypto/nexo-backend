@@ -14,10 +14,10 @@ import type { SDRSession } from "../types";
 import { acquireAiLock, releaseAiLock } from "@/lib/ai/conversation-lock";
 import { loadSdrSession, saveSdrSession } from "../session";
 import { dadosParaEventoCrm, sincronizarQualificacaoNoLead } from "../sincronizar-crm";
-import { avisoCnpjDepois, avisoDaConsultoria, descricaoDaAgenda } from "./aviso";
+import { avisoCnpjDepois, avisoDaConsultoria, descricaoDaAgenda, nomeDoNegocio } from "./aviso";
 import { buscarReceita, negocioDaReceita } from "./cnpj-lead";
 import { ehPrioridade } from "./icp";
-import { primeiroNome, turnoPosPassagem } from "./motor";
+import { nomeDaPessoa, primeiroNome, turnoPosPassagem } from "./motor";
 import { LEGENDA_VIDEO, linhaConsultoria, textoConviteEmail, textosConfirmacao, textosHorarioOcupado, textosSemHorario } from "./roteiro";
 
 export interface Provedor { businessPhoneNumberId: string; accessToken: string | null; organizationId: string }
@@ -121,7 +121,7 @@ export async function efetivarPassagem(a: {
     try {
       const email = s.email_convite ?? (await prisma.lead.findUnique({ where: { id: lead.id }, select: { email: true } }).catch(() => null))?.email ?? null;
       const r = await marcarReuniao({
-        organizationId: p.organizationId, leadId: lead.id, inicio, nome: (s.nome || lead.profileName || lead.phoneNumber).trim(),
+        organizationId: p.organizationId, leadId: lead.id, inicio, nome: nomeDaPessoa(s, lead.profileName) ?? nomeDoNegocio(s, lead.profileName) ?? `+${lead.phoneNumber}`,
         empresa: s.empresa, telefone: lead.phoneNumber, resumo: descricaoDaAgenda(lead, s), consultoria: true, email,
       });
       s.reuniao_evento_id = r.eventoId;
@@ -237,12 +237,12 @@ export async function tratarPosPassagem(a: {
 export const ESPERA_CNPJ_MIN = 15;
 
 /**
- * Escolheu o horário e não respondeu ao pedido do CNPJ: confirma a consultoria sem ele (nenhum lead fica sem reunião por
+ * Escolheu o horário e não respondeu ao pedido do nome ou do CNPJ: confirma a consultoria sem ele (nenhum lead fica sem reunião por
  * causa do número). Roda no cron de 10 em 10 min; perto do horário escolhido, espera só 5 min.
  */
 export async function confirmarSemCnpj(agora: Date = new Date()): Promise<number> {
   const convs = await prisma.whatsappConversation.findMany({
-    where: { humanTakeover: false, sessaoProspeccao: { path: ["sdr", "ultima_pergunta"], equals: "cnpj_numero" } },
+    where: { humanTakeover: false, OR: ["cnpj_numero", "nome"].map((equals) => ({ sessaoProspeccao: { path: ["sdr", "ultima_pergunta"], equals } })) },
     select: { id: true, lead: { select: { id: true, phoneNumber: true, profileName: true, status: true } }, provider: { select: { businessPhoneNumberId: true, accessToken: true, organizationId: true } } },
     take: 20,
   });
@@ -252,8 +252,9 @@ export async function confirmarSemCnpj(agora: Date = new Date()): Promise<number
     if (!(await acquireAiLock(c.id))) continue;
     try {
       const s = await loadSdrSession(c.id); // de novo, já com a trava: o lead pode ter acabado de responder
-      if (s.ultima_pergunta !== "cnpj_numero" || !s.horario_escolhido || !s.cnpj_pedido_em) continue;
-      const espera = (agora.getTime() - new Date(s.cnpj_pedido_em).getTime()) / 60_000;
+      const pedidoEm = s.ultima_pergunta === "cnpj_numero" ? s.cnpj_pedido_em : s.ultima_pergunta === "nome" ? s.nome_pedido_em : undefined;
+      if (!s.horario_escolhido || !pedidoEm) continue;
+      const espera = (agora.getTime() - new Date(pedidoEm).getTime()) / 60_000;
       const falta = (new Date(s.horario_escolhido).getTime() - agora.getTime()) / 60_000;
       if (espera < (falta < 60 ? 5 : ESPERA_CNPJ_MIN)) continue;
       const slotIso = falta > 0 ? s.horario_escolhido : null;

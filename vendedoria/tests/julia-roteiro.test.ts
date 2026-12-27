@@ -35,7 +35,7 @@ function simular(nome: string, passos: Passo[]): Resultado {
     }
     const auto = turnoRespostaAutomatica(s, p.lead, i > 0 ? passos[i - 1].lead : null, AGORA);
     if (auto) { acoes.push(auto.acao); s = auto.sessao; conversa.push(`  (resposta automática → ${auto.acao})`); return; }
-    const o = i === 0 ? turnoAbertura(s, p.lead) : turnoJulia({ sessao: s, mensagem: p.lead, llm: p.llm ?? null, slotsLivres: SLOTS, agora: AGORA, nomePerfil: null });
+    const o = i === 0 ? turnoAbertura(s, p.lead) : turnoJulia({ sessao: s, mensagem: p.lead, llm: p.llm ?? null, slotsLivres: SLOTS, agora: AGORA, nomePerfil: "Marcos Teste" });
     acoes.push(o.acao); s = o.sessao;
     if (o.acao === "marcar_ligacao") {
       const rotulo = rotuloSlot(new Date(o.slotEscolhido!), AGORA);

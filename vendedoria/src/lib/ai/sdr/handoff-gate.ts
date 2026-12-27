@@ -14,6 +14,16 @@ const PALAVRAS_DE_NEGOCIO = /\b(loja|store|shop|modas?|boutique|confec[cç][oõ]
 const NEGOCIO_COMPOSTO = /\b(restaurante|lanchonete|padaria|pizzaria|bermudas|roupas|cal[cç]ados|jeans|bijuterias|sal[aã]o|barbearia|mercearia|supermercado|farm[aá]cia|papelaria)\b|\b(rei|rainha|casa|mundo|imp[eé]rio|cantinho|emp[oó]rio|armaz[eé]m) d[aeo]s?\b/i;
 const FRASES_DE_PERFIL = /(deus|jesus|senhor|aben[cç]o|gratid[aã]o|f[eé]\b|am[eé]m|f[aá]bric)/i;
 
+// Palavras de frase ou de conversa que não aparecem em nome ("tudo tem teu retorno", "sim", "boa noite").
+const PALAVRAS_DE_FRASE = /^(tudo|nada|tem|tenho|teu|tua|teus|tuas|seu|sua|seus|suas|meu|minha|meus|minhas|eu|voce|vc|nos|ele|ela|que|quem|com|sem|por|para|pra|pro|um|uma|os|as|no|na|sempre|nunca|mais|menos|muito|so|sou|somos|foi|ser|estar|estou|esta|vou|vai|quero|posso|pode|retorno|nao|sim|ok|okay|blz|beleza|certo|claro|isso|obrigad[oa]|valeu|oi|ola|bom|boa|dia|tarde|noite|hoje|amanha|agora|depois|ja|aqui|vendo|vendas?|online|cliente|contato|whatsapp|segunda|terca|quarta|quinta|sexta|sabado|domingo|feira|manha|horario|melhor|prefiro|consigo|preciso|gostaria|loja|empresa|nome|quanto|quantos|como|qual|quais|onde|quando|porque|custa|pago|gratis|preco|valor|golpe)$/;
+const semAcento = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
+/** O perfil é nome de NEGÓCIO ("Rei das bermudas", "Loja X")? Frase de perfil não é. */
+export function pareceNegocio(nome: string | null | undefined): boolean {
+  const t = (nome ?? "").trim();
+  return PALAVRAS_DE_NEGOCIO.test(t) || NEGOCIO_COMPOSTO.test(t);
+}
+
 /** O texto parece nome de PESSOA? ("Ana", "João Pedro Silva" sim; "DJ$", "💨", "Loja X", "Deus abençoe..." não) */
 export function pareceNomeDePessoa(nome: string | null | undefined): boolean {
   const t = (nome ?? "").trim();
@@ -23,6 +33,7 @@ export function pareceNomeDePessoa(nome: string | null | undefined): boolean {
   if (PALAVRAS_DE_NEGOCIO.test(t) || NEGOCIO_COMPOSTO.test(t) || FRASES_DE_PERFIL.test(t)) return false;
   const palavras = t.split(/\s+/);
   if (palavras.length > 4) return false;
+  if (/^(d[aeo]s?|e)$/i.test(palavras[0]) || palavras.some((p) => PALAVRAS_DE_FRASE.test(semAcento(p)))) return false;
   // Cada palavra: só letras (com acento), apóstrofo ou hífen; ao menos 2 letras na 1ª
   if (!palavras.every((p) => /^[\p{L}'’-]+$/u.test(p))) return false;
   return palavras[0].replace(/['’-]/g, "").length >= 2;

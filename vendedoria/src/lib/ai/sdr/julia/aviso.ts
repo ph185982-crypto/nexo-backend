@@ -2,11 +2,11 @@
 // uma com um toque: 1) resumo do lead com horário, link e Receita; 2) só o nome do grupo; 3) só a mensagem para o grupo.
 import { partesBRT } from "@/lib/agenda/slots";
 import { SEPARADOR_AVISO } from "@/lib/whatsapp/aviso-dono-regras";
-import { pareceNomeDePessoa } from "../handoff-gate";
+import { pareceNegocio } from "../handoff-gate";
 import type { SDRSession } from "../types";
 import { cnpjAtivo, lojaOuEstoque } from "./icp";
 import { faturamentoInformado, formatarCnpj, negocioDaReceita, pontosDeAtencao, tempoAberta, type DadosReceita } from "./cnpj-lead";
-import { primeiroNome } from "./motor";
+import { nomeDaPessoa, primeiroNome } from "./motor";
 
 export interface LeadDoAviso { phoneNumber: string; profileName: string | null; adHeadline?: string | null; adSourceId?: string | null }
 
@@ -17,9 +17,9 @@ function quando(d: Date) {
   return { dia: DIAS[p.diaSemana], data: `${dois(p.dia)}/${dois(p.mes)}`, hora: `${p.hora}h${p.minuto ? dois(p.minuto) : ""}` };
 }
 
-/** Nome do negócio: o que o lead disse; senão o da Receita; senão o do perfil, quando não é nome de pessoa. */
+/** Nome do negócio: o que o lead disse; senão o da Receita; senão o do perfil, quando é nome de loja (frase de perfil não é). */
 export function nomeDoNegocio(s: SDRSession, perfil: string | null): string | null {
-  const doPerfil = perfil?.trim() && !pareceNomeDePessoa(perfil) && /\p{L}{3}/u.test(perfil) ? perfil.trim() : null;
+  const doPerfil = pareceNegocio(perfil) ? perfil!.trim() : null;
   return s.empresa?.trim() || negocioDaReceita(s.receita) || doPerfil;
 }
 
@@ -66,8 +66,10 @@ export function blocoReceita(s: SDRSession, agora: Date = new Date()): string[] 
 }
 
 export function resumoDoLead(lead: LeadDoAviso, s: SDRSession, inicio: Date | null, meet: string | null, o: { titulo?: string; agora?: Date } = {}): string {
-  const nome = (pareceNomeDePessoa(s.nome) ? s.nome : lead.profileName || s.nome || "Sem nome").trim();
+  const pessoa = nomeDaPessoa(s, lead.profileName);
   const negocio = nomeDoNegocio(s, lead.profileName);
+  const nome = pessoa ?? negocio ?? "Nome não informado";
+  const perfil = lead.profileName?.trim();
   const q = inicio ? quando(inicio) : null;
   const loja = lojaOuEstoque(s), cnpj = cnpjAtivo(s);
   const fora = [loja === false ? "sem loja/estoque" : null, cnpj === false ? "sem CNPJ" : null].filter(Boolean).join(" e ");
@@ -77,6 +79,7 @@ export function resumoDoLead(lead: LeadDoAviso, s: SDRSession, inicio: Date | nu
     ...(q ? [`*${q.dia}, ${q.data}, às ${q.hora}*`] : []),
     "",
     `👤 *${nome}*${negocio && negocio !== nome ? ` | ${negocio}` : ""}`,
+    ...(!pessoa && perfil && perfil !== negocio ? [`(perfil do WhatsApp: "${perfil}")`] : []),
     `📱 +${lead.phoneNumber}`,
     ...(q ? [`🎥 ${meet ?? "Sem link ainda: confira o Google Agenda"}`] : []),
     "",

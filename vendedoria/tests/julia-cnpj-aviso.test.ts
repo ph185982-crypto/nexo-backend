@@ -117,7 +117,7 @@ test("aviso ao dono: 3 mensagens (resumo, nome do grupo, mensagem pronta) com li
   assert.ok(nomeDoGrupo({ ...s, empresa: "x".repeat(200) }, null, new Date(B.iso)).length <= 100, "limite do WhatsApp");
   // sem nada além do telefone: não inventa
   const vazio = partesDoAviso(avisoDaConsultoria({ phoneNumber: "5562900001111", profileName: null }, { ...SDR_EMPTY_SESSION }, new Date(B.iso), null));
-  assert.match(vazio[0], /Sem nome/); assert.match(vazio[0], /Sem link ainda/); assert.match(vazio[0], /Faturamento: não informado/);
+  assert.match(vazio[0], /Nome não informado/); assert.match(vazio[0], /Sem link ainda/); assert.match(vazio[0], /Faturamento: não informado/);
   assert.equal(partesDoAviso(avisoCnpjDepois(lead, { ...s, horario_reuniao: B.iso })).length, 2);
 });
 
@@ -151,6 +151,9 @@ test("não respondeu ao pedido do CNPJ: em 15 min a consultoria é confirmada; a
     const [a] = await buscarSlotsConsultoria(org.id);
     const pedidoHa = (min: number) => saveSdrSession(conv.id, { ...base, slots_oferecidos: [a.iso], horario_escolhido: a.iso, ultima_pergunta: "cnpj_numero", cnpj_pedido_em: new Date(Date.now() - min * 60_000).toISOString() });
     await pedidoHa(3);
+    assert.equal(await confirmarSemCnpj(), 0);
+    // o mesmo vale para quem não respondeu à pergunta do nome: antes dos 15 min, espera
+    await saveSdrSession(conv.id, { ...base, slots_oferecidos: [a.iso], horario_escolhido: a.iso, ultima_pergunta: "nome", nome_pedido_em: new Date(Date.now() - 3 * 60_000).toISOString() });
     assert.equal(await confirmarSemCnpj(), 0);
     await pedidoHa(16);
     assert.equal(await confirmarSemCnpj(), 1);
