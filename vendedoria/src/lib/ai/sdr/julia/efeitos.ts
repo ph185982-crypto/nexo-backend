@@ -6,19 +6,20 @@ import { sendWhatsAppMessage, sendWhatsAppVideo } from "@/lib/whatsapp/send";
 import { moverLeadPorTipo } from "@/lib/crm/pipeline-mover";
 import { cancelFollowUpJobs } from "@/lib/queue/followup-queue";
 import { emitirEventoCrm } from "@/lib/crm-externo/eventos";
-import { buscarSlotsConsultoria, convidarParaConsultoria, marcarReuniao, remarcarConsultoria, slotLivre } from "@/lib/agenda/reuniao";
+import { buscarSlotsConsultoria, convidarParaConsultoria, marcarReuniao, remarcarConsultoria, slotLivre, TITULO_CONSULTORIA } from "@/lib/agenda/reuniao";
 import { rotuloSlot } from "@/lib/agenda/slots";
 import { dataDoToque } from "@/lib/followup/cadencia";
-import { proximoEnvio } from "@/lib/followup/janela";
+import { dentroDaJanela, proximoEnvio } from "@/lib/followup/janela";
+import { pareceNomeDePessoa } from "../handoff-gate";
 import type { SDRSession } from "../types";
 import { acquireAiLock, releaseAiLock } from "@/lib/ai/conversation-lock";
 import { loadSdrSession, saveSdrSession } from "../session";
 import { dadosParaEventoCrm, sincronizarQualificacaoNoLead } from "../sincronizar-crm";
-import { avisoCnpjDepois, avisoDaConsultoria, descricaoDaAgenda, nomeDoNegocio } from "./aviso";
+import { avisoCnpjDepois, avisoNomeDepois, avisoDaConsultoria, descricaoDaAgenda, nomeDoNegocio } from "./aviso";
 import { buscarReceita, negocioDaReceita } from "./cnpj-lead";
 import { ehPrioridade } from "./icp";
 import { nomeDaPessoa, primeiroNome, turnoPosPassagem } from "./motor";
-import { LEGENDA_VIDEO, linhaConsultoria, textoConviteEmail, textosConfirmacao, textosHorarioOcupado, textosSemHorario } from "./roteiro";
+import { LEGENDA_VIDEO, textoNomeDepois, linhaConsultoria, textoConviteEmail, textosConfirmacao, textosHorarioOcupado, textosSemHorario } from "./roteiro";
 
 export interface Provedor { businessPhoneNumberId: string; accessToken: string | null; organizationId: string }
 export interface LeadRef { id: string; phoneNumber: string; profileName: string | null }
@@ -132,7 +133,9 @@ export async function efetivarPassagem(a: {
       console.error("[Júlia] Falha ao marcar a ligação:", e);
     }
   }
-  s = { ...s, status: "handoff_enviado", etapa: "ligacao_marcada", horario_reuniao: inicio?.toISOString(), ultima_pergunta: undefined };
+  s = { ...s, status: "handoff_enviado", etapa: "ligacao_marcada", horario_reuniao: inicio?.toISOString(),
+    // perguntou o nome e marcou sem resposta: se ele chegar depois, ainda entra no agendamento
+    ultima_pergunta: s.nome_pedido_em && !nomeDaPessoa(s, lead.profileName) ? "nome" : undefined };
   await saveSdrSession(conversationId, s).catch(() => {});
 
   // Lead: confirmação com link + grupo de diagnóstico + 3 produtos/e-mail + vídeo (ou, sem horário, o Pedro combina direto).
@@ -198,6 +201,16 @@ export async function tratarPosPassagem(a: {
     if (!a.sandbox) await notificar(avisoCnpjDepois(lead, s), p, lead.id, conversationId);
     return;
   }
+  if (out.acao === "nome_depois") {
+    const s = out.sessao;
+    await saveSdrSession(conversationId, s).catch(() => {});
+    await enviarBaloes(conversationId, p, lead.phoneNumber, out.mensagens, a.citar, a.sandbox);
+    await sincronizarQualificacaoNoLead(lead.id, s).catch(() => {}); // grava o nome no lead
+    const e = s.reuniao_evento_id ? await prisma.calendarEvent.findFirst({ where: { id: s.reuniao_evento_id, leadId: lead.id }, select: { id: true, googleMeetLink: true } }).catch(() => null) : null;
+    if (e) await prisma.calendarEvent.update({ where: { id: e.id }, data: { title: `${TITULO_CONSULTORIA} – ${s.nome}` } }).catch((x) => console.error("[Júlia] Nome não entrou no compromisso:", x));
+    if (!a.sandbox) await notificar(avisoNomeDepois(lead, s, e?.googleMeetLink ?? null), p, lead.id, conversationId);
+    return;
+  }
   if (out.acao === "recebi_foto") {
     // várias fotos chegam juntas (um webhook por foto): só a primeira execução responde
     try { await prisma.alertaEnviadoMax.create({ data: { chave: `julia-recebi-foto:${conversationId}` } }); } catch { return; }
@@ -232,6 +245,36 @@ export async function tratarPosPassagem(a: {
   await enviarBaloes(conversationId, p, lead.phoneNumber, [linhaConsultoria(rotulo, r?.meetLink ?? null)], a.citar, a.sandbox);
   if (r) await emitirEventoCrm({ tipo: "reuniao.agendada", leadId: lead.id, reuniaoEm: inicio.toISOString(), dados: dadosParaEventoCrm(s) });
   if (!a.sandbox) await notificar(avisoDaConsultoria(lead, s, inicio, r?.meetLink ?? null, { titulo: "🔁 *CONSULTORIA REMARCADA*" }), p, lead.id, conversationId);
+}
+
+/** Consultoria marcada sem o nome da pessoa (`pedir_nome_depois`): pergunta uma vez, só com a janela de 24 h aberta. */
+export async function pedirNomesPendentes(agora: Date = new Date()): Promise<number> {
+  const convs = await prisma.whatsappConversation.findMany({
+    where: { sessaoProspeccao: { path: ["sdr", "pedir_nome_depois"], equals: true } },
+    select: { id: true, lead: { select: { phoneNumber: true, status: true } }, provider: { select: { businessPhoneNumberId: true, accessToken: true, organizationId: true } } },
+    take: 10,
+  });
+  let n = 0;
+  for (const c of convs) {
+    if (!c.lead || !c.provider || !(await acquireAiLock(c.id))) continue;
+    try {
+      const s = await loadSdrSession(c.id);
+      if (!s.pedir_nome_depois) continue;
+      const inicio = s.horario_reuniao ? new Date(s.horario_reuniao) : null;
+      const ultima = await prisma.whatsappMessage.findFirst({ where: { conversationId: c.id, role: "USER" }, orderBy: { sentAt: "desc" }, select: { sentAt: true } });
+      const cabe = c.lead.status !== "BLOCKED" && s.etapa === "ligacao_marcada" && !pareceNomeDePessoa(s.nome) && inicio !== null && inicio > agora && dentroDaJanela(ultima?.sentAt ?? null, agora);
+      // baixa o pedido ANTES de enviar: nunca pergunta duas vezes
+      await saveSdrSession(c.id, { ...s, pedir_nome_depois: undefined, ...(cabe ? { ultima_pergunta: "nome" as const, nome_pedido_em: agora.toISOString() } : {}) });
+      if (!cabe) continue;
+      await enviarBaloes(c.id, c.provider, c.lead.phoneNumber, [textoNomeDepois(rotuloSlot(inicio, agora))]);
+      n++;
+    } catch (e) {
+      console.error(`[Júlia] Falha ao perguntar o nome | conv=${c.id}:`, e instanceof Error ? e.message : e);
+    } finally {
+      await releaseAiLock(c.id);
+    }
+  }
+  return n;
 }
 
 export const ESPERA_CNPJ_MIN = 15;

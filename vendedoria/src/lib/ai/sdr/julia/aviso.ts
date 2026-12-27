@@ -131,6 +131,17 @@ export function avisoDaConsultoria(lead: LeadDoAviso, s: SDRSession, inicio: Dat
   ].join(SEPARADOR_AVISO);
 }
 
+/** O lead disse o nome depois de a consultoria já estar marcada: nome do grupo e mensagem pronta de novo, corrigidos. */
+export function avisoNomeDepois(lead: LeadDoAviso, s: SDRSession, meet: string | null): string {
+  const inicio = s.horario_reuniao ? new Date(s.horario_reuniao) : null;
+  const q = inicio ? quando(inicio) : null;
+  return [
+    [`👤 *CHEGOU O NOME: ${nomeDaPessoa(s, null) ?? "não informado"}*`, `📱 +${lead.phoneNumber}`, ...(q ? [`Consultoria: ${q.dia}, ${q.data}, às ${q.hora}`] : []), "", "👇 Nome do grupo e mensagem corrigidos, use estes:"].join("\n"),
+    nomeDoGrupo(s, lead.profileName, inicio),
+    mensagemDoGrupo(s, lead.profileName, inicio, meet),
+  ].join(SEPARADOR_AVISO);
+}
+
 /** O lead mandou o CNPJ depois de a consultoria já estar marcada. */
 export function avisoCnpjDepois(lead: LeadDoAviso, s: SDRSession): string {
   const inicio = s.horario_reuniao ? new Date(s.horario_reuniao) : null;

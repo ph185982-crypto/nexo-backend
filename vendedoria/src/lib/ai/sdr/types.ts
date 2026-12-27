@@ -54,6 +54,8 @@ export interface SDRSession {
   horario_escolhido?: string;
   /** Quando a IA perguntou o nome para o agendamento (pergunta uma vez; sem resposta, marca assim mesmo). */
   nome_pedido_em?: string;
+  /** Consultoria já marcada sem o nome: o cron pergunta uma vez (e a resposta corrige a agenda e o aviso). */
+  pedir_nome_depois?: boolean;
   /** Já insistiu uma vez no nome. */
   nome_insistiu?: boolean;
   /** O nome do perfil do WhatsApp não é nome de pessoa (frase, loja, apelido solto): não chamar o lead por ele. */
