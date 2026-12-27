@@ -164,9 +164,18 @@ export function linhaConsultoria(rotuloHorario: string, meet: string | null): st
 export const TEXTO_GRUPO_DIAGNOSTICO = "Você também vai entrar no nosso grupo de diagnóstico, onde a gente confirma tudo e segue o acompanhamento com o time da Avanteza.";
 
 // ── CNPJ antes de confirmar (26/12/2026): pede uma vez e nunca trava a consultoria ──
-export function textoPedirCnpj(nome: string | null, rotuloHorario: string): string[] {
+const PEDIR_NOME = "Me diz seu nome, por favor, pra eu fazer o agendamento?";
+/** Escolheu o horário e o perfil do WhatsApp não é nome de pessoa: pergunta com quem está falando, antes de marcar. */
+export function textoPedirNome(rotuloHorario: string): string[] {
+  return [`Perfeito! ${rotuloHorario.charAt(0).toUpperCase()}${rotuloHorario.slice(1)}, então.`, PEDIR_NOME];
+}
+export const TEXTO_NOME_PORQUE = "É só pra colocar no agendamento e o consultor saber com quem vai falar 🙂 Como você se chama?";
+export const TEXTO_NOME_LEMBRETE = "E pra eu fazer o agendamento, como você se chama?";
+
+/** `rotuloHorario` null = o horário já foi repetido na pergunta do nome. */
+export function textoPedirCnpj(nome: string | null, rotuloHorario: string | null): string[] {
   return [
-    `Perfeito${comNome(nome)}! ${rotuloHorario.charAt(0).toUpperCase()}${rotuloHorario.slice(1)}, então.`,
+    rotuloHorario ? `Perfeito${comNome(nome)}! ${rotuloHorario.charAt(0).toUpperCase()}${rotuloHorario.slice(1)}, então.` : nome ? `Prazer, ${nome}!` : "Certo!",
     "Pra eu confirmar e já passar o seu caso pro consultor, me manda o CNPJ da empresa? Assim ele chega na conversa com os dados dela em mãos 🙂",
   ];
 }

@@ -47,7 +47,7 @@ Nome do perfil do WhatsApp: "${whatsappProfileName?.trim() || "não disponível"
 O que o lead JÁ respondeu (NUNCA pergunte de novo):
 ${resumoSessao(session)}
 Perfil: ${icp} (só registro interno: não muda o atendimento e nunca é dito ao lead)${proxima ? ` — a próxima pergunta do roteiro é: "${PERGUNTA_TEXTO[proxima]}"` : ""}
-${slots.length ? `Horários livres para a consultoria gratuita (use exatamente estes rótulos): ${slots.map((x) => `"${x.label}" [${x.iso}]`).join(" ou ")}` : ""}${session.ultima_pergunta === "cnpj_numero" ? "\nO lead JÁ escolheu o horário e o sistema pediu o CNPJ para agendar. Não ofereça horários nem peça nada: só responda a dúvida dele, se houver." : ""}
+${slots.length ? `Horários livres para a consultoria gratuita (use exatamente estes rótulos): ${slots.map((x) => `"${x.label}" [${x.iso}]`).join(" ou ")}` : ""}${session.ultima_pergunta === "cnpj_numero" ? "\nO lead JÁ escolheu o horário e o sistema pediu o CNPJ para agendar. Não ofereça horários nem peça nada: só responda a dúvida dele, se houver." : session.ultima_pergunta === "nome" ? "\nO lead JÁ escolheu o horário e o sistema perguntou o nome dele para agendar. Não ofereça horários nem pergunte nada: leia o nome em updateSession e responda a dúvida dele, se houver." : ""}
 
 O sistema já manda sozinho: a abertura, a pergunta de faturamento, os horários da consultoria, e a confirmação com o link. Todos os leads seguem até os horários, com ou sem CNPJ, loja ou estoque: nunca encerre nem recuse. A SUA parte neste turno:
 1. Reagir ao que o lead disse em UMA frase curta (sem pergunta), ou responder a pergunta dele (PERGUNTAS FREQUENTES).
@@ -62,6 +62,7 @@ Retorne APENAS um JSON válido, sem markdown:
   "messages": [{"text": "mensagem curta", "delay": 0}, {"text": "outra", "delay": 1500}],
   "updateSession": {
     "nome": "nome da PESSOA, se ela disse (não o da loja)",
+    "perfil_e_nome": "'nao' se o nome do perfil do WhatsApp (acima) NÃO é nome nem apelido de pessoa: frase, lema, versículo, loja, palavra solta. Senão, omita",
     "empresa": "nome da empresa/loja, se disse",
     "segmento": "o que vende (ex.: 'moda feminina')",
     "marketplace_atual": ["marketplaces onde já vende, se disse"],

@@ -47,11 +47,17 @@ export interface SDRSession {
   /** A pergunta de faturamento já foi feita (para não insistir). */
   faturamento_perguntado?: boolean;
   /** Última pergunta do roteiro feita pela Júlia (para ler a resposta curta: "sim", "2"…). */
-  ultima_pergunta?: "loja" | "cnpj" | "faturamento" | "horario" | "cnpj_numero";
+  ultima_pergunta?: "loja" | "cnpj" | "faturamento" | "horario" | "nome" | "cnpj_numero";
   /** Horários oferecidos (ISO), na ordem em que apareceram para o lead. */
   slots_oferecidos?: string[];
   /** Horário que o lead escolheu, esperando o CNPJ para confirmar (ISO). */
   horario_escolhido?: string;
+  /** Quando a IA perguntou o nome para o agendamento (pergunta uma vez; sem resposta, marca assim mesmo). */
+  nome_pedido_em?: string;
+  /** Já insistiu uma vez no nome. */
+  nome_insistiu?: boolean;
+  /** O nome do perfil do WhatsApp não é nome de pessoa (frase, loja, apelido solto): não chamar o lead por ele. */
+  perfil_nao_e_nome?: boolean;
   /** Quando a IA pediu o número do CNPJ (pede uma vez; sem resposta, a consultoria é confirmada assim mesmo). */
   cnpj_pedido_em?: string;
   /** Já insistiu uma vez (número errado ou dúvida): na próxima, confirma sem ele. */

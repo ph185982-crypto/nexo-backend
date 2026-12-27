@@ -399,9 +399,14 @@ test("turnos da IA: abertura → 1ª tentativa; resposta → Qualificação; sem
     const sess = (await o.prisma.whatsappConversation.findFirst({ where: { leadId: morno.l.id }, select: { id: true } }))!;
     const { loadSdrSession } = await import("@/lib/ai/sdr/session");
     assert.equal((await loadSdrSession(sess.id))?.icp, "MORNO");
-    assert.equal((await morno.diz("o primeiro")).kanbanColumn.name, "Ligação marcada");
+    // O perfil não é nome de pessoa: a IA pergunta o nome antes de agendar.
+    assert.equal((await morno.diz("o primeiro")).kanbanColumn.name, "Em qualificação");
+    const pergunta = await o.prisma.whatsappMessage.findFirst({ where: { role: "ASSISTANT", conversation: { leadId: morno.l.id } }, orderBy: { sentAt: "desc" } });
+    assert.match(pergunta!.content, /Me diz seu nome/);
+    assert.equal((await morno.diz("Joana")).kanbanColumn.name, "Ligação marcada");
     const aviso = await o.prisma.ownerNotification.findFirst({ where: { leadId: morno.l.id }, orderBy: { createdAt: "desc" } });
     assert.match(aviso!.body, /^📅 \*CONSULTORIA MARCADA\*/);
+    assert.match(aviso!.body, /👤 \*Joana\*/);
     assert.match(aviso!.body, /Loja\/estoque: loja física[\s\S]*\*CNPJ:\* não tem/);
 
     const fora = await conversa();
