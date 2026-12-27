@@ -52,6 +52,8 @@ export interface SDRSession {
   slots_oferecidos?: string[];
   /** Quantas vezes já lembrou os horários porque o lead falou de outra coisa (cada vez com outro texto; depois para de insistir). */
   horario_lembrado?: number;
+  /** Perguntou se a consultoria pode ser presencial e ficou sem resposta: o próximo follow-up explica que é por vídeo. */
+  explicar_video?: boolean;
   /** Horário que o lead escolheu, esperando o CNPJ para confirmar (ISO). */
   horario_escolhido?: string;
   /** Quando a IA perguntou o nome para o agendamento (pergunta uma vez; sem resposta, marca assim mesmo). */

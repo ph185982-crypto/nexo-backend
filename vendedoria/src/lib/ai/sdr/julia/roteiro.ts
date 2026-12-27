@@ -164,6 +164,10 @@ export function textosRetomarHorarios(horario1: string, horario2: string | null,
 /** Quer a consultoria presencial: é por vídeo. */
 export const TEXTO_PRESENCIAL = "A consultoria é por vídeo, então você faz daí mesmo, pelo celular, sem precisar se deslocar 🙂";
 
+export function textoPresencialComHorarios(horario1: string, horario2: string | null): string {
+  return `Sobre ser presencial: ${TEXTO_PRESENCIAL.charAt(0).toLowerCase()}${TEXTO_PRESENCIAL.slice(1)}\n${opcoes(horario1, horario2)}`;
+}
+
 /** Outro jeito de fazer a mesma pergunta, para quando a IA já usou o texto do roteiro e o lead não respondeu. */
 export const REFORMULADAS: Partial<Record<string, string>> = {
   loja: "Pra eu entender o seu caso: hoje você tem loja ou estoque, ou ainda está começando?",

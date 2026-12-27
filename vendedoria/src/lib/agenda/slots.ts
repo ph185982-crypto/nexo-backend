@@ -155,8 +155,8 @@ export function horaBRT(d: Date): string {
 
 // ── Consultoria gratuita com o Pedro (roteiro de 09/12/2026) ────────────────────────────────────────────────────
 // Videochamada de 45 min (Google Meet). Seg a sex às 12h, 13h e 17h; sábado das 9h às 14h (início até 13h).
-// A IA oferece SEMPRE 2 horários: o 1º é o livre mais próximo; o 2º é o próximo livre em OUTRO dia e em OUTRO período
-// (almoço × fim de tarde × sábado), ex.: quinta de manhã → "hoje às 13h ou amanhã às 17h". Trocar por env:
+// A IA oferece SEMPRE 2 horários: o 1º é o livre mais próximo; o 2º é no PRÓXIMO DIA com horário livre (pedido do dono em
+// 27/12/2026: data longe esfria o lead), de preferência em outro período desse mesmo dia. Ex.: quinta de manhã → "hoje às 13h ou amanhã às 17h". Trocar por env:
 // CONSULTORIA_HORARIOS_SEMANA="12,13,17" e CONSULTORIA_HORARIOS_SABADO="9,10,11,12,13".
 export const DURACAO_CONSULTORIA_MIN = 45;
 const ANTECEDENCIA_CONSULTORIA_MIN = 30; // quinta 12h20 ainda pega as 13h (exemplo do dono)
@@ -221,17 +221,21 @@ export function horariosLivresConsultoria(opts: { agora?: Date; ocupados?: Inter
 const mesmoDia = (a: Date, b: Date) => { const x = partesBRT(a), y = partesBRT(b); return x.ano === y.ano && x.mes === y.mes && x.dia === y.dia; };
 
 /**
- * Os 2 horários que a IA oferece: o mais próximo e o próximo em outro dia e outro período (se não houver, outro dia;
- * se não houver, o seguinte). `excluir` tira horários (ex.: o horário atual, numa remarcação).
+ * Os 2 horários que a IA oferece: o mais próximo e um no próximo dia que tiver horário livre. O período diferente (tarde
+ * se o 1º é de manhã, e vice-versa) só desempata DENTRO desse dia: nunca empurra a data para mais longe. `excluir` tira horários (ex.: o horário atual, numa remarcação).
  */
 export function gerarSlotsConsultoria(opts: { agora?: Date; ocupados?: Intervalo[]; excluir?: string[]; horarios?: { semana: number[]; sabado: number[] } } = {}): Slot[] {
   const livres = horariosLivresConsultoria(opts).filter((s) => !(opts.excluir ?? []).includes(s.iso));
   const [primeiro] = livres;
   if (!primeiro) return [];
   const resto = livres.slice(1);
+  const outroDia = resto.find((s) => !mesmoDia(s.inicio, primeiro.inicio));
+  const doDia = outroDia ? resto.filter((s) => mesmoDia(s.inicio, outroDia.inicio)) : [];
+  const deManha = (s: Slot) => partesBRT(s.inicio).hora < 12;
   const segundo =
-    resto.find((s) => !mesmoDia(s.inicio, primeiro.inicio) && periodoConsultoria(s.inicio) !== periodoConsultoria(primeiro.inicio)) ??
-    resto.find((s) => !mesmoDia(s.inicio, primeiro.inicio)) ??
+    doDia.find((s) => periodoConsultoria(s.inicio) !== periodoConsultoria(primeiro.inicio)) ??
+    doDia.find((s) => deManha(s) !== deManha(primeiro)) ??
+    outroDia ??
     resto[0];
   return segundo ? [primeiro, segundo] : [primeiro];
 }

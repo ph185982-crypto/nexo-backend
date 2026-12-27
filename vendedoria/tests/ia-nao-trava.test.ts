@@ -3,10 +3,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { SDR_EMPTY_SESSION, type SDRSession } from "@/lib/ai/sdr/types";
-import { lerLojaEstoque, limparMensagensDoModelo, turnoAbertura, turnoJulia } from "@/lib/ai/sdr/julia/motor";
+import { lerLojaEstoque, limparMensagensDoModelo, planoFollowup, turnoAbertura, turnoJulia } from "@/lib/ai/sdr/julia/motor";
 import { lerFaixa } from "@/lib/ai/sdr/julia/icp";
 import { parseFaturamentoMensal } from "@/lib/ai/sdr/qualificacao";
-import { deBRT, type Slot } from "@/lib/agenda/slots";
+import { deBRT, gerarSlotsConsultoria, type Slot } from "@/lib/agenda/slots";
 
 const AGORA = deBRT(2026, 12, 27, 9, 0);
 const slot = (d: number, h: number): Slot => ({ iso: deBRT(2026, 12, d, h, 0).toISOString(), label: `dia ${d} às ${h}h` }) as Slot;
@@ -48,4 +48,22 @@ test("resposta de uma palavra à pergunta da loja vale; ano não é dinheiro; pe
   assert.equal(parseFaturamentoMensal("até 2020 reais"), 2020);
   assert.equal(lerFaixa("até 20 mil"), 1); assert.equal(lerFaixa("até 20mil"), 1); assert.equal(lerFaixa("uns 20 a 50"), 2);
   assert.deepEqual(limparMensagensDoModelo([{ text: "1) até 20 mil" }, { text: "Legal!" }]), ["Legal!"]);
+});
+
+test("os 2 horários ficam em dias seguidos: a tarde cheia de terça e quarta não empurra a oferta para quinta (27/12)", () => {
+  const ocupa = (d: number, h: number) => { const i = deBRT(2026, 12, d, h).getTime(); return { start: i, end: i + 45 * 60_000 }; };
+  const oferta = (ocupados: Array<{ start: number; end: number }>, agora = AGORA) => gerarSlotsConsultoria({ agora, ocupados }).map((s) => s.label);
+  const cheias = [15, 16, 17].flatMap((h) => [ocupa(29, h), ocupa(30, h)]);
+  assert.deepEqual(oferta([9, 10].map((h) => ocupa(28, h)).concat(cheias)), ["amanhã (segunda, 28/12) às 11h", "terça (29/12) às 13h"]);
+  assert.deepEqual(oferta([9, 10, 11, 13].map((h) => ocupa(28, h)).concat(cheias)), ["amanhã (segunda, 28/12) às 14h", "terça (29/12) às 9h"]);
+  assert.deepEqual(oferta([]), ["amanhã (segunda, 28/12) às 9h", "terça (29/12) às 15h"]);
+  // terça lotada: aí sim o próximo dia livre
+  assert.deepEqual(oferta([9, 10, 11, 13, 14, 15, 16, 17].map((h) => ocupa(29, h)))[1], "quarta (30/12) às 15h");
+});
+
+test("devolvido à IA depois de perguntar se podia ser presencial: o follow-up explica o vídeo e oferece os horários, uma vez", () => {
+  const s: SDRSession = { ...SDR_EMPTY_SESSION, mode: "SDR", loja_fisica: "sim", tem_loja_fisica: true, cnpj: "tem", faixa_faturamento: 3, faturamento_perguntado: true, status: "qualificado", etapa: "qualificacao", explicar_video: true };
+  const p = planoFollowup(s, 1, SLOTS);
+  assert.equal(p.texto, "Sobre ser presencial: a consultoria é por vídeo, então você faz daí mesmo, pelo celular, sem precisar se deslocar 🙂\nTenho dia 28 às 11h ou dia 31 às 15h. Qual fica melhor pra você?");
+  assert.equal(p.sessao.explicar_video, undefined); assert.equal(p.sessao.ultima_pergunta, "horario");
 });
