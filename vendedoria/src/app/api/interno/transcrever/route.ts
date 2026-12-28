@@ -21,7 +21,7 @@ export async function POST(req: Request) {
   }
 }
 
-/** Autoteste com um áudio público de exemplo: só fora de produção. */
+/** Autoteste com um áudio público de exemplo (tempo, texto e memória): só fora de produção. */
 export async function GET() {
   if (process.env.VERCEL_ENV === "production") return NextResponse.json({ erro: "não encontrado" }, { status: 404 });
   const t = Date.now();
