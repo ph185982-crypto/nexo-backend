@@ -222,15 +222,16 @@ const mesmoDia = (a: Date, b: Date) => { const x = partesBRT(a), y = partesBRT(b
 
 /**
  * Os 2 horários que a IA oferece: o mais próximo e um no próximo dia que tiver horário livre. O período diferente (tarde
- * se o 1º é de manhã, e vice-versa) só desempata DENTRO desse dia: nunca empurra a data para mais longe. `excluir` tira horários (ex.: o horário atual, numa remarcação); `apos`: o lead só pode a partir dessa data.
+ * se o 1º é de manhã, e vice-versa) só desempata DENTRO desse dia: nunca empurra a data para mais longe. `excluir` tira horários (ex.: o horário atual, numa remarcação); `apos`: o lead só pode a partir dessa data;
+ * `serve`: filtro da preferência dele; `mesmoDia`: ele escolheu o dia, então os 2 horários são desse dia.
  */
-export function gerarSlotsConsultoria(opts: { agora?: Date; ocupados?: Intervalo[]; excluir?: string[]; apos?: Date | null; horarios?: { semana: number[]; sabado: number[] } } = {}): Slot[] {
+export function gerarSlotsConsultoria(opts: { agora?: Date; ocupados?: Intervalo[]; excluir?: string[]; apos?: Date | null; serve?: (iso: string) => boolean; mesmoDia?: boolean; horarios?: { semana: number[]; sabado: number[] } } = {}): Slot[] {
   const espera = opts.apos ? Math.max(0, Math.ceil((opts.apos.getTime() - (opts.agora ?? new Date()).getTime()) / 86_400_000)) : 0;
-  const livres = horariosLivresConsultoria({ ...opts, dias: 14 + espera }).filter((s) => !(opts.excluir ?? []).includes(s.iso) && (!opts.apos || s.inicio >= opts.apos));
+  const livres = horariosLivresConsultoria({ ...opts, dias: 14 + espera }).filter((s) => !(opts.excluir ?? []).includes(s.iso) && (!opts.apos || s.inicio >= opts.apos) && (!opts.serve || opts.serve(s.iso)));
   const [primeiro] = livres;
   if (!primeiro) return [];
   const resto = livres.slice(1);
-  const outroDia = resto.find((s) => !mesmoDia(s.inicio, primeiro.inicio));
+  const outroDia = opts.mesmoDia ? resto.find((s) => mesmoDia(s.inicio, primeiro.inicio)) : resto.find((s) => !mesmoDia(s.inicio, primeiro.inicio));
   const doDia = outroDia ? resto.filter((s) => mesmoDia(s.inicio, outroDia.inicio)) : [];
   const deManha = (s: Slot) => partesBRT(s.inicio).hora < 12;
   const segundo =

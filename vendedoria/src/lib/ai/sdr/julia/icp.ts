@@ -69,7 +69,7 @@ export function lojaOuEstoque(s: Pick<SDRSession, "loja_fisica" | "tem_loja_fisi
 export function cnpjAtivo(s: Pick<SDRSession, "cnpj">): boolean | null {
   const t = limpa(s.cnpj ?? "");
   if (!t) return null;
-  if (/(nao tem|nao tenho|sem cnpj|^nao\b|ainda nao|vou abrir|vai regularizar|em abertura|nao possui)/.test(t)) return false;
+  if (/(nao tem|nao tenho|sem cnpj|^nao\b|ainda nao|vou abrir|vai regularizar|em abertura|nao possui|em andamento|\b(re)?(organiz|regulariz|abrindo|resolvendo)|baixad|inativ|suspens|inapt)/.test(t)) return false;
   if (/^(tem|tenho|sim|ativo|mei|ltda|eireli|slu|me\b|epp)/.test(t) || t.replace(/\D/g, "").length === 14) return true;
   return null;
 }

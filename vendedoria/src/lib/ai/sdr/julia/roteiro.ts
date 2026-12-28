@@ -169,8 +169,8 @@ export function textosQualificado(nome: string | null, horario1: string, horario
 }
 
 /** Lead pediu para trocar o horário (antes ou depois da passagem): os 2 próximos livres. */
-export function textosNovosHorarios(horario1: string, horario2: string | null): string[] {
-  return [`Sem problema! ${opcoes(horario1, horario2, "Qual fica melhor?")}`];
+export function textosNovosHorarios(horario1: string, horario2: string | null, semVaga = false): string[] {
+  return [`${semVaga ? "Nesse dia e horário eu não tenho vaga." : "Sem problema!"} ${opcoes(horario1, horario2, "Qual fica melhor?")}`];
 }
 /** O lead falou de outra coisa em vez de escolher: lembra as opções, com outro texto a cada vez, sempre com uma pergunta (dono, 28/12). */
 export function textosRetomarHorarios(horario1: string, horario2: string | null, vez = 0): string[] {
@@ -179,6 +179,11 @@ export function textosRetomarHorarios(horario1: string, horario2: string | null,
   const mais = [...REFORMULADAS.horario!, ...(horario2 ? [`${horario1.charAt(0).toUpperCase()}${horario1.slice(1)} ou ${horario2}: qual dos dois eu deixo reservado pra você?`] : [])];
   return [mais[(vez - 2) % mais.length]];
 }
+/** Prefere marcar depois: não insiste no horário. Na 1ª vez pergunta para quando; na 2ª, aceita e espera. */
+export const TEXTOS_ADIAR = [
+  "Tranquilo, sem problema. Pra qual semana fica melhor pra você?",
+  "Combinado! Quando decidir, me manda aqui o dia que fica bom e eu marco com o Pedro.",
+];
 /** Quer a consultoria presencial: é por vídeo. */
 export const TEXTO_PRESENCIAL = "A consultoria é por vídeo, então você faz daí mesmo, pelo celular, sem precisar se deslocar 🙂";
 
@@ -187,9 +192,10 @@ export function textoPresencialComHorarios(horario1: string, horario2: string | 
 }
 
 /** Outro jeito de fazer a mesma pergunta, para quando a IA já usou o texto do roteiro e o lead não respondeu. */
+/** (Perguntas de sim ou não: "tem estoque ou compra depois?" deixava o "não" sem sentido, 28/12.) */
 export const REFORMULADAS: Partial<Record<string, string[]>> = {
-  loja: ["Pra eu entender o seu caso: hoje você tem loja ou estoque, ou ainda está começando?", "Os produtos ficam com você, em loja ou estoque, ou você compra só depois que vende?"],
-  cnpj: ["Só pra eu seguir: a empresa já tem CNPJ? Pode responder só sim ou não.", "Você já tem CNPJ aberto ou ainda vai abrir?", "E o CNPJ, já tem? Com isso eu já te mostro os horários da consultoria."],
+  loja: ["Pra eu entender o seu caso: hoje você já tem uma loja ou estoque montado?", "Os produtos já ficam em estoque aí com você?"],
+  cnpj: ["Só pra eu seguir: a empresa já tem CNPJ? Pode responder só sim ou não.", "Hoje você já tem um CNPJ aberto?", "E o CNPJ, já tem? Com isso eu já te mostro os horários da consultoria."],
   faturamento: ["Pode ser uma ideia do valor: quanto a loja vende por mês hoje, mais ou menos?"],
   horario: ["Qual dia e período ficam melhores pra você? Eu já deixo a consultoria com o Pedro marcada.", "O que falta pra gente marcar? Se ficou alguma dúvida, me conta que eu te explico.", "Vamos deixar a sua consultoria marcada? Me fala um dia bom pra você."],
 };

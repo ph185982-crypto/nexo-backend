@@ -54,6 +54,14 @@ export interface SDRSession {
   /** A pergunta de faturamento já foi feita (para não insistir). */
   faturamento_perguntado?: boolean;
   /** Última pergunta do roteiro feita pela Júlia (para ler a resposta curta: "sim", "2"…). */
+  /** Ids das últimas mensagens do lead que algum turno já leu (julia/rajada.ts). */
+  lidas?: string[];
+  /** Quando o lead pode ou não pode fazer a consultoria, nas palavras dele (julia/preferencia.ts). */
+  preferencia_agenda?: import("./julia/preferencia").PreferenciaAgenda;
+  /** Quantas vezes seguidas ele disse que prefere marcar depois. */
+  adiou?: number;
+  /** Quantas vezes seguidas a pergunta atual do roteiro já foi feita (cada vez com outro texto). */
+  pergunta_repetida?: number;
   ultima_pergunta?: "loja" | "cnpj" | "faturamento" | "horario" | "nome" | "cnpj_numero";
   /** Horários oferecidos (ISO), na ordem em que apareceram para o lead. */
   slots_oferecidos?: string[];

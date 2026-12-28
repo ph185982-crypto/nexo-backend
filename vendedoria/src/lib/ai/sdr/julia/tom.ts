@@ -50,14 +50,22 @@ export function lerDisponivelApos(mensagem: string, agora: Date): Date | null {
     d = deBRT(ano, mes, n + (/depois|apos/.test(dia[0]) ? 1 : 0), 0);
   } else if (/\b(semana que vem|proxima semana|outra semana)\b/.test(t)) {
     d = deBRT(h.ano, h.mes, h.dia + ((8 - h.diaSemana) % 7 || 7), 0);
-  } else if (/\b(ano que vem|proximo ano|depois do ano novo|depois das festas|passar (o ano novo|as festas))\b/.test(t)) {
+  } else if (/\b(ano que vem|proximo ano|depois do ano novo|depois das festas|passar? (o ano novo|(as |essas? |estas? )?festas?)|(em|la pra|so em|para|pra) janeiro)\b/.test(t)) {
     d = deBRT(h.ano + (h.mes === 12 ? 1 : 0), 1, 2, 0);
   } else if (/\b(mes que vem|proximo mes)\b/.test(t)) d = deBRT(h.ano, h.mes + 1, 1, 0);
+  else {
+    // "em fevereiro", "até o final de janeiro" (28/12: a IA ofereceu amanhã quatro vezes a quem só podia em fevereiro)
+    const m = t.match(new RegExp(`\\b(?:(em|la pra|la para|pra|para|no mes de|(?:comeco|inicio) de|a partir de)|(?:ate|depois)(?: do| de| o)?(?: final| fim)?(?: do mes)? de) (${MESES.join("|")})\\b`));
+    if (m) {
+      const mes = MESES.indexOf(m[2]) + 1 + (m[1] ? 0 : 1);
+      if (!m[1] || mes !== h.mes) d = deBRT(h.ano + (mes < h.mes || (mes === h.mes && !m[1]) ? 1 : 0), mes, 1, 0);
+    }
+  }
   if (!d || d <= agora || d.getTime() > agora.getTime() + MAX_DIAS * 86_400_000) return null;
   return d;
 }
 
-const FALOU_DE_HORARIO = /\bas \d{1,2}h|horario|dia e (o )?periodo|reservado/;
+const FALOU_DE_HORARIO = /\bas \d{1,2}h|horario|dia e (o )?periodo|reservado|confirmar e ja passar|fazer o agendamento|qual dia/;
 /** A restrição de data que ainda vale na conversa: só o que o lead disse em resposta a uma oferta de horário; "hoje/amanhã" depois disso cancela. */
 export function disponivelAposNaConversa(msgs: Array<{ role: string; content: string; sentAt: Date }>): Date | null {
   let apos: Date | null = null, sobreHorario = false;

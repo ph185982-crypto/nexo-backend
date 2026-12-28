@@ -5,7 +5,7 @@ import { rotuloSlot, type Slot } from "@/lib/agenda/slots";
 import type { SDRSession, SDRLLMResponse } from "../types";
 import { pareceNomeDePessoa } from "../handoff-gate";
 import {
-  ABERTURAS, PERGUNTA_CNPJ, PERGUNTA_FATURAMENTO, PERGUNTA_LOJA, PROIBIDO, FATURAMENTO_FUTURO, TEXTO_FATURAMENTO_DE_NOVO, TEXTO_TROCA_SEM_HORARIO, textoPresencaConfirmada,
+  ABERTURAS, PERGUNTA_CNPJ, PERGUNTA_FATURAMENTO, PERGUNTA_LOJA, PROIBIDO, REFORMULADAS, TEXTOS_ADIAR, FATURAMENTO_FUTURO, TEXTO_FATURAMENTO_DE_NOVO, TEXTO_TROCA_SEM_HORARIO, textoPresencaConfirmada,
   TEXTO_FOLLOWUP_2, TEXTO_PRESENCIAL, textoPresencialComHorarios, TEXTO_RECEBI_FOTO, TEXTO_RESPOSTA_AUTOMATICA,
   TEXTO_CNPJ_DEPOIS, TEXTO_CNPJ_INVALIDO, TEXTO_CNPJ_LEMBRETE, TEXTO_CNPJ_PORQUE, TEXTO_NOME_LEMBRETE, TEXTO_NOME_PORQUE, textoNomeRecebido, textoPedirCnpj, textoPedirNome,
   PRECO_INICIAL, perguntouPorcentagem, perguntouPreco, TEXTO_SEM_PORCENTAGEM, TEXTOS_PRECO, sem, textoFollowup1, textoFollowup1Pergunta, textoFollowup1Qualificado, textosConfirmacao, textosNovosHorarios, textosRetomarHorarios, textosQualificado,
@@ -13,11 +13,12 @@ import {
 } from "./roteiro";
 import { classificar, cnpjAtivo, lerFaixa, lojaOuEstoque, proximaPergunta, simOuNao, type Icp, type Pergunta } from "./icp";
 import { lerNumeroCnpj } from "./cnpj-lead";
+import { querAdiar } from "./preferencia";
 import { lerNome, lerProduto, ehMidia, ehRespostaAutomatica, escolherSlot, extrairEmail, lerConfirmacao, pediuTrocarHorario } from "./sinais";
 
 export type AcaoTurno =
   | "abertura" | "perguntar" | "oferecer_horarios" | "pedir_nome" | "pedir_cnpj" | "marcar_ligacao"
-  | "silencio" | "auto_resposta_pausa" | "auto_resposta_parar";
+  | "aguardar" | "silencio" | "auto_resposta_pausa" | "auto_resposta_parar";
 
 export interface SaidaTurno {
   acao: AcaoTurno;
@@ -48,13 +49,13 @@ export function perguntaDoTexto(t: string): Pergunta | "horario" | null {
   if (!x.includes("?") && !/1\) ate 20 mil/.test(x)) return null;
   if (/cnpj/.test(x)) return "cnpj";
   if (/fatura/.test(x)) return "faturamento";
-  if (/loja fisica|estoque proprio|fabrica|atacado|algum dos dois/.test(x)) return "loja";
+  if (/loja fisica|estoque proprio|fabrica|atacado|algum dos dois|loja ou estoque|em estoque|tem (uma )?loja/.test(x)) return "loja";
   if (/te ligar|horario|qual fica melhor|fica bom pra voce/.test(x)) return "horario";
   return null;
 }
 
-const LOJA_SIM = /(tenho|temos|tem|possuo|minha|nossa)\s+(uma\s+)?(loja|fabrica|confeccao|atacado|distribuidora|estoque|ponto)|loja fisica|loja de rua|fabrica propria|estoque proprio|sou (fabricante|atacadista)|produzo|fabrico|confecciono/;
-const LOJA_NAO = /(nao tenho|nao temos|sem) (loja|estoque|fabrica)|so (online|pela internet|no instagram|no insta)|vendo so online|afiliad|dropship|revendo sem estoque|ainda e (uma )?ideia|so a ideia|ainda nao (tenho|comecei)|nenhum dos dois|nao tenho nenhum/;
+const LOJA_SIM = /(tenho|temos|tem|possuo|minha|nossa)\s+((uma|um|a|o|so|apenas|somente|pouco|ja)\s+)*(loja(?! (online|virtual|n[ao] (insta|shopee|mercado|internet|tik)))|fabrica|confeccao|atacado|distribuidora|estoque|ponto)|loja fisica|loja de rua|fabrica propria|estoque proprio|sou (fabricante|atacadista)|produzo|fabrico|confecciono/;
+const LOJA_NAO = /(nao tenho|nao temos|nao tem|sem) (loja|estoque|fabrica)|so (online|pela internet|no instagram|no insta)|vendo so online|afiliad|dropship|revendo sem estoque|ainda e (uma )?ideia|so a ideia|ainda nao (tenho|comecei)|nenhum dos dois|nao tenho nenhum/;
 
 /** Resposta de uma palavra à pergunta da loja: "Loja", "Física", "Fabricante". */
 const LOJA_CURTA = /^((e |so |somente |uma |a )*)(loja( propria| de \w+)?|fisica|fabric\w+|confeccao|atacad\w+|distribuidora|estoque)[\s.!]*$/;
@@ -81,12 +82,19 @@ export function lerLojaEstoque(mensagem: string, perguntaAnterior?: string | nul
   return null;
 }
 
+const CNPJ_PARADO = /\b(re)?(organizando|regularizando|regularizar)\b|\b(resolvendo|reativando|reativar|abrindo|tirando|dando entrada|em andamento|em abertura|baixad[oa]|dei baixa|inativ[oa]|suspens[oa]|inapt[oa]|cancelad[oa]|irregular|encerrad[oa]|nao (esta|ta) ativo)\b/;
+
 export function lerCnpj(mensagem: string, perguntaAnterior?: string | null): boolean | null {
-  const t = sem(mensagem);
-  if (/(nao tenho|nao temos|sem|ainda nao tenho|nao possuo) cnpj|cnpj (ainda )?nao|vou abrir (o )?cnpj/.test(t)) return false;
-  if (/(tenho|temos|tem|possuo) cnpj|cnpj (ativo|sim)|\bmei\b|\bltda\b|\beireli\b/.test(t) || mensagem.replace(/\D/g, "").length === 14) return true;
-  if (perguntaAnterior === "cnpj") return simOuNao(mensagem);
-  return null;
+  const t = sem(mensagem).replace(/\bc[pn]{1,2}j\b/g, "cnpj"); // o áudio às vezes sai "CPJ"
+  const falaDoCnpj = perguntaAnterior === "cnpj" || /cnpj/.test(t);
+  if (/(nao tenho|nao temos|nao tem|sem|ainda nao tenho|nao possuo) (o )?cnpj|cnpj (ainda )?nao\b(?! (e|na)\b)/.test(t)) return false;
+  // "estou reorganizando meu CNPJ", "está baixado", "em andamento": respondeu, e hoje não está ativo (28/12: a IA perguntou de novo)
+  if (falaDoCnpj && CNPJ_PARADO.test(t) && !leadFezPergunta(mensagem)) return false;
+  if (falaDoCnpj && /\b(esta|ta|meu e|tenho|tem)( \w+)? ativo\b/.test(t) && !/nao (esta|ta) ativo/.test(t)) return true;
+  if (/cnpj (eu )?(ja )?(tenho|temos)\b/.test(t)) return true;
+  if (/(tenho|temos|tem|possuo) (um |meu |o )?cnpj|cnpj (ativo|sim)|\bmei\b|\bltda\b|\beireli\b/.test(t) || mensagem.replace(/\D/g, "").length === 14) return true;
+  if (/\bvou (abrir|criar|fazer|tirar) (o |um |meu )?cnpj/.test(t)) return false;
+  return perguntaAnterior === "cnpj" ? simOuNao(mensagem) : null;
 }
 
 /** Vai mandar o CNPJ já já ("vou pegar aqui", "um minuto") ou só concordou ("ok", "claro"): espera, não confirma sem ele. */
@@ -197,6 +205,12 @@ export function limparMensagensDoModelo(msgs: Array<{ text: string }> | undefine
     .slice(0, 3);
 }
 
+/** O convite da consultoria é do código: o modelo escrevendo junto fazia o lead receber o mesmo texto duas vezes. */
+const CONVITE = /45 minutos|3 a[cç][oõ]es|consultoria gratuita|pelo que voc[eê] me contou/i;
+
+/** Tira as frases de pergunta e deixa o resto do texto. */
+const semPergunta = (t: string) => (t.includes("?") ? (t.match(/[^.!?\n]+[.!?]*(?:\s*\p{Emoji_Presentation})?/gu) ?? []).filter((f) => !f.includes("?")).join("").trim() : t);
+
 const PERGUNTOU = /\?|^(quanto|como|qual|quais|quem|onde|quando|por ?que|voces|vc|você|e se|tem como|da pra|dá pra)\b/i;
 export function leadFezPergunta(mensagem: string): boolean {
   return PERGUNTOU.test(mensagem.trim()) || perguntouPreco(mensagem);
@@ -214,8 +228,10 @@ export function turnoJulia(e: {
   slotsLivres: Slot[];
   agora?: Date;
   nomePerfil?: string | null;
-  /** O lead acabou de dizer a partir de quando pode (os horários livres já vêm depois dessa data). */
+  /** O lead acabou de dizer quando pode ou não pode (os horários livres já vêm de acordo). */
   mudouData?: boolean;
+  /** O dia ou período que ele pediu não tem vaga: os horários são os mais próximos. */
+  semVaga?: boolean;
 }): SaidaTurno {
   const agora = e.agora ?? new Date();
   const s: SDRSession = { ...e.sessao };
@@ -243,11 +259,17 @@ export function turnoJulia(e: {
 
   // 2) Loja/estoque e CNPJ: o código lê primeiro; o modelo só completa quando o código não soube.
   const loja = lerLojaEstoque(e.mensagem, perguntaAnterior);
-  if (loja) { s.loja_fisica = loja.valor ? "sim" : "nao"; s.tem_loja_fisica = loja.valor; if (loja.tipo && !s.tipo_estoque) s.tipo_estoque = loja.tipo; }
+  // "não" solto não apaga o que ele já disse ("confecciono"); só um "não tenho loja" com todas as letras
+  const soNao = loja?.valor === false && s.loja_fisica === "sim" && !LOJA_NAO.test(sem(e.mensagem));
+  if (soNao) { /* fica como estava */ }
+  else if (loja) { s.loja_fisica = loja.valor ? "sim" : "nao"; s.tem_loja_fisica = loja.valor; if (loja.tipo && !s.tipo_estoque) s.tipo_estoque = loja.tipo; }
   else if (lojaOuEstoque(s) === null && (up.loja_fisica === "sim" || up.loja_fisica === "nao")) { s.loja_fisica = up.loja_fisica; s.tem_loja_fisica = up.loja_fisica === "sim"; }
   const cnpj = lerCnpj(e.mensagem, perguntaAnterior);
   if (cnpj !== null) s.cnpj = cnpj ? "tem" : "nao tem";
-  else if (cnpjAtivo(s) === null && typeof up.cnpj === "string" && up.cnpj.trim()) s.cnpj = up.cnpj.trim();
+  else if (cnpjAtivo(s) === null && typeof up.cnpj === "string" && up.cnpj.trim()) {
+    s.cnpj = up.cnpj.trim();
+    if (cnpjAtivo(s) === null && perguntaAnterior === "cnpj" && !leadFezPergunta(e.mensagem)) s.cnpj = "nao tem"; // respondeu, mas não confirmou que está ativo
+  }
 
   const numero = lerNumeroCnpj(e.mensagem);
   if (numero && numero !== "invalido" && !s.cnpj_numero) { s.cnpj_numero = numero; s.cnpj = "tem"; }
@@ -285,11 +307,20 @@ export function turnoJulia(e: {
   // Loja e CNPJ respondidos (sim ou não): o roteiro é o mesmo para todos — faturamento e depois os horários. O perfil
   // não encerra a conversa (regra do dono, 26/12); só quem bate o ICP ganha a marca de qualificado.
   if (lojaOuEstoque(s) !== null && cnpjAtivo(s) !== null) {
-    if ((perguntaAnterior === "cnpj_numero" || perguntaAnterior === "nome") && s.horario_escolhido) {
+    const naAgenda = perguntaAnterior === "horario" || perguntaAnterior === "cnpj_numero" || perguntaAnterior === "nome";
+    // Prefere marcar depois: nunca confirma por cima nem insiste no horário (28/12). Disse a data? Oferece depois dela.
+    const adia = naAgenda && querAdiar(e.mensagem, agora, perguntaAnterior === "horario") && !escolherSlot(e.mensagem, s.slots_oferecidos ?? [], agora);
+    if (adia && (!e.mudouData || s.adiou)) {
+      const vez = s.adiou ?? 0;
+      const texto = TEXTOS_ADIAR[vez];
+      return { acao: "aguardar", mensagens: [...respostaAPergunta.filter((t) => !t.includes("?")).slice(0, 1), ...(texto ? [texto] : [])], sessao: { ...s, horario_escolhido: undefined, adiou: vez + 1, ultima_pergunta: "horario" }, icp };
+    }
+    if (naAgenda) s.adiou = adia ? 1 : undefined;
+    if ((perguntaAnterior === "cnpj_numero" || perguntaAnterior === "nome") && s.horario_escolhido && !e.mudouData) {
       const t = perguntaAnterior === "nome" ? turnoNome(s, e.mensagem, icp, respostaAPergunta, e.nomePerfil, agora) : turnoCnpj(s, e.mensagem, icp, respostaAPergunta, agora);
       if (t) return t;
-      s.horario_escolhido = undefined; // quer outro horário: oferece de novo (o CNPJ não é pedido outra vez)
     }
+    s.horario_escolhido = undefined; // quer outro horário: oferece de novo (o CNPJ não é pedido outra vez)
     const oferecidos = s.slots_oferecidos ?? [];
     let escolhido = e.mudouData ? null : escolherSlot(e.mensagem, oferecidos, agora);
     if (!e.mudouData && !escolhido && up.horario_escolhido && oferecidos.includes(up.horario_escolhido)) escolhido = up.horario_escolhido;
@@ -310,11 +341,11 @@ export function turnoJulia(e: {
     // Já ofereceu e o lead falou de outra coisa: responde e lembra os horários com outro texto; na 4ª vez, só responde.
     const vez = perguntaAnterior === "horario" && !quisTrocar ? s.horario_lembrado ?? 0 : 0;
     s.horario_lembrado = perguntaAnterior === "horario" && !quisTrocar ? vez + 1 : 0;
-    const semConvite = (t: string) => respostaAPergunta.length > 0 || !/45 minutos|3 a[cç][oõ]es|consultoria gratuita/i.test(t);
+    const semConvite = (t: string) => respostaAPergunta.length > 0 || !CONVITE.test(t);
     const msgs = perguntaAnterior === "horario" || jaEscolhera
       ? [...(presencial ? [TEXTO_PRESENCIAL] : (respostaAPergunta.length ? respostaAPergunta : quisTrocar ? [] : reacao).filter((t) => semHorario(t) && semConvite(t))),
-        ...(quisTrocar ? textosNovosHorarios(a.label, b?.label ?? null) : textosRetomarHorarios(a.label, b?.label ?? null, vez))]
-      : [...respostaAPergunta.slice(0, 1), ...textosQualificado(nome, a.label, b?.label ?? null, lojaOuEstoque(s) === true)];
+        ...(quisTrocar ? textosNovosHorarios(a.label, b?.label ?? null, e.semVaga) : textosRetomarHorarios(a.label, b?.label ?? null, vez))]
+      : [...respostaAPergunta.filter((t) => semHorario(t) && !CONVITE.test(t) && !t.includes("?")).slice(0, 1), ...textosQualificado(nome, a.label, b?.label ?? null, lojaOuEstoque(s) === true)];
     return {
       acao: "oferecer_horarios", mensagens: msgs.slice(-3),
       sessao: { ...s, slots_oferecidos: [a.iso, ...(b ? [b.iso] : [])], ultima_pergunta: "horario", ...(icp === "QUALIFICADO" ? { status: "qualificado" as const, qualificado_em: s.qualificado_em ?? agora.toISOString() } : { status: "em_qualificacao" as const }) },
@@ -324,18 +355,23 @@ export function turnoJulia(e: {
 
   // Falta loja ou CNPJ: o modelo reage/responde; a próxima pergunta é a do roteiro (nunca uma já respondida).
   const proxima = proximaPergunta(s) ?? "loja";
+  const vezes = perguntaAnterior === proxima ? s.pergunta_repetida ?? 0 : 0;
   const respondida = (t: string) => {
     const q = perguntaDoTexto(t);
     return (q === "loja" && lojaOuEstoque(s) !== null) || (q === "cnpj" && cnpjAtivo(s) !== null) || (q === "faturamento" && s.faturamento_perguntado);
   };
-  let msgs = doModelo.filter((t) => !respondida(t));
+  // uma pergunta por vez: a de outro assunto sai, o resto da frase fica
+  let msgs = doModelo.map((t) => { const q = perguntaDoTexto(t); return q && q !== proxima ? semPergunta(t) : t; }).filter((t) => t && !respondida(t));
   const temPergunta = msgs.some((t) => perguntaDoTexto(t) === proxima);
   if (!temPergunta) {
     // tira perguntas fora do roteiro e põe a do roteiro no fim
-    msgs = msgs.filter((t) => !t.includes("?") || leadFezPergunta(e.mensagem)).slice(0, 2);
-    msgs.push(PERGUNTA_TEXTO[proxima]);
+    msgs = msgs.map(semPergunta).filter(Boolean).slice(0, 2);
+    // a mesma pergunta de novo: com outras palavras; quem revende ouve direto se tem estoque
+    const outras = REFORMULADAS[proxima] ?? [];
+    const revende = proxima === "loja" && /\brevend|\bcompro\b/.test(sem(e.mensagem));
+    msgs.push(revende ? outras[1] : [PERGUNTA_TEXTO[proxima], ...outras][vezes] ?? PERGUNTA_TEXTO[proxima]);
   }
-  return { acao: "perguntar", mensagens: msgs.slice(-3), sessao: { ...s, ultima_pergunta: proxima, status: "em_qualificacao", etapa: "qualificacao" }, icp };
+  return { acao: "perguntar", mensagens: msgs.slice(-3), sessao: { ...s, ultima_pergunta: proxima, pergunta_repetida: vezes + 1, status: "em_qualificacao", etapa: "qualificacao" }, icp };
 }
 
 /** Pré-turno: resposta automática (não responde e pausa; na 2ª depois da retomada, para). null = segue normal. */

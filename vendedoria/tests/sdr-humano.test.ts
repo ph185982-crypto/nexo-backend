@@ -115,7 +115,7 @@ test("caso Ana (28/10) na regra de 27/12: sem resposta nova, a IA pergunta de ou
     await processSdrResponse(f.conv.id, "https://www.instagram.com/vg_injetados", { id: "a", aiProvider: "OPENAI", aiModel: "gpt-4o" }, msgId);
     const doLead = () => enviados.filter((m) => m.startsWith(f.phone));
     assert.equal(doLead().length, 1, JSON.stringify(doLead()));
-    assert.match(doLead()[0], /hoje você tem loja ou estoque, ou ainda está começando\?/, "outro jeito de perguntar");
+    assert.match(doLead()[0], /hoje você já tem uma loja ou estoque montado\?/, "outro jeito de perguntar");
     const continua = async () => {
       assert.equal((await prisma.whatsappConversation.findUnique({ where: { id: f.conv.id } }))?.humanTakeover, false);
       assert.notEqual((await prisma.lead.findUnique({ where: { id: f.lead.id } }))?.status, "ESCALATED");
@@ -130,7 +130,7 @@ test("caso Ana (28/10) na regra de 27/12: sem resposta nova, a IA pergunta de ou
     };
     // Mais um jeito de perguntar; depois, nunca repete, mas segue na conversa.
     await diz("vg injetados", 2);
-    assert.equal(doLead().length, 2); assert.match(doLead()[1], /Os produtos ficam com você.*\?/, "28/12: ainda tem outro jeito de perguntar");
+    assert.equal(doLead().length, 2); assert.match(doLead()[1], /Os produtos já ficam em estoque aí com você\?/, "28/12: ainda tem outro jeito de perguntar");
     await diz("vg injetados mesmo", 4);
     assert.equal(new Set(doLead()).size, doLead().length, "não repete nada");
     await continua();

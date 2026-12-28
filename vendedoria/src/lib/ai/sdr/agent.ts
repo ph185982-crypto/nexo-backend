@@ -28,6 +28,9 @@ import { REFORMULADAS, TEXTO_OPT_OUT } from "./julia/roteiro";
 import { MENSAGEM_FALHA_SDR } from "./fallback";
 import { deepseekAtivo, deepseekChat } from "@/lib/ai/deepseek";
 import { ehApenasCortesia, TEXTO_REACAO } from "./cortesia";
+import { jaRespondida, marcarLidas, pendentesDoLead, textoDaRajada } from "./julia/rajada";
+import { juntarPreferencia, lerPreferencia, serve } from "./julia/preferencia";
+import { escolherSlot } from "./julia/sinais";
 import { comReacao, escolherReacao } from "./julia/reacao";
 import { disponivelAposNaConversa, dosarEmojis, garantirPergunta, lerDisponivelApos } from "./julia/tom";
 import { type SDRSession, type SDRLLMResponse, SDR_EMPTY_SESSION } from "./types";
@@ -617,6 +620,21 @@ async function runSdrResponse(
   const leadRef = { id: lead.id, phoneNumber: phone, profileName: lead.profileName };
   const sandbox = Boolean(agent.sandboxMode);
 
+  // ── Histórico (cronológico) e tudo o que o lead mandou e ainda não foi lido ──────────────────────────
+  let session: SDRSession = { ...SDR_EMPTY_SESSION, ...(await loadSdrSession(conversationId)), mode: "SDR" };
+  const recentMessages = (await prisma.whatsappMessage.findMany({
+    where: { conversationId }, orderBy: { sentAt: "desc" }, take: 40, select: { id: true, content: true, role: true, sentAt: true },
+  })).reverse();
+  const falhou = recentMessages.filter((m) => m.role === "ASSISTANT").at(-1)?.content === MENSAGEM_FALHA_SDR; // nova tentativa: responde de novo
+  if (!falhou && session.lidas?.includes(incomingMessageId)) {
+    console.log(`[SDR] ${incomingMessageId} já foi lida junto com outra mensagem — nada a responder`);
+    return;
+  }
+  const pendentes = pendentesDoLead(recentMessages, incomingMessageId, session.lidas);
+  if (pendentes.length > 1) userMessage = textoDaRajada(pendentes);
+  const idsPendentes = new Set(pendentes.map((m) => m.id));
+  session = { ...session, lidas: marcarLidas(session.lidas, pendentes) };
+
   // ── Pediu para parar: desculpa em uma frase e encerra (Perdido, motivo opt-out) ──────────────────────
   if (detectDesinteresse(userMessage)) {
     console.log(`[SDR] Desinteresse/opt-out detectado — encerrando conv ${conversationId}`);
@@ -625,23 +643,21 @@ async function runSdrResponse(
       { motivoEncerramento: MOTIVO.OPT_OUT, ator: "AI_AGENT", origem: "IA" });
     await prisma.conversationFollowUp.updateMany({ where: { conversationId, status: "ACTIVE" }, data: { status: "OPT_OUT" } }).catch(() => {});
     await cancelFollowUpJobs(conversationId).catch(() => {});
-    const sess = await loadSdrSession(conversationId);
-    await saveSdrSession(conversationId, { ...SDR_EMPTY_SESSION, ...sess, mode: "SDR", status: "fora" });
+    await saveSdrSession(conversationId, { ...session, status: "fora" });
     await enviarBaloes(conversationId, p, phone, [TEXTO_OPT_OUT], undefined, sandbox);
     return;
   }
 
-  let session: SDRSession = { ...SDR_EMPTY_SESSION, ...(await loadSdrSession(conversationId)), mode: "SDR" };
-
   // ── Reação (👍) e cortesia depois do encerramento: nada a responder ─────────────────────────────────
   if (userMessage.trim() === TEXTO_REACAO || (["handoff_enviado", "fora", "morno"].includes(session.status) && ehApenasCortesia(userMessage))) return;
 
-  // ── Histórico (cronológico) ──────────────────────────────────────────────────────────────────────────
-  const recentMessages = (await prisma.whatsappMessage.findMany({
-    where: { conversationId }, orderBy: { sentAt: "desc" }, take: 40, select: { id: true, content: true, role: true, sentAt: true },
-  })).reverse();
-  const history = recentMessages.slice(-20).filter((m) => m.id !== incomingMessageId).map((m) => ({ role: (m.role === "USER" ? "user" : "assistant") as "user" | "assistant", content: m.content }));
-  const anteriorDoLead = [...recentMessages].reverse().find((m) => m.role === "USER" && m.id !== incomingMessageId)?.content ?? null;
+  // ── Só foto sem legenda ou "oi" que chegou enquanto a IA escrevia: a última mensagem já serve de resposta ──
+  if (!session.reaberta && jaRespondida(userMessage, pendentes, recentMessages)) {
+    await saveSdrSession(conversationId, session).catch(() => {});
+    return;
+  }
+  const history = recentMessages.slice(-20).filter((m) => !idsPendentes.has(m.id) && m.id !== incomingMessageId).map((m) => ({ role: (m.role === "USER" ? "user" : "assistant") as "user" | "assistant", content: m.content }));
+  const anteriorDoLead = [...recentMessages].reverse().find((m) => m.role === "USER" && m.id !== incomingMessageId && !idsPendentes.has(m.id))?.content ?? null;
 
   // ── Resposta automática (ex.: "‎Iharla Closet agradece seu contato…"): não responde, pausa 24 h ────────
   const auto = turnoRespostaAutomatica(session, userMessage, anteriorDoLead, now);
@@ -677,6 +693,7 @@ async function runSdrResponse(
   // ── Áudio que não deu para ouvir: pede por escrito (uma vez), sem mexer no roteiro ───────────────────
   if (audioNaoLido(userMessage) && !session.reaberta && recentMessages.some((m) => m.role === "ASSISTANT")) {
     const ultimaDaIa = [...recentMessages].reverse().find((m) => m.role === "ASSISTANT")?.content;
+    await saveSdrSession(conversationId, session).catch(() => {});
     if (ultimaDaIa !== TEXTO_AUDIO_NAO_LIDO) await enviarBaloes(conversationId, p, phone, [TEXTO_AUDIO_NAO_LIDO], incomingMessageId, sandbox);
     return;
   }
@@ -693,8 +710,18 @@ async function runSdrResponse(
   if (primeira) {
     saida = turnoAbertura(session, userMessage);
   } else {
-    const slots: Slot[] = await buscarSlotsConsultoria(p.organizationId, now, [], disponivelAposNaConversa(recentMessages)).catch(() => []);
-    const mudouData = session.ultima_pergunta === "horario" && lerDisponivelApos(userMessage, now) !== null;
+    // Quando ele pode: "terça vou trabalhar", "quinta de manhã", "depois do ano novo" mudam os horários oferecidos.
+    const noHorario = session.ultima_pergunta === "horario";
+    const naAgenda = noHorario || ((session.ultima_pergunta === "cnpj_numero" || session.ultima_pergunta === "nome") && !/\bcnpj\b|\b(mando|envio)\b/i.test(userMessage));
+    const apos = naAgenda ? lerDisponivelApos(userMessage, now) : null;
+    const escolheu = escolherSlot(userMessage, session.slots_oferecidos ?? [], now);
+    const dita = naAgenda && !escolheu ? lerPreferencia(userMessage, now) : null;
+    const nova = noHorario ? dita : dita?.evitar ? { evitar: dita.evitar } : null;
+    const marcado = session.horario_escolhido;
+    const mudouData = noHorario ? apos !== null || nova !== null : Boolean(marcado) && ((apos !== null && new Date(marcado!) < apos) || !serve(marcado!, nova ?? undefined));
+    if (nova) session = { ...session, preferencia_agenda: juntarPreferencia(session.preferencia_agenda, nova) };
+    const slots: Slot[] = await buscarSlotsConsultoria(p.organizationId, now, [], disponivelAposNaConversa(recentMessages) ?? apos, session.preferencia_agenda).catch(() => []);
+    const semVaga = nova !== null && slots.length > 0 && !serve(slots[0].iso, session.preferencia_agenda);
     const systemPrompt = buildSdrSystemPrompt(session, lead.profileName, { slots });
     const llmDeadline = Date.now() + 30_000;
     let raw: string | null = null;
@@ -705,7 +732,7 @@ async function runSdrResponse(
     const parsed = raw ? parseSdrResponse(raw) : null;
     sugestaoReacao = parsed?.reacao;
     if (!parsed) console.error(`[Júlia] Modelo sem resposta válida — seguindo com os textos fixos do roteiro | conv=${conversationId}`);
-    const turno = (sessao: SDRSession) => turnoJulia({ sessao, mensagem: userMessage, llm: parsed, slotsLivres: slots, agora: now, nomePerfil: lead.profileName, mudouData });
+    const turno = (sessao: SDRSession) => turnoJulia({ sessao, mensagem: userMessage, llm: parsed, slotsLivres: slots, agora: now, nomePerfil: lead.profileName, mudouData, semVaga });
     saida = turno(session);
 
     // O modelo escreveu a despedida (acha que o lead já respondeu tudo), mas o código ainda não sabe loja/estoque ou
@@ -725,6 +752,15 @@ async function runSdrResponse(
         console.log(`[Júlia] Recuperado da conversa: ${Object.keys(extra).join(", ")} | conv=${conversationId}`);
       }
     }
+  }
+
+  // ── O lead escreveu mais enquanto a IA pensava: descarta esta resposta; a execução da mensagem nova lê tudo junto ──
+  const chegouMais = await prisma.whatsappMessage.count({
+    where: { conversationId, role: "USER", content: { not: TEXTO_REACAO }, sentAt: { gte: thisMessage?.sentAt ?? now }, id: { notIn: recentMessages.map((m) => m.id) } },
+  }).catch(() => 0);
+  if (chegouMais > 0) {
+    console.log(`[SDR] Chegou mensagem nova durante a leitura — a próxima execução responde tudo | conv=${conversationId}`);
+    return;
   }
 
   // ── Reação com emoji (só em algumas mensagens, como gente) ──
@@ -748,7 +784,7 @@ async function runSdrResponse(
   const propostas = saida.mensagens;
   let mensagens = filtrarRepetidas(propostas.map((text) => ({ text, delay: 0 })), jaEnviadas).map((m) => m.text);
   // (na espera do nome ou do CNPJ, repetir "fico no aguardo" não é travar: só não manda de novo)
-  if (!mensagens.length && propostas.length && saida.acao !== "pedir_cnpj" && saida.acao !== "pedir_nome") {
+  if (!mensagens.length && propostas.length && saida.acao !== "pedir_cnpj" && saida.acao !== "pedir_nome" && saida.acao !== "aguardar") {
     const ult = propostas[propostas.length - 1];
     // Já disse isso: pergunta de outro jeito. Sem nada novo a dizer, fica quieta neste turno (nunca repete, caso Ana de
     // 28/10) e CONTINUA na conversa: responde a próxima mensagem e o follow-up segue. A IA não passa o lead por ter

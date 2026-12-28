@@ -3,6 +3,7 @@
 import { partesBRT } from "@/lib/agenda/slots";
 import { pareceNomeDePessoa } from "../handoff-gate";
 import { sem } from "./roteiro";
+import { trechos } from "./preferencia";
 
 /** Normaliza para comparar: sem U+200E/U+200F/U+200B, sem acento, sem pontuação e espaços, minúsculas. */
 export function normalizarMensagem(t: string): string {
@@ -70,7 +71,9 @@ const DIAS = ["domingo", "segunda", "terca", "quarta", "quinta", "sexta", "sabad
  */
 export function escolherSlot(mensagem: string, oferecidos: string[], agora: Date = new Date()): string | null {
   if (!oferecidos.length) return null;
-  let t = sem(mensagem).replace(/[‎‏​]/g, "").trim();
+  // só o que ele PODE: "terça e quarta vou trabalhar" não é escolher a terça (28/12)
+  const { podem, naoPodem } = trechos(mensagem.replace(/[‎‏​]/g, ""));
+  let t = (naoPodem.length ? podem.join(" ") : sem(mensagem)).replace(/[‎‏​]/g, "").trim();
   if (!t) return null;
   const cands = oferecidos.map((iso) => {
     const d = new Date(iso);
@@ -110,7 +113,8 @@ export function escolherSlot(mensagem: string, oferecidos: string[], agora: Date
     algum = true;
   } else if (hm) {
     const h = Number(hm[1]); const m = hm[2] ? Number(hm[2]) : null;
-    algum = pega((c) => (c.hora === h || c.hora === h + 12) && (m === null || c.minuto === m)) || algum;
+    if (!pega((c) => (c.hora === h || c.hora === h + 12) && (m === null || c.minuto === m))) return null; // "quarta às 15h" não é a quarta às 9h
+    algum = true;
   } else if (/(?:^|\bas\s+|\bpode ser\s+)(\d{1,2})\b(?!\s*\/)/.test(t) && Number(t.match(/(?:^|\bas\s+|\bpode ser\s+)(\d{1,2})\b/)![1]) >= 3) {
     const h = Number(t.match(/(?:^|\bas\s+|\bpode ser\s+)(\d{1,2})\b/)![1]); // "13", "às 17", "pode ser 9"
     algum = pega((c) => c.hora === h || c.hora === h + 12) || algum;
@@ -121,11 +125,12 @@ export function escolherSlot(mensagem: string, oferecidos: string[], agora: Date
   else if (/\btarde\b/.test(t.replace(/boa tarde/g, ""))) algum = pega((c) => c.hora >= 13) || algum;
   if (data && !algum) return null;
   // dia
-  if (/\bhoje\b/.test(t)) algum = pega((c) => c.ehHoje) || algum;
-  else if (/\bamanha\b/.test(t)) algum = pega((c) => c.ehAmanha) || algum;
+  // dia que não foi oferecido: a hora igual não basta ("quarta às 9h" não é a segunda às 9h)
+  if (/\bhoje\b/.test(t)) { if (!pega((c) => c.ehHoje)) return null; algum = true; }
+  else if (/\bamanha\b/.test(t)) { if (!pega((c) => c.ehAmanha)) return null; algum = true; }
   else {
     const d = DIAS.find((x) => new RegExp(`\\b${x}`).test(t));
-    if (d) algum = pega((c) => c.dia === d) || algum;
+    if (d) { if (!pega((c) => c.dia === d)) return null; algum = true; }
   }
   // confirmação curta quando só há 1 opção
   if (!algum && cands.length === 1 && /^(sim|pode ser|fechado|ok|beleza|blz|combinado|perfeito|fica bom|bom|otimo|show)\b/.test(t)) return cands[0].iso;
