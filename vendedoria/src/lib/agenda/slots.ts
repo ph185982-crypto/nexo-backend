@@ -92,14 +92,14 @@ export function gerarSlots(opts: {
 }
 
 /**
- * Um horário que o LLM devolveu é aceitável? Futuro (≥ 1h), em dia útil,
+ * Um horário que o LLM devolveu é aceitável? Futuro (≥ 30 min, a mesma antecedência dos horários oferecidos), em dia útil,
  * dentro do expediente configurado e até 14 dias à frente.
  */
 export function horarioAceitavel(iso: string | null | undefined, agora: Date = new Date()): Date | null {
   if (!iso) return null;
   const d = new Date(iso);
   if (isNaN(d.getTime())) return null;
-  if (d.getTime() < agora.getTime() + 60 * 60_000) return null;
+  if (d.getTime() < agora.getTime() + ANTECEDENCIA_CONSULTORIA_MIN * 60_000) return null;
   if (d.getTime() > agora.getTime() + 14 * 86_400_000) return null;
   const p = partesBRT(d);
   if (p.diaSemana === 6 && horariosConsultoria().sabado.includes(p.hora)) return d; // consultoria de sábado

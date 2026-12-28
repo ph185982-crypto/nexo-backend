@@ -139,7 +139,8 @@ test("rotuloSlot e horarioAceitavel", () => {
   assert.ok(horarioAceitavel(deBRT(2026, 10, 31, 10).toISOString(), AGORA)); // sábado de manhã: consultoria (09/12)
   assert.equal(horarioAceitavel(deBRT(2026, 11, 1, 10).toISOString(), AGORA), null); // domingo
   assert.equal(horarioAceitavel(deBRT(2026, 10, 27, 22).toISOString(), AGORA), null); // fora do expediente
-  assert.equal(horarioAceitavel(deBRT(2026, 10, 26, 10, 30).toISOString(), AGORA), null); // daqui a 30 min
+  assert.equal(horarioAceitavel(new Date(AGORA.getTime() + 29 * 60_000).toISOString(), AGORA), null);
+  assert.ok(horarioAceitavel(new Date(AGORA.getTime() + 40 * 60_000).toISOString(), AGORA)); // 12h20 ainda pega as 13h, como nos horários oferecidos
   assert.equal(horarioAceitavel("não é data", AGORA), null);
 });
 
