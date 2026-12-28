@@ -128,12 +128,14 @@ test("caso Ana (28/10) na regra de 27/12: sem resposta nova, a IA pergunta de ou
       await prisma.whatsappMessage.create({ data: { id, content: texto, type: "TEXT", role: "USER", sentAt: new Date(Date.now() + n * 1000), conversationId: f.conv.id } });
       await processSdrResponse(f.conv.id, texto, { id: "a", aiProvider: "OPENAI", aiModel: "gpt-4o" }, id);
     };
-    // Já esgotou os jeitos de perguntar: quieta neste turno, mas ainda na conversa.
+    // Mais um jeito de perguntar; depois, nunca repete, mas segue na conversa.
     await diz("vg injetados", 2);
-    assert.equal(doLead().length, 1, "não repete nada");
+    assert.equal(doLead().length, 2); assert.match(doLead()[1], /Os produtos ficam com você.*\?/, "28/12: ainda tem outro jeito de perguntar");
+    await diz("vg injetados mesmo", 4);
+    assert.equal(new Set(doLead()).size, doLead().length, "não repete nada");
     await continua();
     // O lead respondeu: segue o roteiro normalmente.
-    await diz("Tenho loja física sim", 3);
+    await diz("Tenho loja física sim", 6);
     assert.match(doLead().at(-1)!, /fatura mais ou menos quanto por mês/);
   } finally {
     restaurar();

@@ -222,10 +222,11 @@ const mesmoDia = (a: Date, b: Date) => { const x = partesBRT(a), y = partesBRT(b
 
 /**
  * Os 2 horários que a IA oferece: o mais próximo e um no próximo dia que tiver horário livre. O período diferente (tarde
- * se o 1º é de manhã, e vice-versa) só desempata DENTRO desse dia: nunca empurra a data para mais longe. `excluir` tira horários (ex.: o horário atual, numa remarcação).
+ * se o 1º é de manhã, e vice-versa) só desempata DENTRO desse dia: nunca empurra a data para mais longe. `excluir` tira horários (ex.: o horário atual, numa remarcação); `apos`: o lead só pode a partir dessa data.
  */
-export function gerarSlotsConsultoria(opts: { agora?: Date; ocupados?: Intervalo[]; excluir?: string[]; horarios?: { semana: number[]; sabado: number[] } } = {}): Slot[] {
-  const livres = horariosLivresConsultoria(opts).filter((s) => !(opts.excluir ?? []).includes(s.iso));
+export function gerarSlotsConsultoria(opts: { agora?: Date; ocupados?: Intervalo[]; excluir?: string[]; apos?: Date | null; horarios?: { semana: number[]; sabado: number[] } } = {}): Slot[] {
+  const espera = opts.apos ? Math.max(0, Math.ceil((opts.apos.getTime() - (opts.agora ?? new Date()).getTime()) / 86_400_000)) : 0;
+  const livres = horariosLivresConsultoria({ ...opts, dias: 14 + espera }).filter((s) => !(opts.excluir ?? []).includes(s.iso) && (!opts.apos || s.inicio >= opts.apos));
   const [primeiro] = livres;
   if (!primeiro) return [];
   const resto = livres.slice(1);

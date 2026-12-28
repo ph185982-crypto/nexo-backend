@@ -11,8 +11,8 @@ import {
 
 // Ocupados = Google do próprio Vendedor IA (se conectado) + Google do dono na Central (agenda integrada; null/[] se a
 // Central não responder em 4 s ou não estiver configurada) + o que já está marcado aqui.
-export async function ocupadosDaOrg(organizationId: string, agora: Date): Promise<Intervalo[]> {
-  const fim = new Date(agora.getTime() + 15 * 86_400_000);
+export async function ocupadosDaOrg(organizationId: string, agora: Date, apos?: Date | null): Promise<Intervalo[]> {
+  const fim = new Date(Math.max(agora.getTime(), apos?.getTime() ?? 0) + 15 * 86_400_000);
   const [google, central, locais] = await Promise.all([
     buscarOcupados(agora, fim).catch(() => null),
     ocupadosDaCentral(agora, fim).catch(() => null),
@@ -30,8 +30,8 @@ export async function buscarSlotsLigacao(organizationId: string, quantidade = 2,
 }
 
 /** Os 2 horários de consultoria que a Júlia oferece (o mais próximo + um no próximo dia com horário livre). */
-export async function buscarSlotsConsultoria(organizationId: string, agora: Date = new Date(), excluir: string[] = []): Promise<Slot[]> {
-  return gerarSlotsConsultoria({ agora, ocupados: await ocupadosDaOrg(organizationId, agora), excluir });
+export async function buscarSlotsConsultoria(organizationId: string, agora: Date = new Date(), excluir: string[] = [], apos: Date | null = null): Promise<Slot[]> {
+  return gerarSlotsConsultoria({ agora, ocupados: await ocupadosDaOrg(organizationId, agora, apos), excluir, apos });
 }
 
 /** O horário ainda está livre? (outro lead pode ter pegado entre a oferta e a escolha) */

@@ -10,14 +10,14 @@ import { SDR_EMPTY_SESSION, type SDRSession } from "@/lib/ai/sdr/types";
 
 const base: SDRSession = { ...SDR_EMPTY_SESSION };
 
-test("reação: sugestão do modelo só com emoji da lista, no máximo 1 a cada 3 mensagens e sem repetir", () => {
+test("reação: sugestão do modelo só com emoji da lista, no máximo 1 a cada 5 mensagens e sem repetir", () => {
   assert.equal(escolherReacao({ mensagem: "Tenho loja há 10 anos", sugestao: "👏", sessao: base }), "👏");
   assert.equal(escolherReacao({ mensagem: "Amo o que faço", sugestao: "❤", sessao: base }), "❤️", "com ou sem o seletor");
   for (const ruim of ["💩", "", undefined, 3, "👍👍", "legal"]) assert.equal(escolherReacao({ mensagem: "Tenho loja", sugestao: ruim, sessao: base }), null);
   let s = comReacao(base, "👏");
   const saiu: Array<string | null> = [];
-  for (let i = 0; i < 5; i++) { const e = escolherReacao({ mensagem: "Tenho loja", sugestao: "🔥", sessao: s }); saiu.push(e); s = comReacao(s, e); }
-  assert.deepEqual(saiu, [null, null, "🔥", null, null]);
+  for (let i = 0; i < 6; i++) { const e = escolherReacao({ mensagem: "Tenho loja", sugestao: "🔥", sessao: s }); saiu.push(e); s = comReacao(s, e); }
+  assert.deepEqual(saiu, [null, null, null, null, "🔥", null]);
   assert.equal(escolherReacao({ mensagem: "Tenho loja", sugestao: "🔥", sessao: { ultima_reacao: "🔥", msgs_desde_reacao: 5 } }), null);
 });
 

@@ -174,14 +174,14 @@ test("6. Resposta automática repetida (com U+200E) → não responde, retoma 1 
   const a3 = turnoRespostaAutomatica(s, auto, null, AGORA)!; assert.equal(a3.acao, "auto_resposta_parar");
 });
 
-test("7. 'Quanto custa?' → responde sem valores (preço do modelo é barrado) e volta ao roteiro", () => {
+test("7. 'Quanto custa?' → a partir de R$ 2.499,99 (outro preço do modelo é barrado) e volta ao roteiro", () => {
   const r = simular("Cenário 7 — preço", [
     { lead: "Tenho loja e quero vender no Mercado Livre e na Shopee" },
-    { lead: "Quanto custa?", llm: llm(["Depende do tamanho da operação e de quantos canais. O Pedro te mostra certinho na consultoria, com a conta dos seus produtos.", "A mensalidade é R$ 2.500 por mês."]) },
+    { lead: "Quanto custa?", llm: llm(["Depende do tamanho.", "A mensalidade é R$ 2.500 por mês."]) },
   ]);
-  const saida = r.todasDaJulia.slice(-3).join("\n");
-  assert.match(saida, /Depende do tamanho da operação/);
-  assert.doesNotMatch(saida, /R\$\s?\d/);
+  const saida = r.todasDaJulia.slice(-2).join("\n");
+  assert.match(saida, /a partir de R\$ 2\.499,99/);
+  assert.doesNotMatch(saida, /2\.500/);
   assert.match(saida, /CNPJ ativo\?/);
 });
 

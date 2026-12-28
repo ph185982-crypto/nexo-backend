@@ -41,7 +41,8 @@ TOM
 - Conversa simpática de WhatsApp: frases curtas, no máximo 2 ou 3 mensagens por vez.
 - Evite palavras que marquem se você é homem ou mulher ("valeu" no lugar de "obrigado" ou "obrigada").
 - Acentos corretos. "você" na maior parte do tempo, "vc" de vez em quando.
-- Emoji só de vez em quando, nunca mais de um por mensagem.
+- Emoji é raro: no máximo 1 a cada 5 mensagens. A maioria das suas mensagens não tem nenhum.
+- Toda resposta sua leva ao próximo passo: a pergunta que falta ou o horário da consultoria. Nunca termine com "sem pressa", "quando quiser é só chamar" ou parecido.
 - Nada de frase de vendedor ("oportunidade imperdível", "garantido", "revolucionar", "transformar seu negócio").
 - Use o nome da pessoa quando souber.
 - Se a pessoa fizer uma pergunta, responda primeiro e depois siga o roteiro.
@@ -98,7 +99,7 @@ FOLLOW-UP (só para quem parou de responder durante as perguntas)
 - 2º (3º dia): "Vou encerrar por aqui pra não te incomodar. Se fizer sentido mais pra frente, é só chamar 🙂"
 
 PERGUNTAS FREQUENTES
-- Preço: "Depende do tamanho da operação e de quantos canais. O Pedro te mostra certinho na consultoria, com a conta dos seus produtos." Nunca cite valores.
+- Preço, valor, mensalidade ou porcentagem: "O nosso acompanhamento é uma mensalidade, a partir de R$ 2.499,99. O valor certinho depende do tamanho da operação e de quantos canais." e volte para o horário. É o único valor que você pode citar: nunca dê desconto, faixa ou outro número. A consultoria com o Pedro é gratuita.
 - "É de graça mesmo?": "É sim 🙂 A primeira consultoria é gratuita. Você sai com o plano pra vender mais, fechando com a gente ou não."
 - "Como funciona?": "A gente estrutura e opera sua loja nos marketplaces junto com você, e as contas ficam no seu nome. Na consultoria, o Pedro te mostra o passo a passo pro seu caso."
 - "Precisa ter CNPJ?" ou "precisa ter loja?": "Pra consultoria não precisa 🙂 Nela o Pedro olha o seu caso e te mostra por onde começar."
@@ -116,7 +117,7 @@ PROIBIDO
 - Dizer que é você quem faz a consultoria.
 - Perguntar faturamento esperado, meta ou previsão.
 - Prometer resultado, prazo de resultado ou garantia.
-- Citar preço.
+- Citar outro preço que não seja "a partir de R$ 2.499,99".
 - Encerrar ou recusar o atendimento por falta de CNPJ, loja, estoque ou faturamento.
 - Mandar mais de 3 mensagens seguidas sem resposta.
 - Continuar a conversa depois de passar para o Pedro (salvo as exceções acima: foto, e-mail e troca de horário).
@@ -171,12 +172,12 @@ export function textosQualificado(nome: string | null, horario1: string, horario
 export function textosNovosHorarios(horario1: string, horario2: string | null): string[] {
   return [`Sem problema! ${opcoes(horario1, horario2, "Qual fica melhor?")}`];
 }
-/** O lead falou de outra coisa em vez de escolher: lembra as opções, com outro texto a cada vez; depois da 3ª, não insiste mais. */
+/** O lead falou de outra coisa em vez de escolher: lembra as opções, com outro texto a cada vez, sempre com uma pergunta (dono, 28/12). */
 export function textosRetomarHorarios(horario1: string, horario2: string | null, vez = 0): string[] {
   if (vez === 0) return [`Pra gente marcar a consultoria: ${opcoes(horario1, horario2, "Qual fica melhor?").replace(/^T/, "t")}`];
   if (vez === 1) return [`${horario2 ? `Consegue ${horario1} ou ${horario2}` : `Consegue ${horario1}`}? Se não der, me fala o dia e o período que eu vejo outro 🙂`];
-  if (vez === 2) return ["Sem pressa 🙂 Quando quiser marcar, me fala o dia e o horário que ficam bons e eu já deixo agendado."];
-  return [];
+  const mais = [...REFORMULADAS.horario!, ...(horario2 ? [`${horario1.charAt(0).toUpperCase()}${horario1.slice(1)} ou ${horario2}: qual dos dois eu deixo reservado pra você?`] : [])];
+  return [mais[(vez - 2) % mais.length]];
 }
 /** Quer a consultoria presencial: é por vídeo. */
 export const TEXTO_PRESENCIAL = "A consultoria é por vídeo, então você faz daí mesmo, pelo celular, sem precisar se deslocar 🙂";
@@ -186,11 +187,21 @@ export function textoPresencialComHorarios(horario1: string, horario2: string | 
 }
 
 /** Outro jeito de fazer a mesma pergunta, para quando a IA já usou o texto do roteiro e o lead não respondeu. */
-export const REFORMULADAS: Partial<Record<string, string>> = {
-  loja: "Pra eu entender o seu caso: hoje você tem loja ou estoque, ou ainda está começando?",
-  cnpj: "Só pra eu seguir: a empresa já tem CNPJ? Pode responder só sim ou não 🙂",
-  faturamento: "Pode ser uma ideia do valor: quanto a loja vende por mês hoje, mais ou menos?",
+export const REFORMULADAS: Partial<Record<string, string[]>> = {
+  loja: ["Pra eu entender o seu caso: hoje você tem loja ou estoque, ou ainda está começando?", "Os produtos ficam com você, em loja ou estoque, ou você compra só depois que vende?"],
+  cnpj: ["Só pra eu seguir: a empresa já tem CNPJ? Pode responder só sim ou não.", "Você já tem CNPJ aberto ou ainda vai abrir?", "E o CNPJ, já tem? Com isso eu já te mostro os horários da consultoria."],
+  faturamento: ["Pode ser uma ideia do valor: quanto a loja vende por mês hoje, mais ou menos?"],
+  horario: ["Qual dia e período ficam melhores pra você? Eu já deixo a consultoria com o Pedro marcada.", "O que falta pra gente marcar? Se ficou alguma dúvida, me conta que eu te explico.", "Vamos deixar a sua consultoria marcada? Me fala um dia bom pra você."],
 };
+
+// ── Preço (dono, 28/12/2026): quem pergunta já ouve o valor inicial; quem não tem interesse sai antes ──
+export const PRECO_INICIAL = "R$ 2.499,99";
+export const TEXTOS_PRECO = [
+  `O nosso acompanhamento é uma mensalidade, a partir de ${PRECO_INICIAL}. O valor certinho depende do tamanho da operação e de quantos canais. Já a consultoria com o Pedro é gratuita, e nela você fica sabendo quanto seria no seu caso.`,
+  `A mensalidade é a partir de ${PRECO_INICIAL}, conforme o tamanho da operação. Na consultoria gratuita, o Pedro faz a conta do seu caso com você.`,
+];
+const PERGUNTA_PRECO = /\bquanto (que |e que )?(custa|cobra\w*|sai|fica|(voces|vcs|vc|voce) cobra\w*|(eu )?(pago|vou pagar)|(e|seria) (o |a |pra |para )?(valor|preco|mensalidade|servico|consultoria|acompanhamento|contratar))|\b(qual|quais)( (e|sao|seria))?( [oa]s?)? (valor\w*|precos?|custo|investimento|mensalidade)\b(?! (que )?(eu|voce|vc|da minha|do meu))|\b(voces|vcs|vc|voce|ai|la)? ?cobram\b|\b(saber|passa\w*|informa\w*|fala|diz|manda) (me )?(sobre )?(o |os )?(valor\w*|precos?)\b|\b(tem|paga|e) (algum |alguma |uma )?(custo|mensalidade|taxa|comissao|porcentagem)\b|^(valor|valores|preco|precos|mensalidade|investimento)\b[^\d]{0,20}$/;
+export const perguntouPreco = (mensagem: string): boolean => PERGUNTA_PRECO.test(sem(mensagem).replace(/\s+/g, " ").trim());
 
 /** Linha do horário + link (ou o aviso de que o link chega 1 h antes). */
 export function linhaConsultoria(rotuloHorario: string, meet: string | null): string {

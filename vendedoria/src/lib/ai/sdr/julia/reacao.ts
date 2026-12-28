@@ -13,13 +13,13 @@ export type EmojiReacao = (typeof EMOJIS_REACAO)[number];
 const NAO_REAGE = /\b(golpe|engana\w*|preju\w*|problema\w*|reclam\w*|robo|bot|morr\w*|falec\w*|doen\w*|hospital|divid\w*|trist\w*|dificil|dificuldade\w*|infelizmente|perdi|quebr\w*|fechei|parado|parada|ruim|caro|nao quero|sem interesse|nao tenho interesse)\b/;
 const AGRADECEU = /\b(obrigad[oa]|obg|brigad[oa]|valeu|vlw|gratidao|agradec\w*)\b/;
 /** Mensagens do lead entre uma reação e outra (sem isso vira mania). */
-const INTERVALO = 2;
+const INTERVALO = 4;
 
 const normalizar = (e: string): EmojiReacao | null => EMOJIS_REACAO.find((x) => x.replace(/\uFE0F/g, "") === e.trim().replace(/\uFE0F/g, "")) ?? null;
 
 /**
  * Qual emoji pôr na mensagem do lead (null = nenhum). Marcos (agradeceu, escolheu horário, mandou o que foi pedido)
- * sempre valem; o resto é sugestão do modelo, no máximo 1 a cada 3 mensagens e sem repetir o último emoji.
+ * sempre valem; o resto é sugestão do modelo, no máximo 1 a cada 5 mensagens e sem repetir o último emoji.
  */
 export function escolherReacao(e: { mensagem: string; sugestao?: unknown; marco?: "horario" | "recebido" | null; sessao: Pick<SDRSession, "ultima_reacao" | "msgs_desde_reacao"> }): EmojiReacao | null {
   const t = sem(e.mensagem);

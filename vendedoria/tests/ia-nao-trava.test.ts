@@ -28,8 +28,8 @@ test("a conversa de 27/12 inteira: ninguém repete, 'presencial' tem resposta e 
   assert.equal(o.sessao.faixa_faturamento, 3);
   assert.match(diz("Tenho loja na galeria", ["Legal!"]), /^Legal!\nPra gente marcar a consultoria/);
   assert.match(diz("Pode ser presencial"), /é por vídeo[^\n]*\nConsegue dia 28 às 11h ou dia 31 às 15h\?/);
-  assert.match(diz("Estou querendo ir pra online", ["Dá pra fazer uma consultoria gratuita: 45 minutos por vídeo."]), /^Sem pressa/);
-  assert.equal(diz("Auri plus"), "", "depois da 3ª, não insiste");
+  assert.match(diz("Estou querendo ir pra online", ["Dá pra fazer uma consultoria gratuita: 45 minutos por vídeo."]), /^Qual dia e período/);
+  assert.match(diz("Auri plus"), /^O que falta pra gente marcar\?/, "28/12: nunca para de puxar");
   assert.equal(new Set(ditas).size, ditas.length, `repetiu: ${ditas.join(" | ")}`);
   diz("então pode ser dia 31 às 15h");
   assert.equal(o.acao, "pedir_cnpj"); assert.equal(o.sessao.horario_escolhido, SLOTS[1].iso);

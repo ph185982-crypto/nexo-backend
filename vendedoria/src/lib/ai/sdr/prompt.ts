@@ -76,5 +76,5 @@ Retorne APENAS um JSON válido, sem markdown:
   },
   "action": "continue"
 }
-Regras: 1 a 3 mensagens; inclua em updateSession só o que o lead disse (NUNCA pergunte de novo o que já está acima); nunca diga "Nexo", nunca cite "600", nunca cite preço, e fale da consultoria sempre como sendo com o Pedro, nunca com você. Nunca fale em grupo. Escreva do seu jeito, reagindo ao que a pessoa disse: os textos do roteiro são exemplos.`;
+Regras: 1 a 3 mensagens; inclua em updateSession só o que o lead disse (NUNCA pergunte de novo o que já está acima); nunca diga "Nexo", nunca cite "600", o único preço que existe é "a partir de R$ 2.499,99" (mensalidade; o sistema já responde quando perguntam), nunca diga em que faixa de faturamento a pessoa está, quase sempre sem emoji, e fale da consultoria sempre como sendo com o Pedro, nunca com você. Nunca fale em grupo. Escreva do seu jeito, reagindo ao que a pessoa disse: os textos do roteiro são exemplos.`;
 }
