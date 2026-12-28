@@ -70,17 +70,26 @@ const DIAS = ["domingo", "segunda", "terca", "quarta", "quinta", "sexta", "sabad
  */
 export function escolherSlot(mensagem: string, oferecidos: string[], agora: Date = new Date()): string | null {
   if (!oferecidos.length) return null;
-  const t = sem(mensagem).replace(/[‎‏​]/g, "").trim();
+  let t = sem(mensagem).replace(/[‎‏​]/g, "").trim();
   if (!t) return null;
   const cands = oferecidos.map((iso) => {
     const d = new Date(iso);
     const p = partesBRT(d);
     const hoje = partesBRT(agora); const am = partesBRT(new Date(agora.getTime() + 86_400_000));
     const igual = (x: typeof p) => x.ano === p.ano && x.mes === p.mes && x.dia === p.dia;
-    return { iso, hora: p.hora, minuto: p.minuto, dia: DIAS[p.diaSemana], ehHoje: igual(hoje), ehAmanha: igual(am), data: p.dia };
+    return { iso, hora: p.hora, minuto: p.minuto, dia: DIAS[p.diaSemana], ehHoje: igual(hoje), ehAmanha: igual(am), data: p.dia, mes: p.mes };
   });
   let filtro = cands;
   const pega = (f: (c: (typeof cands)[number]) => boolean) => { const r = filtro.filter(f); if (r.length) filtro = r; return r.length > 0; };
+
+  // data ("30/12", "dia 30", só "30"): caso de 28/12, o lead respondeu "30/12" duas vezes e a IA repetiu a pergunta
+  const data = t.match(/\b(\d{1,2}) ?\/ ?(\d{1,2})\b/) ?? t.match(/\bdia (\d{1,2})\b/) ?? (/^\d{2}$/.test(t) && !cands.some((c) => c.hora === Number(t)) ? t.match(/^(\d{2})$/) : null);
+  if (data) {
+    if (/\b(nao|depois|antes|apos)\b/.test(t)) return null; // "dia 30 não posso", "só depois do dia 06"
+    if (!pega((c) => c.data === Number(data[1]) && (!data[2] || c.mes === Number(data[2])))) return null; // dia que não foi oferecido: não adivinha
+    t = t.replace(data[0], " ").trim(); // o "12" de "30/12" não é meio-dia
+    if (!/\d|manha|tarde|noite|meio ?dia|almoco/.test(t)) return filtro.length === 1 ? filtro[0].iso : null;
+  }
 
   // posição ("o primeiro", "1", "segunda opção") — só quando a mensagem é curta
   const daTarde = t.match(/\b(\d{1,2})\s*(?:h|horas?)?\s*da tarde\b/); // "2 da tarde" é hora, não "opção 2"
@@ -93,7 +102,7 @@ export function escolherSlot(mensagem: string, oferecidos: string[], agora: Date
   if (falado) { const c = /primeir/.test(falado[1]) ? cands[0] : cands[1]; if (c) return c.iso; }
 
   let algum = false;
-  // hora
+  // hora (com a data já lida, uma hora que não foi oferecida nesse dia não vira escolha)
   const hm = t.match(/\b(\d{1,2})\s*(?:h|:|horas?)\s*(\d{2})?\b/);
   if (daTarde) {
     const h = Number(daTarde[1]);
@@ -110,6 +119,7 @@ export function escolherSlot(mensagem: string, oferecidos: string[], agora: Date
   else if (/(a )?noite|fim da tarde|final da tarde|tardezinha|18|seis e meia|cinco/.test(t)) algum = pega((c) => c.hora >= 17) || algum;
   else if (/\bmanha\b/.test(t)) algum = pega((c) => c.hora < 12) || algum; // "amanhã" não é "manhã"
   else if (/\btarde\b/.test(t.replace(/boa tarde/g, ""))) algum = pega((c) => c.hora >= 13) || algum;
+  if (data && !algum) return null;
   // dia
   if (/\bhoje\b/.test(t)) algum = pega((c) => c.ehHoje) || algum;
   else if (/\bamanha\b/.test(t)) algum = pega((c) => c.ehAmanha) || algum;
