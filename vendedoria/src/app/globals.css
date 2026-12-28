@@ -376,5 +376,8 @@
 :root[data-embutido] .shell-body > header,
 :root[data-embutido] .mobile-tab-bar,
 :root[data-embutido] [data-aviso-notificacao] { display: none !important; }
+/* Sem emenda: o fundo é o da Central (o quadro é transparente e ocupa a tela toda). */
+:root[data-embutido] { background: transparent; }
+:root[data-embutido] body::before, :root[data-embutido] body::after { display: none; }
 :root[data-embutido] .shell-body { margin-left: 0 !important; }
-:root[data-embutido] .palco { margin: 0 !important; border-radius: 0 !important; padding-bottom: 0 !important; box-shadow: none !important; border: 0 !important; }
+:root[data-embutido] .palco { margin: 0 !important; border-radius: 0 !important; padding-bottom: 0 !important; box-shadow: none !important; border: 0 !important; background: none !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }

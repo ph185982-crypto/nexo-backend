@@ -384,13 +384,13 @@ export interface FichaV2 {
   consultorias: Array<{ inicio: string; meet: string | null; status: string; titulo: string }>;
 }
 
-export async function fichaV2(leadId: string, agora: Date = new Date()): Promise<FichaV2 | null> {
+export async function fichaV2(leadId: string, agora: Date = new Date(), quantas = 60): Promise<FichaV2 | null> {
   const l = await prisma.lead.findUnique({ where: { id: leadId }, select: { ...SELECT, email: true, segmento: true, lojaFisica: true, cnpjStatus: true, dorPrincipal: true, adSourceUrl: true } });
   if (!l) return null;
   const [cartao] = await paraCartoes([l], agora);
   const [hist, msgs, eventos] = await Promise.all([
     prisma.leadStageHistory.findMany({ where: { leadId }, orderBy: { enteredAt: "desc" }, take: 40, select: { toName: true, toType: true, enteredAt: true, exitedAt: true, origem: true, motivo: true } }),
-    cartao.conversaId ? prisma.whatsappMessage.findMany({ where: { conversationId: cartao.conversaId }, orderBy: { sentAt: "desc" }, take: 60, select: { id: true, role: true, content: true, caption: true, type: true, sentAt: true } }) : Promise.resolve([]),
+    cartao.conversaId ? prisma.whatsappMessage.findMany({ where: { conversationId: cartao.conversaId }, orderBy: { sentAt: "desc" }, take: quantas, select: { id: true, role: true, content: true, caption: true, type: true, sentAt: true } }) : Promise.resolve([]),
     prisma.calendarEvent.findMany({ where: { leadId, OR: TITULOS_CONSULTORIA.map((t) => ({ title: { startsWith: t } })) }, orderBy: { startTime: "desc" }, take: 10, select: { startTime: true, googleMeetLink: true, status: true, title: true } }),
   ]);
   return {

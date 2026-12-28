@@ -119,7 +119,7 @@ async function leadQualificado(lead: NonNullable<EventoVendedorIa["lead"]>): Pro
   if (!etapa) throw new Error("Funil padrão sem etapa aberta");
 
   const op = await criarOportunidade({
-    nome: `${empresa?.nome ?? pessoa.nome} — qualificado pelo Vendedor IA`,
+    nome: empresa?.nome ?? pessoa.nome,
     contatoId: empresa?.id ?? pessoa.id,
     pessoaId: pessoa.id,
     etapaId: etapa.id,
