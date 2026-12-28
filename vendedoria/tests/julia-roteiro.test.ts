@@ -195,7 +195,7 @@ test("8 e 11. 'Você é robô?' / 'Quem é o Pedro?' → resposta honesta do tim
     { lead: "E quem é o Pedro?", llm: llm([pedro]) },
   ]);
   assert.ok(r.todasDaJulia.includes(robo) && r.todasDaJulia.includes(pedro));
-  assert.match(r.todasDaJulia.at(-1)!, /loja física, fábrica ou atacado com estoque próprio\?/);
+  assert.match(r.todasDaJulia.at(-1)!, /hoje você já tem uma loja ou estoque montado\?/, "segue na mesma pergunta, com outras palavras");
 });
 
 test("10. Nenhuma mensagem sai com 'Nexo' ou '600'; o que o modelo escrever assim é barrado", () => {

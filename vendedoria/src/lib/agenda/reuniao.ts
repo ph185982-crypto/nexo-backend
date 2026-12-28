@@ -1,6 +1,7 @@
 // Ligação de diagnóstico marcada pelo SDR: horários livres (Google Agenda quando
 // conectado + eventos já marcados no CRM) e criação da reunião.
 
+import { serve, type PreferenciaAgenda } from "@/lib/ai/sdr/julia/preferencia";
 import { prisma } from "@/lib/prisma/client";
 import { buscarOcupados, criarEventoReuniao } from "@/lib/integrations/google-calendar";
 import { consultoriaNaCentral, ocupadosDaCentral } from "@/lib/integracoes/avanteza-central";
@@ -30,8 +31,16 @@ export async function buscarSlotsLigacao(organizationId: string, quantidade = 2,
 }
 
 /** Os 2 horários de consultoria que a Júlia oferece (o mais próximo + um no próximo dia com horário livre). */
-export async function buscarSlotsConsultoria(organizationId: string, agora: Date = new Date(), excluir: string[] = [], apos: Date | null = null): Promise<Slot[]> {
-  return gerarSlotsConsultoria({ agora, ocupados: await ocupadosDaOrg(organizationId, agora, apos), excluir, apos });
+export async function buscarSlotsConsultoria(organizationId: string, agora: Date = new Date(), excluir: string[] = [], apos: Date | null = null, preferencia?: PreferenciaAgenda): Promise<Slot[]> {
+  const base = { agora, ocupados: await ocupadosDaOrg(organizationId, agora, apos), excluir, apos };
+  if (!preferencia) return gerarSlotsConsultoria(base);
+  const { dia, data, evitar, periodo } = preferencia;
+  const tentativas: PreferenciaAgenda[] = [preferencia, { dia, data, evitar, periodo }, { dia, data, evitar }, { evitar }]; // sem vaga: solta a hora, o período e por fim o dia; o dia que ele não pode, nunca
+  for (const p of tentativas) {
+    const slots = gerarSlotsConsultoria({ ...base, serve: (iso) => serve(iso, p), mesmoDia: p.dia !== undefined || p.data !== undefined });
+    if (slots.length) return slots;
+  }
+  return gerarSlotsConsultoria(base);
 }
 
 /** O horário ainda está livre? (outro lead pode ter pegado entre a oferta e a escolha) */
