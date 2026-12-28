@@ -8,6 +8,8 @@ export interface FormContrato {
   plano: string; // UM_CANAL | TRES_CANAIS | COMPLETO (antigos: BASE | ESCALE | GROWTH | MARKETPLACE)
   /** Plano "Um canal": o marketplace escolhido pelo cliente. */
   canal?: string;
+  /** Canais de brinde (bônus) somados aos do plano, sem mudar o valor. Só nos planos atuais. */
+  bonus?: string[];
   preco: string; // "1.997,90"
   pgto2: string; // "30" | "45" | "60"
   cnpj: string;
@@ -44,6 +46,32 @@ export const CANAIS_CONTRATO = ["Mercado Livre", "Shopee", "TikTok Shop"] as con
 /** Nome do plano na tela, nos avisos e na Central. Planos antigos (BASE, ESCALE…) aparecem como sempre. */
 export const ROTULO_PLANO: Record<string, string> = { UM_CANAL: "Um canal", TRES_CANAIS: "Três canais", COMPLETO: "Completo" };
 export const rotuloPlano = (p: string | null | undefined) => (p ? ROTULO_PLANO[p] ?? p : "");
+
+/** Canais que podem entrar de brinde: os dos planos e outros marketplaces. */
+export const CANAIS_BRINDE = [...CANAIS_CONTRATO, "Amazon", "Magalu", "Shein"] as const;
+
+type PlanoECanais = Pick<FormContrato, "modelo" | "plano" | "canal" | "bonus">;
+/** Canais que já vêm no plano (planos antigos e Barbearia: nenhum, o texto deles não lista brinde). */
+export function canaisDoPlano(f: PlanoECanais): string[] {
+  if (f.modelo === "barbearia" || !ROTULO_PLANO[f.plano]) return [];
+  return f.plano === "UM_CANAL" ? (f.canal ? [f.canal] : []) : [...CANAIS_CONTRATO];
+}
+/** O que ainda pode ser dado de brinde neste plano. */
+export function opcoesDeBrinde(f: PlanoECanais): string[] {
+  if (f.modelo === "barbearia" || !ROTULO_PLANO[f.plano]) return [];
+  const doPlano = canaisDoPlano(f);
+  return CANAIS_BRINDE.filter((c) => !doPlano.includes(c));
+}
+/** Brindes válidos: só os da lista, sem repetir e sem canal que já está no plano. */
+export function canaisDeBrinde(f: PlanoECanais): string[] {
+  const pedidos: unknown[] = Array.isArray(f.bonus) ? f.bonus : [];
+  return opcoesDeBrinde(f).filter((c) => pedidos.includes(c));
+}
+/** "Um canal: Shopee + Mercado Livre (brinde)". Sem brinde e sem canal escolhido, só o nome do plano. */
+export function planoComCanais(f: PlanoECanais): string {
+  const nome = rotuloPlano(f.plano), brinde = canaisDeBrinde(f), canal = f.plano === "UM_CANAL" && f.modelo !== "barbearia" ? f.canal : "";
+  return `${nome}${canal ? `: ${canal}` : ""}${brinde.length ? ` + ${brinde.join(", ")} (brinde)` : ""}`;
+}
 
 export const ROTULO_MODELO: Record<string, string> = { growth: "Growth Engine", barbearia: "Barbearia" };
 
@@ -107,6 +135,8 @@ export function normalizarForm(bruto: unknown): FormContrato {
     garantia: f.garantia === true || f.garantia === "true",
   };
   if ((CANAIS_CONTRATO as readonly string[]).includes(String(f.canal))) out.canal = String(f.canal);
+  const brinde = canaisDeBrinde({ ...out, bonus: f.bonus as string[] });
+  if (brinde.length) out.bonus = brinde;
   if (typeof f._idOriginal === "string" && f._idOriginal) out._idOriginal = f._idOriginal.slice(0, 100);
   return out;
 }

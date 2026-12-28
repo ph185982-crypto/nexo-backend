@@ -16,7 +16,7 @@ import { criarOportunidade } from "@/lib/comercial/funil/mover";
 import { definirTransporteClickSign } from "@/lib/comercial/contratos/clicksign";
 import { definirTransporteCnpj } from "@/lib/comercial/contratos/cnpj";
 import { assinaturaValida } from "@/lib/comercial/contratos/webhook";
-import { camposFaltando, normalizarForm, rotuloPlano, servicosDoContrato, statusDoEnvelope, lerValor, type FormContrato } from "@/lib/comercial/contratos/modelo";
+import { camposFaltando, normalizarForm, planoComCanais, rotuloPlano, servicosDoContrato, statusDoEnvelope, lerValor, type FormContrato } from "@/lib/comercial/contratos/modelo";
 import { FORM_VAZIO } from "@/components/comercial/contratos/formulario";
 import { clausulasContrato, clienteDoForm, CLAUSULA_REGISTRO, planoPorValor, PLANOS_FORM } from "@/lib/comercial/contratos/pdf";
 import { aoAssinarContrato } from "@/lib/comercial/contratos/automacao";
@@ -235,6 +235,31 @@ test("planos da apresentação: valores, canal escolhido, escopo, sem taxa de en
   assert.deepEqual(camposFaltando(normalizarForm({ ...FORM("x"), plano: "UM_CANAL", canal: "Outro" })), ["Canal contratado"], "canal fora da lista não vale");
   assert.deepEqual(servicosDoContrato("growth", "COMPLETO"), ["marketplace", "trafego", "midias"]);
   assert.equal(rotuloPlano("ESCALE"), "ESCALE");
+});
+
+test("canais de brinde: entram no texto do contrato sem mudar o valor; canal repetido ou fora da lista não vale", () => {
+  const texto = (f: Record<string, unknown>) => {
+    const { cliente, sched, marca } = clienteDoForm(normalizarForm({ ...FORM("x"), garantia: true, preco: "1.897,00", ...f }));
+    return clausulasContrato(cliente, sched, "1 de dezembro de 2026", marca).flatMap((c) => [...(c.paras ?? []), ...(c.list ?? [])]).join("\n");
+  };
+  const um = texto({ plano: "UM_CANAL", canal: "Shopee", bonus: ["Mercado Livre"] });
+  assert.match(um, /em marketplaces \(Shopee e Mercado Livre\)/);
+  assert.match(um, /Plano Um canal \(gestão de 2 \(dois\) canais de vendas: Shopee e Mercado Livre\)/);
+  assert.match(um, /2 \(dois\) canais de vendas em marketplaces, sendo 1 \(um\) contratado, à escolha da CONTRATANTE: Shopee; e 1 \(um\) de bônus, sem custo adicional, durante a vigência deste contrato: Mercado Livre/);
+  assert.match(um, /O canal de bônus é atendido nas mesmas condições/); assert.match(um, /1\.897,00/);
+  assert.doesNotMatch(um, /TikTok|1 \(um\) canal de vendas em marketplace,/);
+  assert.match(texto({ plano: "UM_CANAL", canal: "Shopee", bonus: ["TikTok Shop", "Mercado Livre"] }), /3 \(três\) canais .* 2 \(dois\) de bônus.*: Mercado Livre e TikTok Shop/);
+  assert.match(texto({ plano: "TRES_CANAIS", bonus: ["Amazon"] }), /4 \(quatro\) canais de vendas em marketplaces: Mercado Livre, Shopee, TikTok Shop e Amazon, sendo 2 \(dois\) contratados e 2 \(dois\) de bônus/);
+  assert.match(texto({ plano: "COMPLETO", bonus: ["Magalu"] }), /gestão de 4 \(quatro\) canais de vendas, Instagram e Facebook Ads/);
+
+  const nf = (f: Record<string, unknown>) => normalizarForm({ ...FORM("x"), ...f });
+  assert.equal(nf({ plano: "UM_CANAL", canal: "Shopee", bonus: ["Shopee", "Outro", 3] }).bonus, undefined);
+  assert.deepEqual(nf({ plano: "UM_CANAL", canal: "Shopee", bonus: ["Amazon", "Amazon"] }).bonus, ["Amazon"]);
+  assert.equal(nf({ plano: "TRES_CANAIS", bonus: ["Shopee"] }).bonus, undefined, "já está no plano");
+  for (const f of [{ plano: "ESCALE" }, { modelo: "barbearia" }]) assert.equal(nf({ ...f, bonus: ["Amazon"] }).bonus, undefined);
+  assert.equal(nf({ plano: "UM_CANAL", canal: "Shopee", bonus: "Amazon" }).bonus, undefined);
+  assert.equal(planoComCanais(nf({ plano: "UM_CANAL", canal: "Shopee", bonus: ["Mercado Livre"] })), "Um canal: Shopee + Mercado Livre (brinde)");
+  assert.equal(planoComCanais(nf({ plano: "TRES_CANAIS" })), "Três canais"); assert.equal(planoComCanais(nf({ plano: "ESCALE" })), "ESCALE");
 });
 
 // ── Rotas e ClickSign simulada ───────────────────────────────────────────────

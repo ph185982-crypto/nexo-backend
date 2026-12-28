@@ -5,7 +5,7 @@
 // garantia. Sem PIN, sem localStorage e sem ZapSign: o histórico mora no servidor e só ele fala com a ClickSign.
 import { useEffect, useMemo, useState } from "react";
 import { apiUrl } from "@/lib/api-url";
-import { camposFaltando, CANAIS_CONTRATO, rotuloPlano, type FormContrato } from "@/lib/comercial/contratos/modelo";
+import { camposFaltando, canaisDeBrinde, CANAIS_CONTRATO, opcoesDeBrinde, rotuloPlano, type FormContrato } from "@/lib/comercial/contratos/modelo";
 import { PLANOS_FORM, fmtBRL } from "@/lib/comercial/contratos/pdf";
 
 export const FORM_VAZIO: FormContrato = {
@@ -97,6 +97,7 @@ export function FormularioContrato({ inicial, oportunidadeId, contatoId, substit
     return () => { vivo = false; clearTimeout(t); };
   }, [f.cnpj]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const opcoesBrinde = opcoesDeBrinde(f), brinde = canaisDeBrinde(f);
   const falta = useMemo(() => camposFaltando(f), [f]);
 
   async function gerar() {
@@ -109,7 +110,7 @@ export function FormularioContrato({ inicial, oportunidadeId, contatoId, substit
     }
     setGerando(true);
     try {
-      const form = { ...f, preco: fmtBRL(f.preco) || f.preco };
+      const form = { ...f, preco: fmtBRL(f.preco) || f.preco, bonus: brinde.length ? brinde : undefined };
       const { gerarPDFAvanteza } = await import("@/lib/comercial/contratos/pdf");
       const pdf = await gerarPDFAvanteza(form);
       // Baixa uma cópia, como o app antigo fazia.
@@ -213,6 +214,23 @@ export function FormularioContrato({ inicial, oportunidadeId, contatoId, substit
                 <option value="">Escolha o canal</option>
                 {CANAIS_CONTRATO.map((c) => <option key={c} value={c}>{c}</option>)}
               </select></label>
+          )}
+          {opcoesBrinde.length > 0 && (f.plano !== "UM_CANAL" || f.canal) && (
+            <fieldset className="mt-3.5">
+              <legend className={rotulo}>Canais de brinde (opcional)</legend>
+              <div className="flex flex-wrap gap-2">
+                {opcoesBrinde.map((c) => {
+                  const sel = brinde.includes(c);
+                  return (
+                    <label key={c} className={`flex min-h-[44px] cursor-pointer items-center gap-2 rounded-full border px-4 text-[13px] font-semibold focus-within:ring-2 focus-within:ring-laranja ${sel ? "border-laranja bg-secondary" : "border-border bg-card hover:border-laranja"}`}>
+                      <input type="checkbox" checked={sel} onChange={() => set("bonus", sel ? brinde.filter((x) => x !== c) : [...brinde, c])} className="h-4 w-4 accent-[hsl(var(--laranja))]" />
+                      {c}
+                    </label>
+                  );
+                })}
+              </div>
+              <p className="mt-1.5 text-[12px] text-muted-foreground">Entra no contrato como bônus, sem custo adicional durante a vigência. O valor mensal não muda.</p>
+            </fieldset>
           )}
         </>
       )}
