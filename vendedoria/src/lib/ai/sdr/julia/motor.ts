@@ -5,16 +5,15 @@ import { rotuloSlot, type Slot } from "@/lib/agenda/slots";
 import type { SDRSession, SDRLLMResponse } from "../types";
 import { pareceNomeDePessoa } from "../handoff-gate";
 import {
-  ABERTURAS, PERGUNTA_CNPJ, PERGUNTA_FATURAMENTO, PERGUNTA_LOJA, PROIBIDO_SEMPRE, FATURAMENTO_FUTURO,
+  ABERTURAS, PERGUNTA_CNPJ, PERGUNTA_FATURAMENTO, PERGUNTA_LOJA, PROIBIDO, FATURAMENTO_FUTURO, TEXTO_TROCA_SEM_HORARIO, textoPresencaConfirmada,
   TEXTO_FOLLOWUP_2, TEXTO_PRESENCIAL, textoPresencialComHorarios, TEXTO_RECEBI_FOTO, TEXTO_RESPOSTA_AUTOMATICA,
   TEXTO_CNPJ_DEPOIS, TEXTO_CNPJ_INVALIDO, TEXTO_CNPJ_LEMBRETE, TEXTO_CNPJ_PORQUE, TEXTO_NOME_LEMBRETE, TEXTO_NOME_PORQUE, textoNomeRecebido, textoPedirCnpj, textoPedirNome,
   sem, textoFollowup1, textoFollowup1Pergunta, textoFollowup1Qualificado, textosConfirmacao, textosNovosHorarios, textosRetomarHorarios, textosQualificado,
   tipoDeAbertura, type Abertura,
 } from "./roteiro";
-import { proibidoDaPersona, type Persona } from "./persona";
 import { classificar, cnpjAtivo, lerFaixa, lojaOuEstoque, proximaPergunta, simOuNao, type Icp, type Pergunta } from "./icp";
 import { lerNumeroCnpj } from "./cnpj-lead";
-import { lerNome, lerProduto, ehMidia, ehRespostaAutomatica, escolherSlot, extrairEmail, pediuTrocarHorario } from "./sinais";
+import { lerNome, lerProduto, ehMidia, ehRespostaAutomatica, escolherSlot, extrairEmail, lerConfirmacao, pediuTrocarHorario } from "./sinais";
 
 export type AcaoTurno =
   | "abertura" | "perguntar" | "oferecer_horarios" | "pedir_nome" | "pedir_cnpj" | "marcar_ligacao"
@@ -187,12 +186,11 @@ export function anunciaRota(t: string): boolean {
 const PEDE_FOTO = /\b(mand[ae]r?|envi[ae]r?|pass[ae]r?|mostr[ae]r?|tem|teria)\b[^.!?\n]*\b(fotos?|imagens?|imagem)\b/i;
 
 /** Mensagens do modelo que podem sair: sem Nexo/600, sem pedir foto, sem pergunta de faturamento futuro, sem anunciar rota, no máximo 3. */
-export function limparMensagensDoModelo(msgs: Array<{ text: string }> | undefined, persona: Persona = "julia"): string[] {
-  const nome = proibidoDaPersona(persona);
+export function limparMensagensDoModelo(msgs: Array<{ text: string }> | undefined): string[] {
   return (msgs ?? [])
     .map((m) => String(m?.text ?? "").replace(/\*\*/g, "").trim())
     .filter((t) => !/^[1-4]\s?\)/.test(t)) // pedaço solto da lista de faturamento, que só o código manda
-    .filter((t) => t && !PROIBIDO_SEMPRE.test(t) && !nome.test(t) && !FATURAMENTO_FUTURO.test(t) && !citaPreco(t) && !anunciaRota(t) && !PEDE_FOTO.test(t))
+    .filter((t) => t && !PROIBIDO.test(t) && !FATURAMENTO_FUTURO.test(t) && !citaPreco(t) && !anunciaRota(t) && !PEDE_FOTO.test(t))
     .slice(0, 3);
 }
 
@@ -213,7 +211,6 @@ export function turnoJulia(e: {
   slotsLivres: Slot[];
   agora?: Date;
   nomePerfil?: string | null;
-  persona?: Persona;
 }): SaidaTurno {
   const agora = e.agora ?? new Date();
   const s: SDRSession = { ...e.sessao };
@@ -266,7 +263,7 @@ export function turnoJulia(e: {
   const icp = classificar(s);
   s.icp = icp;
   const nome = primeiroNome(s, e.nomePerfil);
-  const doModelo = limparMensagensDoModelo(e.llm?.messages, e.persona);
+  const doModelo = limparMensagensDoModelo(e.llm?.messages);
   const reacao = doModelo.filter((t) => !t.includes("?")).slice(0, 1);
   const respostaAPergunta = leadFezPergunta(e.mensagem) ? doModelo.slice(0, 2) : [];
 
@@ -335,10 +332,14 @@ export function turnoRespostaAutomatica(sessao: SDRSession, mensagem: string, an
   return { acao: "auto_resposta_pausa", mensagens: [], sessao: { ...sessao, auto_resposta: { detectada_em: agora.toISOString() } }, icp };
 }
 
-export type AcaoPosPassagem = "silencio" | "recebi_foto" | "oferecer_novos_horarios" | "remarcar" | "convite_email" | "cnpj_depois" | "nome_depois";
+export type AcaoPosPassagem = "silencio" | "recebi_foto" | "oferecer_novos_horarios" | "remarcar" | "convite_email" | "cnpj_depois" | "nome_depois" | "confirmou" | "trocar_sem_horario";
 
-/** Depois da passagem a Júlia fica em silêncio, com exceções: foto (uma vez), e-mail (convite), CNPJ, troca de horário e o nome, se ela perguntou. */
-export function turnoPosPassagem(e: { sessao: SDRSession; mensagem: string; slotsLivres: Slot[]; agora?: Date }): { acao: AcaoPosPassagem; mensagens: string[]; sessao: SDRSession; slotEscolhido?: string; email?: string } {
+/**
+ * Depois da passagem a conversa é do Pedro e a IA fica em silêncio, com exceções: foto (uma vez), e-mail (convite), CNPJ,
+ * a resposta ao pedido de confirmação (1/2), troca de horário e o nome, se ela perguntou. `faleiDepois`: já saiu outra
+ * mensagem nossa depois do pedido de confirmação.
+ */
+export function turnoPosPassagem(e: { sessao: SDRSession; mensagem: string; slotsLivres: Slot[]; agora?: Date; faleiDepois?: boolean }): { acao: AcaoPosPassagem; mensagens: string[]; sessao: SDRSession; slotEscolhido?: string; email?: string } {
   const s = { ...e.sessao };
   const email = extrairEmail(e.mensagem);
   if (email && s.reuniao_evento_id && s.email_convite !== email) return { acao: "convite_email", mensagens: [], sessao: { ...s, email_convite: email }, email };
@@ -348,12 +349,18 @@ export function turnoPosPassagem(e: { sessao: SDRSession; mensagem: string; slot
     const escolhido = escolherSlot(e.mensagem, s.slots_oferecidos ?? [], e.agora);
     if (escolhido) return { acao: "remarcar", mensagens: [], sessao: { ...s, horario_reuniao: escolhido, etapa: "ligacao_marcada" }, slotEscolhido: escolhido };
   }
-  if (pediuTrocarHorario(e.mensagem)) {
+  const resposta = s.confirmacao_pedida_em && s.etapa === "ligacao_marcada" ? lerConfirmacao(e.mensagem, e.faleiDepois) : null;
+  if (resposta === "confirmou" && s.horario_reuniao) {
+    const agora = e.agora ?? new Date();
+    return { acao: "confirmou", mensagens: [textoPresencaConfirmada(rotuloSlot(new Date(s.horario_reuniao), agora))], sessao: { ...s, confirmacao_pedida_em: undefined, presenca_confirmada_em: agora.toISOString() } };
+  }
+  if (resposta === "trocar" || pediuTrocarHorario(e.mensagem)) {
     const atual = s.horario_reuniao;
     const livres = e.slotsLivres.filter((x) => x.iso !== atual).slice(0, 2);
     if (livres.length) {
-      return { acao: "oferecer_novos_horarios", mensagens: textosNovosHorarios(livres[0].label, livres[1]?.label ?? null), sessao: { ...s, etapa: "remarcando", slots_oferecidos: livres.map((x) => x.iso) } };
+      return { acao: "oferecer_novos_horarios", mensagens: textosNovosHorarios(livres[0].label, livres[1]?.label ?? null), sessao: { ...s, etapa: "remarcando", slots_oferecidos: livres.map((x) => x.iso), confirmacao_pedida_em: undefined, presenca_confirmada_em: undefined } };
     }
+    if (resposta === "trocar") return { acao: "trocar_sem_horario", mensagens: [TEXTO_TROCA_SEM_HORARIO], sessao: { ...s, confirmacao_pedida_em: undefined } };
   }
   if (s.ultima_pergunta === "nome" && !pareceNomeDePessoa(s.nome)) {
     const nome = lerNome(e.mensagem, true);

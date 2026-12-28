@@ -1,5 +1,6 @@
-// Aviso da consultoria marcada ao dono (formato pedido em 26/12/2026). Sai em 3 mensagens no WhatsApp, para copiar cada
-// uma com um toque: 1) resumo do lead com horário, link e Receita; 2) só o nome do grupo; 3) só a mensagem para o grupo.
+// Aviso da consultoria marcada ao dono. Sai em 2 mensagens no WhatsApp: 1) resumo do lead com horário, link, Receita e o
+// link da conversa; 2) só a mensagem pronta, para copiar com um toque e mandar ao lead por este mesmo número (sem grupo
+// desde 28/12/2026).
 import { partesBRT } from "@/lib/agenda/slots";
 import { SEPARADOR_AVISO } from "@/lib/whatsapp/aviso-dono-regras";
 import { pareceNegocio } from "../handoff-gate";
@@ -8,7 +9,10 @@ import { cnpjAtivo, lojaOuEstoque } from "./icp";
 import { faturamentoInformado, formatarCnpj, negocioDaReceita, pontosDeAtencao, tempoAberta, type DadosReceita } from "./cnpj-lead";
 import { nomeDaPessoa, primeiroNome } from "./motor";
 
-export interface LeadDoAviso { phoneNumber: string; profileName: string | null; adHeadline?: string | null; adSourceId?: string | null }
+export interface LeadDoAviso { phoneNumber: string; profileName: string | null; adHeadline?: string | null; adSourceId?: string | null; conversationId?: string | null }
+
+export const linkDaConversa = (conversationId: string): string =>
+  `${(process.env.CRM_PUBLIC_URL || "https://nexo-vendedoria.vercel.app").replace(/\/$/, "")}/crm/conversations?id=${conversationId}`;
 
 const DIAS = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"];
 const dois = (n: number) => String(n).padStart(2, "0");
@@ -23,25 +27,14 @@ export function nomeDoNegocio(s: SDRSession, perfil: string | null): string | nu
   return s.empresa?.trim() || negocioDaReceita(s.receita) || doPerfil;
 }
 
-export function nomeDoGrupo(s: SDRSession, perfil: string | null, inicio: Date | null): string {
-  const quem = [primeiroNome(s, perfil), nomeDoNegocio(s, perfil)].filter(Boolean).join(" | ").slice(0, 60).trim() || "cliente";
-  const q = inicio ? quando(inicio) : null;
-  return `Diagnóstico ${quem}${q ? ` - ${q.data} às ${q.hora}` : ""} Avanteza`;
-}
-
-export function mensagemDoGrupo(s: SDRSession, perfil: string | null, inicio: Date | null, meet: string | null): string {
-  const nome = primeiroNome(s, perfil);
-  const negocio = nomeDoNegocio(s, perfil);
-  const q = inicio ? quando(inicio) : null;
-  const alvo = negocio ? `a ${negocio}` : lojaOuEstoque(s) === true ? "a sua loja" : "o seu caso";
+/** Mensagem pronta para o Pedro mandar ao lead na conversa (a IA já avisou que ele fala por aqui). */
+export function mensagemDoPedro(s: SDRSession, perfil: string | null, inicio: Date | null): string {
+  const nome = primeiroNome(s, perfil), negocio = nomeDoNegocio(s, perfil);
+  const p = inicio ? partesBRT(inicio) : null, q = inicio ? quando(inicio) : null;
   return [
-    `Oi${nome ? `, ${nome}` : ""}! Tudo bem? Aqui é o Pedro, da Avanteza 👋`,
-    "",
-    `Criei este grupo pra nossa consultoria gratuita.${q ? " Ficou assim:" : " Qual o melhor dia e horário pra você?"}`,
-    ...(q ? ["", `📅 ${q.dia}, ${q.data}, às ${q.hora}`, "⏱️ 45 minutos, por vídeo", ...(meet ? [`🎥 ${meet}`] : [])] : []),
-    "",
-    `Vou olhar ${alvo} com você e te mostrar um plano de 3 ações pros próximos 30 dias nos marketplaces.`,
-    ...(q ? ["", "Pode me confirmar se esse horário está certo pra você?"] : []),
+    `Oi${nome ? `, ${nome}` : ""}! Agora é o Pedro mesmo 👋`,
+    `${q ? `Sou eu que vou te atender ${p!.diaSemana % 6 === 0 ? "no" : "na"} ${q.dia.toLowerCase()}, ${q.data}, às ${q.hora}, por vídeo.` : "Sou eu que vou te atender na consultoria, por vídeo."} ${negocio ? `Já vi aqui sobre a ${negocio}.` : "Já vi aqui a sua conversa com o meu time."}`,
+    !q ? "Qual o melhor dia e horário pra você?" : lojaOuEstoque(s) === false ? "Me conta: qual produto você quer vender primeiro?" : "Me conta: qual produto você mais vende hoje?",
   ].join("\n");
 }
 
@@ -114,37 +107,51 @@ function passagem(lead: LeadDoAviso, s: SDRSession): string {
 export function descricaoDaAgenda(lead: LeadDoAviso, s: SDRSession): string {
   const negocio = nomeDoNegocio(s, lead.profileName);
   return [
-    "Consultoria gratuita com um consultor da Avanteza: 45 minutos por vídeo.",
+    "Consultoria gratuita com o Pedro, da Avanteza: 45 minutos por vídeo.",
     "No fim, um plano de 3 ações para os próximos 30 dias nos marketplaces.",
     ...(negocio ? ["", `Empresa: ${negocio}`] : []),
   ].join("\n");
 }
 
-/** O aviso inteiro (resumo + nome do grupo + mensagem pronta), com o separador que a entrega usa para partir. */
+const comoMandar = (lead: LeadDoAviso) => lead.conversationId
+  ? `👇 Mande ainda hoje a mensagem abaixo, nesta conversa:\n${linkDaConversa(lead.conversationId)}`
+  : "👇 Mande ainda hoje a mensagem abaixo na conversa do lead.";
+
+/** O aviso inteiro (resumo + mensagem pronta), com o separador que a entrega usa para partir. */
 export function avisoDaConsultoria(lead: LeadDoAviso, s: SDRSession, inicio: Date | null, meet: string | null, o: { titulo?: string; agora?: Date } = {}): string {
-  return [
-    `${resumoDoLead(lead, s, inicio, meet, o)}\n\n👇 Abaixo: o nome do grupo e a mensagem, é só copiar.`,
-    nomeDoGrupo(s, lead.profileName, inicio),
-    mensagemDoGrupo(s, lead.profileName, inicio, meet),
-  ].join(SEPARADOR_AVISO);
+  return [`${resumoDoLead(lead, s, inicio, meet, o)}\n\n${comoMandar(lead)}`, mensagemDoPedro(s, lead.profileName, inicio)].join(SEPARADOR_AVISO);
 }
 
-/** O lead disse o nome depois de a consultoria já estar marcada: nome do grupo e mensagem pronta de novo, corrigidos. */
-export function avisoNomeDepois(lead: LeadDoAviso, s: SDRSession, meet: string | null): string {
-  const inicio = s.horario_reuniao ? new Date(s.horario_reuniao) : null;
-  const q = inicio ? quando(inicio) : null;
+/** Consultoria remarcada: só o resumo (a apresentação do Pedro já foi). */
+export function avisoRemarcada(lead: LeadDoAviso, s: SDRSession, inicio: Date, meet: string | null): string {
+  return [resumoDoLead(lead, s, inicio, meet, { titulo: "🔁 *CONSULTORIA REMARCADA*" }), ...(lead.conversationId ? [`💬 ${linkDaConversa(lead.conversationId)}`] : [])].join("\n\n");
+}
+
+const quemEQuando = (lead: LeadDoAviso, s: SDRSession): string[] => {
+  const q = s.horario_reuniao ? quando(new Date(s.horario_reuniao)) : null;
+  return [`📱 +${lead.phoneNumber}`, ...(q ? [`Consultoria: ${q.dia}, ${q.data}, às ${q.hora}`] : [])];
+};
+const quemE = (lead: LeadDoAviso, s: SDRSession) => nomeDaPessoa(s, lead.profileName) ?? nomeDoNegocio(s, lead.profileName) ?? `+${lead.phoneNumber}`;
+
+/** O lead disse o nome depois de a consultoria já estar marcada: a mensagem pronta de novo, com o nome. */
+export function avisoNomeDepois(lead: LeadDoAviso, s: SDRSession): string {
   return [
-    [`👤 *CHEGOU O NOME: ${nomeDaPessoa(s, null) ?? "não informado"}*`, `📱 +${lead.phoneNumber}`, ...(q ? [`Consultoria: ${q.dia}, ${q.data}, às ${q.hora}`] : []), "", "👇 Nome do grupo e mensagem corrigidos, use estes:"].join("\n"),
-    nomeDoGrupo(s, lead.profileName, inicio),
-    mensagemDoGrupo(s, lead.profileName, inicio, meet),
+    [`👤 *CHEGOU O NOME: ${nomeDaPessoa(s, null) ?? "não informado"}*`, ...quemEQuando(lead, s), "", "👇 Se ainda não mandou a mensagem, use esta, já com o nome:"].join("\n"),
+    mensagemDoPedro(s, lead.profileName, s.horario_reuniao ? new Date(s.horario_reuniao) : null),
   ].join(SEPARADOR_AVISO);
 }
 
 /** O lead mandou o CNPJ depois de a consultoria já estar marcada. */
 export function avisoCnpjDepois(lead: LeadDoAviso, s: SDRSession): string {
-  const inicio = s.horario_reuniao ? new Date(s.horario_reuniao) : null;
+  return [`🏢 *CHEGOU O CNPJ* de ${(primeiroNome(s, lead.profileName) ?? lead.profileName ?? `+${lead.phoneNumber}`).trim()}`, `📱 +${lead.phoneNumber}`, "", ...blocoReceita(s)].join("\n");
+}
+
+/** Resposta ao pedido de confirmação: confirmou, ou quer trocar (com ou sem horário livre para oferecer). */
+export function avisoConfirmacao(lead: LeadDoAviso, s: SDRSession, tipo: "confirmou" | "ofereci" | "sem_horario"): string {
   return [
-    [`🏢 *CHEGOU O CNPJ* de ${(primeiroNome(s, lead.profileName) ?? lead.profileName ?? `+${lead.phoneNumber}`).trim()}`, `📱 +${lead.phoneNumber}`, "", ...blocoReceita(s), "", "👇 Nome do grupo com a empresa:"].join("\n"),
-    nomeDoGrupo(s, lead.profileName, inicio),
-  ].join(SEPARADOR_AVISO);
+    tipo === "confirmou" ? `✅ *${quemE(lead, s)} CONFIRMOU A CONSULTORIA*` : `🔁 *${quemE(lead, s)} QUER TROCAR O HORÁRIO*`,
+    ...quemEQuando(lead, s),
+    ...(tipo === "ofereci" ? ["Já ofereci outros horários. Aviso quando a pessoa escolher."] : tipo === "sem_horario" ? ["⚠️ Não achei horário livre na agenda. Perguntei o melhor dia: combine você na conversa."] : []),
+    ...(lead.conversationId ? [`💬 ${linkDaConversa(lead.conversationId)}`] : []),
+  ].join("\n");
 }

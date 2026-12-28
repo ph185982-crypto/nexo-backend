@@ -1,6 +1,5 @@
 // Efeitos do roteiro da Júlia no banco/WhatsApp: passagem para o Pedro (consultoria gratuita marcada, com Meet), aviso ao
 // Pedro no formato novo, pós-passagem (foto uma vez, e-mail → convite, troca de horário), tag "Prioridade" e follow-up.
-import { aplicarPersona, carregarPersona } from "./persona";
 import { prisma } from "@/lib/prisma/client";
 import { sendWhatsAppMessage, sendWhatsAppVideo } from "@/lib/whatsapp/send";
 import { moverLeadPorTipo } from "@/lib/crm/pipeline-mover";
@@ -15,10 +14,11 @@ import type { SDRSession } from "../types";
 import { acquireAiLock, releaseAiLock } from "@/lib/ai/conversation-lock";
 import { loadSdrSession, saveSdrSession } from "../session";
 import { dadosParaEventoCrm, sincronizarQualificacaoNoLead } from "../sincronizar-crm";
-import { avisoCnpjDepois, avisoNomeDepois, avisoDaConsultoria, descricaoDaAgenda, nomeDoNegocio } from "./aviso";
+import { avisoCnpjDepois, avisoConfirmacao, avisoNomeDepois, avisoDaConsultoria, avisoRemarcada, descricaoDaAgenda, nomeDoNegocio } from "./aviso";
 import { buscarReceita, negocioDaReceita } from "./cnpj-lead";
 import { ehPrioridade } from "./icp";
 import { nomeDaPessoa, primeiroNome, turnoPosPassagem } from "./motor";
+import { lerConfirmacao } from "./sinais";
 import { LEGENDA_VIDEO, textoNomeDepois, linhaConsultoria, textoConviteEmail, textosConfirmacao, textosHorarioOcupado, textosSemHorario } from "./roteiro";
 
 export interface Provedor { businessPhoneNumberId: string; accessToken: string | null; organizationId: string }
@@ -36,8 +36,6 @@ export const videoDepoimentos = (): string | null => {
 /** Manda os balões e grava cada um na conversa. Falha num balão não derruba os outros. */
 export async function enviarBaloes(conversationId: string, p: Provedor, para: string, textos: string[], citar?: string, sandbox = false): Promise<void> {
   if (sandbox) return;
-  const persona = await carregarPersona();
-  textos = textos.map((t) => aplicarPersona(t, persona));
   for (let i = 0; i < textos.length; i++) {
     if (i > 0) await new Promise((r) => setTimeout(r, 1200));
     try {
@@ -84,7 +82,7 @@ export async function encerrarFollowups(conversationId: string): Promise<void> {
 
 /**
  * Passagem para o Pedro: marca a consultoria gratuita (CalendarEvent "Consultoria Avanteza – [nome]", Meet pelo Google da
- * Central), confirma ao lead com o link, o grupo de diagnóstico, o convite por e-mail e o vídeo, liga humanTakeover SEMPRE,
+ * Central), confirma ao lead com o link, quem atende, o convite por e-mail e o vídeo, liga humanTakeover SEMPRE,
  * move para Reunião e avisa o Pedro. Devolve a sessão final, ou null se o
  * horário acabou de ser ocupado (aí já reofereceu outros horários ao lead).
  */
@@ -138,7 +136,7 @@ export async function efetivarPassagem(a: {
     ultima_pergunta: s.nome_pedido_em && !nomeDaPessoa(s, lead.profileName) ? "nome" : undefined };
   await saveSdrSession(conversationId, s).catch(() => {});
 
-  // Lead: confirmação com link + grupo de diagnóstico + convite por e-mail + vídeo (ou, sem horário, o Pedro combina direto).
+  // Lead: confirmação com link + quem atende + convite por e-mail + vídeo (ou, sem horário, o Pedro combina direto).
   const video = videoDepoimentos();
   if (rotulo) {
     await enviarBaloes(conversationId, p, lead.phoneNumber, textosConfirmacao(rotulo, meet), a.citar, a.sandbox);
@@ -163,26 +161,31 @@ export async function efetivarPassagem(a: {
   await sincronizarQualificacaoNoLead(lead.id, s).catch(() => {});
   if (ehPrioridade(s)) await marcarPrioridade(lead.id, p.organizationId).catch(() => {});
 
-  // Pedro: resumo, nome do grupo e mensagem pronta, cada um num balão (WhatsApp com a janela aberta; senão fica pendente + push + CRM).
+  // Pedro: resumo e mensagem pronta, cada um num balão (WhatsApp com a janela aberta; senão fica pendente + push + CRM).
   if (!a.sandbox) {
     const l = await prisma.lead.findUnique({ where: { id: lead.id }, select: { adHeadline: true, adSourceId: true } }).catch(() => null);
-    await notificar(avisoDaConsultoria({ ...lead, ...(l ?? {}) }, s, rotulo ? inicio : null, meet), p, lead.id, conversationId);
+    await notificar(avisoDaConsultoria({ ...lead, ...(l ?? {}), conversationId }, s, rotulo ? inicio : null, meet), p, lead.id, conversationId);
   }
   console.log(`[Júlia] Passagem feita | lead=${lead.id} | consultoria=${rotulo ?? "a combinar"} | meet=${meet ? "sim" : "não"}`);
   return s;
 }
 
 /**
- * Depois da passagem: só responde foto (uma vez), e-mail (convite do Google Agenda) e troca de horário. Fora isso, a
- * Júlia fica em silêncio.
+ * Depois da passagem: só responde foto (uma vez), e-mail (convite do Google Agenda), a confirmação da consultoria (1/2) e
+ * troca de horário. Fora isso, a conversa é do Pedro e a IA fica em silêncio.
  */
 export async function tratarPosPassagem(a: {
   conversationId: string; sessao: SDRSession; mensagem: string; lead: LeadRef; provedor: Provedor; citar?: string; sandbox?: boolean;
 }): Promise<void> {
   const { conversationId, lead, provedor: p } = a;
-  const precisaAgenda = a.sessao.etapa === "remarcando" || /hor|remarc|reagend|outro dia|n[aã]o (vou )?(consigo|posso|d[aá])|adiar|mudar|trocar/i.test(a.mensagem);
+  const pedidoEm = a.sessao.confirmacao_pedida_em ? new Date(a.sessao.confirmacao_pedida_em) : null;
+  // o Pedro já escreveu depois do pedido de confirmação: "sim" pode ser resposta a ele, só "1" e "2" valem
+  const faleiDepois = pedidoEm ? (await prisma.whatsappMessage.count({ where: { conversationId, role: "ASSISTANT", sentAt: { gt: new Date(pedidoEm.getTime() + 5000) } } }).catch(() => 1)) > 0 : false;
+  const querTrocar = pedidoEm !== null && lerConfirmacao(a.mensagem, faleiDepois) === "trocar";
+  const precisaAgenda = querTrocar || a.sessao.etapa === "remarcando" || /hor|remarc|reagend|outro dia|n[aã]o (vou )?(consigo|posso|d[aá])|adiar|mudar|trocar/i.test(a.mensagem);
   const slots = precisaAgenda ? await buscarSlotsConsultoria(p.organizationId, new Date(), a.sessao.horario_reuniao ? [a.sessao.horario_reuniao] : []).catch(() => []) : [];
-  const out = turnoPosPassagem({ sessao: a.sessao, mensagem: a.mensagem, slotsLivres: slots });
+  const out = turnoPosPassagem({ sessao: a.sessao, mensagem: a.mensagem, slotsLivres: slots, faleiDepois });
+  const leadAviso = { ...lead, conversationId };
 
   if (out.acao === "silencio") return;
   if (out.acao === "convite_email") {
@@ -206,9 +209,9 @@ export async function tratarPosPassagem(a: {
     await saveSdrSession(conversationId, s).catch(() => {});
     await enviarBaloes(conversationId, p, lead.phoneNumber, out.mensagens, a.citar, a.sandbox);
     await sincronizarQualificacaoNoLead(lead.id, s).catch(() => {}); // grava o nome no lead
-    const e = s.reuniao_evento_id ? await prisma.calendarEvent.findFirst({ where: { id: s.reuniao_evento_id, leadId: lead.id }, select: { id: true, googleMeetLink: true } }).catch(() => null) : null;
+    const e = s.reuniao_evento_id ? await prisma.calendarEvent.findFirst({ where: { id: s.reuniao_evento_id, leadId: lead.id }, select: { id: true } }).catch(() => null) : null;
     if (e) await prisma.calendarEvent.update({ where: { id: e.id }, data: { title: `${TITULO_CONSULTORIA} – ${s.nome}` } }).catch((x) => console.error("[Júlia] Nome não entrou no compromisso:", x));
-    if (!a.sandbox) await notificar(avisoNomeDepois(lead, s, e?.googleMeetLink ?? null), p, lead.id, conversationId);
+    if (!a.sandbox) await notificar(avisoNomeDepois(lead, s), p, lead.id, conversationId);
     return;
   }
   if (out.acao === "recebi_foto") {
@@ -218,9 +221,12 @@ export async function tratarPosPassagem(a: {
     await saveSdrSession(conversationId, out.sessao).catch(() => {});
     return;
   }
-  if (out.acao === "oferecer_novos_horarios") {
-    await enviarBaloes(conversationId, p, lead.phoneNumber, out.mensagens, a.citar, a.sandbox);
+  if (out.acao === "confirmou" || out.acao === "trocar_sem_horario" || out.acao === "oferecer_novos_horarios") {
     await saveSdrSession(conversationId, out.sessao).catch(() => {});
+    await enviarBaloes(conversationId, p, lead.phoneNumber, out.mensagens, a.citar, a.sandbox);
+    if (!a.sandbox && (out.acao !== "oferecer_novos_horarios" || querTrocar)) {
+      await notificar(avisoConfirmacao(leadAviso, a.sessao, out.acao === "confirmou" ? "confirmou" : out.acao === "trocar_sem_horario" ? "sem_horario" : "ofereci"), p, lead.id, conversationId);
+    }
     return;
   }
   // remarcar
@@ -239,12 +245,12 @@ export async function tratarPosPassagem(a: {
     resumo: descricaoDaAgenda(lead, out.sessao), eventoAnteriorId: a.sessao.reuniao_evento_id, email: a.sessao.email_convite ?? null,
   }).catch((e) => { console.error("[Júlia] Falha ao remarcar:", e); return null; });
   const rotulo = rotuloSlot(inicio);
-  const s: SDRSession = { ...out.sessao, reuniao_evento_id: r?.eventoId ?? a.sessao.reuniao_evento_id, horario_reuniao: inicio.toISOString(), etapa: "ligacao_marcada" };
+  const s: SDRSession = { ...out.sessao, reuniao_evento_id: r?.eventoId ?? a.sessao.reuniao_evento_id, horario_reuniao: inicio.toISOString(), etapa: "ligacao_marcada", confirmacao_pedida_em: undefined, presenca_confirmada_em: undefined };
   await saveSdrSession(conversationId, s).catch(() => {});
   await prisma.lead.update({ where: { id: lead.id }, data: { reuniaoEm: inicio } }).catch(() => {});
   await enviarBaloes(conversationId, p, lead.phoneNumber, [linhaConsultoria(rotulo, r?.meetLink ?? null)], a.citar, a.sandbox);
   if (r) await emitirEventoCrm({ tipo: "reuniao.agendada", leadId: lead.id, reuniaoEm: inicio.toISOString(), dados: dadosParaEventoCrm(s) });
-  if (!a.sandbox) await notificar(avisoDaConsultoria(lead, s, inicio, r?.meetLink ?? null, { titulo: "🔁 *CONSULTORIA REMARCADA*" }), p, lead.id, conversationId);
+  if (!a.sandbox) await notificar(avisoRemarcada(leadAviso, s, inicio, r?.meetLink ?? null), p, lead.id, conversationId);
 }
 
 /** Consultoria marcada sem o nome da pessoa (`pedir_nome_depois`): pergunta uma vez, só com a janela de 24 h aberta. */

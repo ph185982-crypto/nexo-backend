@@ -64,6 +64,10 @@ export interface SDRSession {
   nome_insistiu?: boolean;
   /** O nome do perfil do WhatsApp não é nome de pessoa (frase, loja, apelido solto): não chamar o lead por ele. */
   perfil_nao_e_nome?: boolean;
+  /** Quando saiu o pedido "responde 1 pra confirmar ou 2 pra trocar"; some quando o lead responde ou remarca. */
+  confirmacao_pedida_em?: string;
+  /** O lead confirmou presença na consultoria marcada (ISO). */
+  presenca_confirmada_em?: string;
   /** Quando a IA pediu o número do CNPJ (pede uma vez; sem resposta, a consultoria é confirmada assim mesmo). */
   cnpj_pedido_em?: string;
   /** Já insistiu uma vez (número errado ou dúvida): na próxima, confirma sem ele. */

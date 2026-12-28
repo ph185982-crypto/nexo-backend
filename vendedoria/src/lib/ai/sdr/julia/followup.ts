@@ -4,7 +4,6 @@
 // numa etapa de tentativa — quem já respondeu fica em Qualificação). 24 h depois do 2º toque sem resposta, o passo 3
 // (sem mensagem) leva para "Perdido": motivo "Sem resposta" (nunca respondeu) ou "Parou de responder" (sumiu no meio
 // da qualificação).
-import { aplicarPersona, carregarPersona } from "./persona";
 import { prisma } from "@/lib/prisma/client";
 import { sendWhatsAppMessage, sendWhatsAppTemplate } from "@/lib/whatsapp/send";
 import { planejarEnvio } from "@/lib/followup/janela";
@@ -56,7 +55,6 @@ export async function followupJulia(fu: ItemFollowup, sessao: SDRSession, ultima
   let enviou = false;
   try {
     if (envio.modo === "texto" && plano.texto) {
-      plano.texto = aplicarPersona(plano.texto, await carregarPersona());
       const wamid = await sendWhatsAppMessage(fu.phoneNumberId, fu.phoneNumber, plano.texto, token);
       await prisma.whatsappMessage.create({ data: { content: plano.texto, type: "TEXT", role: "ASSISTANT", sentAt: agora, status: "SENT", conversationId: fu.conversationId, ...(wamid ? { wamid } : {}) } });
       enviou = true;
