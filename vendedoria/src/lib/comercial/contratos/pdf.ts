@@ -260,10 +260,14 @@ export function clausulasContrato(cliente: Cliente, sched: Cronograma, dateStr: 
       "Indicar um ponto focal responsável pela comunicação com a equipe da CONTRATADA",
       "Respeitar o prazo mínimo de contrato"] },
     { title: "Rescisão", paras: [
-      "9.1 RESCISÃO PELA CONTRATANTE: A CONTRATANTE poderá rescindir este contrato a qualquer momento, sem incidência de multa ou juros, desde que notifique a CONTRATADA por escrito com antecedência mínima de 30 (trinta) dias. Neste caso, ficará devida exclusivamente a parcela do último mês de serviços prestados (equivalente aos 30 dias de atendimento em curso), sem qualquer outro encargo adicional.",
-      "9.2 AUSÊNCIA DE AVISO PRÉVIO: Caso a CONTRATANTE não observe o prazo mínimo de aviso de 30 dias, fica devida a parcela correspondente aos 30 (trinta) dias de serviços que seriam prestados nesse período, a título de ressarcimento pela indisponibilização da equipe alocada, sem que isso configure multa.",
-      "9.3 RESCISÃO PELA CONTRATADA: A CONTRATADA poderá rescindir este contrato por descumprimento das obrigações da CONTRATANTE, em especial inadimplência superior a 15 dias, mediante notificação por escrito, sem qualquer ônus para a CONTRATANTE além das parcelas já vencidas.",
-      `9.4 ${cliente.garantia ? "Ressalvada a Garantia de Execução (cláusula 10), não haverá devolução do valor do 1º pagamento (cláusula 6.1)" : "Em nenhuma hipótese haverá devolução do valor do 1º pagamento (cláusula 6.1)"}, por tratar-se de serviço já executado.`] },
+      // Ordem do dono (28/12/2026): nos planos atuais o cliente não sai antes do prazo com aviso de 30 dias.
+      // Barbearia e planos antigos (só "Gerar de novo") seguem com o texto que foi assinado.
+      ...(atual ? [] : [
+        "9.1 RESCISÃO PELA CONTRATANTE: A CONTRATANTE poderá rescindir este contrato a qualquer momento, sem incidência de multa ou juros, desde que notifique a CONTRATADA por escrito com antecedência mínima de 30 (trinta) dias. Neste caso, ficará devida exclusivamente a parcela do último mês de serviços prestados (equivalente aos 30 dias de atendimento em curso), sem qualquer outro encargo adicional.",
+        "9.2 AUSÊNCIA DE AVISO PRÉVIO: Caso a CONTRATANTE não observe o prazo mínimo de aviso de 30 dias, fica devida a parcela correspondente aos 30 (trinta) dias de serviços que seriam prestados nesse período, a título de ressarcimento pela indisponibilização da equipe alocada, sem que isso configure multa.",
+      ]),
+      `${atual ? "9.1" : "9.3"} RESCISÃO PELA CONTRATADA: A CONTRATADA poderá rescindir este contrato por descumprimento das obrigações da CONTRATANTE, em especial inadimplência superior a 15 dias, mediante notificação por escrito, sem qualquer ônus para a CONTRATANTE além das parcelas já vencidas.`,
+      `${atual ? "9.2" : "9.4"} ${cliente.garantia ? "Ressalvada a Garantia de Execução (cláusula 10), não haverá devolução do valor do 1º pagamento (cláusula 6.1)" : "Em nenhuma hipótese haverá devolução do valor do 1º pagamento (cláusula 6.1)"}, por tratar-se de serviço já executado.`] },
   ];
   if (cliente.garantia) out.push({ key: "garantia", title: "Garantia de execução", paras: garantiaTexto(10).split("\n\n") });
   out.push(
