@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { assinar, assinaturaValida, transcritorAtivo } from "@/lib/ai/transcritor/cliente";
-import { ehOgg, partirNoSilencio, pastaDoModelo, transcrever } from "@/lib/ai/transcritor/motor";
+import { depoisDaGuia, ehOgg, ehRespostaCurta, juntar, partirNoSilencio, pastaDoModelo, transcrever } from "@/lib/ai/transcritor/motor";
 import { AUDIO_FALHOU, AUDIO_PENDENTE, audioNaoLido, textoDoLead } from "@/lib/whatsapp/audio-regras";
 
 const temBanco = Boolean(process.env.DATABASE_URL);
@@ -45,6 +45,15 @@ test("rótulos: a fala chega ao roteiro sem o prefixo; áudio não lido é recon
   assert.equal(textoDoLead("oi"), "oi");
   for (const t of [AUDIO_FALHOU, AUDIO_PENDENTE, "[Áudio recebido — erro na transcrição]"]) assert.ok(audioNaoLido(t));
   assert.ok(!audioNaoLido("[Áudio transcrito]: oi"));
+});
+
+test("áudio curto: descarta a frase-guia; só pontuação é vazio; sozinho só vale resposta curta em português", () => {
+  const r = { text: "", tokens: ["\u2581foi", "\u2581justo", ".", "\u2581Pode", "\u2581ser"], timestamps: [5, 6, 6.4, 7.6, 7.9] };
+  assert.equal(depoisDaGuia(r, 7.3), "Pode ser");
+  assert.equal(depoisDaGuia({ text: "", tokens: ["\u2581a", "."], timestamps: [1, 7.5] }, 7.3), "");
+  for (const t of ["Sim.", "Não", "Bom dia!", "Tá bom", "Pode ser."]) assert.ok(ehRespostaCurta(t), t);
+  for (const t of ["What", "Okay.", "I'll do it.", "Open the one special.", ""]) assert.ok(!ehRespostaCurta(t), t);
+  assert.deepEqual([...juntar(new Float32Array([1]), new Float32Array([2, 3]))], [1, 2, 3]);
 });
 
 test("transcreve de verdade (só onde o modelo foi baixado)", { skip: !pastaDoModelo(), timeout: 60_000 }, async () => {

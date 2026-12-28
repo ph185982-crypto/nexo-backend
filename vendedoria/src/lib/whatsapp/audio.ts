@@ -3,13 +3,13 @@
 import { prisma } from "@/lib/prisma/client";
 import { transcribeAudio } from "@/lib/ai/transcription";
 import { transcritorAtivo } from "@/lib/ai/transcritor/cliente";
-import { AUDIO_FALHOU, AUDIO_PENDENTE, PREFIXO_AUDIO, audioNaoLido } from "./audio-regras";
+import { AUDIO_FALHOU, AUDIO_PENDENTE, PREFIXO_AUDIO, audioNaoLido, TEXTOS_ERRADOS } from "./audio-regras";
 import { downloadMedia, getMediaUrl } from "./media";
 
 /** Transcreve e grava o texto na mensagem. Devolve o conteúdo final. Nunca lança. */
 export async function transcreverMensagem(id: string, mediaId: string, mime: string | undefined, token: string | undefined): Promise<string> {
   const atual = await prisma.whatsappMessage.findUnique({ where: { id }, select: { content: true } }).catch(() => null);
-  if (atual && !audioNaoLido(atual.content)) return atual.content;
+  if (atual && !audioNaoLido(atual.content) && !TEXTOS_ERRADOS.includes(atual.content)) return atual.content;
   let conteudo = AUDIO_FALHOU;
   if (token) {
     try {
@@ -39,12 +39,12 @@ export async function esperarAudios(conversationId: string, maxMs = 40_000, pass
 export async function recuperarAudios(agora: Date = new Date(), orcamentoMs = 30_000): Promise<number> {
   const fim = Date.now() + orcamentoMs;
   const msgs = await prisma.whatsappMessage.findMany({
-    where: { role: "USER", type: "AUDIO", content: { startsWith: "[Áudio recebido" }, mediaUrl: { not: null }, sentAt: { gte: new Date(agora.getTime() - 7 * 86_400_000), lt: new Date(agora.getTime() - 5 * 60_000) } },
+    where: { role: "USER", type: "AUDIO", OR: [{ content: { startsWith: "[Áudio recebido" } }, { content: { in: TEXTOS_ERRADOS } }], mediaUrl: { not: null }, sentAt: { gte: new Date(agora.getTime() - 7 * 86_400_000), lt: new Date(agora.getTime() - 5 * 60_000) } },
     orderBy: { sentAt: "desc" }, take: 20,
     select: { id: true, mediaUrl: true, conversation: { select: { provider: { select: { accessToken: true } } } } },
   });
   // o transcritor próprio tem a vez dele, mesmo no áudio que a reserva (OpenAI sem crédito) já recusou
-  const tentativa = transcritorAtivo() ? "audio-proprio" : "audio-releitura";
+  const tentativa = transcritorAtivo() ? "audio-proprio-2" : "audio-releitura";
   let n = 0;
   for (const m of msgs) {
     if (Date.now() > fim) break;

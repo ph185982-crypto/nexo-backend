@@ -26,7 +26,7 @@ function base(): string {
   return (process.env.NEXTAUTH_URL ?? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL ?? process.env.VERCEL_URL}`).replace(/\/+$/, "");
 }
 
-/** Texto do áudio, ou null (sem fala, formato não suportado, fora do ar). Nunca lança. */
+/** Texto do áudio; "" = ouviu e não entendeu fala; null = não conseguiu ouvir (formato, fora do ar). Nunca lança. */
 export async function transcreverNoServidor(audio: Buffer): Promise<string | null> {
   if (!audio.length || audio.length > MAX_BYTES) return null;
   try {
@@ -38,7 +38,7 @@ export async function transcreverNoServidor(audio: Buffer): Promise<string | nul
     const d = (await r.json().catch(() => ({}))) as { texto?: string; segundos?: number; ms?: number; erro?: string };
     if (!r.ok) { console.error(`[Transcritor] HTTP ${r.status}: ${d.erro ?? ""}`); return null; }
     console.log(`[Transcritor] ${d.segundos} s de áudio em ${d.ms} ms`);
-    return d.texto?.trim() || null;
+    return d.texto?.trim() ?? "";
   } catch (e) {
     console.error("[Transcritor]", e instanceof Error ? e.message : e);
     return null;
