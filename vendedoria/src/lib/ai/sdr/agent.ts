@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/prisma/client";
 import { callOpenAI, callAnthropic, callGemini } from "@/lib/ai/llm-client";
-import { sendWhatsAppMessage, simulateTypingDelay } from "@/lib/whatsapp/send";
+import { mostrarDigitando, sendWhatsAppMessage } from "@/lib/whatsapp/send";
 import { detectDesinteresse } from "@/lib/ai/agent";
 import { cancelFollowUpJobs } from "@/lib/queue/followup-queue";
 import { moverLeadPorTipo } from "@/lib/crm/pipeline-mover";
@@ -22,12 +22,13 @@ import { proximoEnvio } from "@/lib/followup/janela";
 import { dataDoToque } from "@/lib/followup/cadencia";
 import { buildSdrSystemPrompt } from "./prompt";
 import { turnoAbertura, turnoJulia, turnoRespostaAutomatica, type SaidaTurno } from "./julia/motor";
-import { agendarFollowup, efetivarPassagem, encerrarFollowups, enviarBaloes, marcarPrioridade, tratarPosPassagem } from "./julia/efeitos";
+import { agendarFollowup, efetivarPassagem, encerrarFollowups, enviarBaloes, marcarPrioridade, reagir, tratarPosPassagem } from "./julia/efeitos";
 import { cnpjAtivo, ehPrioridade, lojaOuEstoque } from "./julia/icp";
 import { REFORMULADAS, TEXTO_OPT_OUT } from "./julia/roteiro";
 import { MENSAGEM_FALHA_SDR } from "./fallback";
 import { deepseekAtivo, deepseekChat } from "@/lib/ai/deepseek";
 import { ehApenasCortesia, TEXTO_REACAO } from "./cortesia";
+import { comReacao, escolherReacao } from "./julia/reacao";
 import { type SDRSession, type SDRLLMResponse, SDR_EMPTY_SESSION } from "./types";
 import { esperarAudios } from "@/lib/whatsapp/audio";
 import { audioNaoLido, textoDoLead } from "@/lib/whatsapp/audio-regras";
@@ -680,6 +681,10 @@ async function runSdrResponse(
   }
 
   // ── Turno do roteiro ─────────────────────────────────────────────────────────────────────────────────
+  // "digitando…" já durante a leitura e o modelo (só aqui: daqui em diante a IA vai responder)
+  const digitandoDesde = Date.now();
+  if (!sandbox) await mostrarDigitando(phoneNumberId, incomingMessageId, token);
+  let sugestaoReacao: string | undefined;
   const reaberta = session.reaberta === true;
   const primeira = reaberta || (!recentMessages.some((m) => m.role === "ASSISTANT") && (session.etapa === "boas_vindas" || !session.abertura));
   if (reaberta) session = { ...session, reaberta: undefined };
@@ -696,6 +701,7 @@ async function runSdrResponse(
       if (raw) break;
     }
     const parsed = raw ? parseSdrResponse(raw) : null;
+    sugestaoReacao = parsed?.reacao;
     if (!parsed) console.error(`[Júlia] Modelo sem resposta válida — seguindo com os textos fixos do roteiro | conv=${conversationId}`);
     const turno = (sessao: SDRSession) => turnoJulia({ sessao, mensagem: userMessage, llm: parsed, slotsLivres: slots, agora: now, nomePerfil: lead.profileName });
     saida = turno(session);
@@ -717,6 +723,15 @@ async function runSdrResponse(
         console.log(`[Júlia] Recuperado da conversa: ${Object.keys(extra).join(", ")} | conv=${conversationId}`);
       }
     }
+  }
+
+  // ── Reação com emoji (só em algumas mensagens, como gente) ──
+  if (!primeira) {
+    const escolheuHorario = !session.horario_escolhido && (saida.acao === "marcar_ligacao" || Boolean(saida.sessao.horario_escolhido)) && session.ultima_pergunta === "horario";
+    const mandouCnpj = !session.cnpj_numero && Boolean(saida.sessao.cnpj_numero);
+    const emoji = escolherReacao({ mensagem: userMessage, sugestao: sugestaoReacao, marco: escolheuHorario ? "horario" : mandouCnpj ? "recebido" : null, sessao: session });
+    saida = { ...saida, sessao: comReacao(saida.sessao, emoji) };
+    await reagir(p, phone, incomingMessageId, emoji, sandbox);
   }
 
   // ── Ligação escolhida → passagem para o Pedro ─────────────────────────────────────────────────────────
@@ -742,7 +757,7 @@ async function runSdrResponse(
     if (!mensagens.length) console.warn(`[Júlia] Nada novo a dizer neste turno, segue na conversa | conv=${conversationId}`);
   }
   await saveSdrSession(conversationId, saida.sessao).catch((e) => console.error("[SDR] Falha ao salvar sessão parcial:", e));
-  await enviarBaloes(conversationId, p, phone, mensagens, incomingMessageId, sandbox);
+  await enviarBaloes(conversationId, p, phone, mensagens, incomingMessageId, sandbox, digitandoDesde);
 
   // ── Efeitos no CRM ───────────────────────────────────────────────────────────────────────────────────
   const s = saida.sessao;

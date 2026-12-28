@@ -1,7 +1,7 @@
 // Efeitos do roteiro da Júlia no banco/WhatsApp: passagem para o Pedro (consultoria gratuita marcada, com Meet), aviso ao
 // Pedro no formato novo, pós-passagem (foto uma vez, e-mail → convite, troca de horário), tag "Prioridade" e follow-up.
 import { prisma } from "@/lib/prisma/client";
-import { sendWhatsAppMessage, sendWhatsAppVideo } from "@/lib/whatsapp/send";
+import { sendWhatsAppMessage, sendWhatsAppVideo, mostrarDigitando, sendWhatsAppReaction } from "@/lib/whatsapp/send";
 import { moverLeadPorTipo } from "@/lib/crm/pipeline-mover";
 import { cancelFollowUpJobs } from "@/lib/queue/followup-queue";
 import { emitirEventoCrm } from "@/lib/crm-externo/eventos";
@@ -19,6 +19,7 @@ import { buscarReceita, negocioDaReceita } from "./cnpj-lead";
 import { ehPrioridade } from "./icp";
 import { nomeDaPessoa, primeiroNome, turnoPosPassagem } from "./motor";
 import { lerConfirmacao } from "./sinais";
+import { comReacao, escolherReacao, ritmo, tempoDeEscrita } from "./reacao";
 import { LEGENDA_VIDEO, textoNomeDepois, linhaConsultoria, textoConviteEmail, textosConfirmacao, textosHorarioOcupado, textosSemHorario } from "./roteiro";
 
 export interface Provedor { businessPhoneNumberId: string; accessToken: string | null; organizationId: string }
@@ -34,10 +35,23 @@ export const videoDepoimentos = (): string | null => {
 };
 
 /** Manda os balões e grava cada um na conversa. Falha num balão não derruba os outros. */
-export async function enviarBaloes(conversationId: string, p: Provedor, para: string, textos: string[], citar?: string, sandbox = false): Promise<void> {
+const esperar = (ms: number) => (ms > 0 ? new Promise<void>((r) => setTimeout(r, ms)) : Promise.resolve());
+
+/** Reage à mensagem do lead (se `escolherReacao` achou um emoji). Nunca atrapalha a resposta. */
+export async function reagir(p: Provedor, para: string, messageId: string | undefined, emoji: string | null, sandbox = false): Promise<void> {
+  if (!emoji || !messageId || sandbox) return;
+  if (await sendWhatsAppReaction(p.businessPhoneNumberId, para, messageId, emoji, p.accessToken ?? undefined)) console.log(`[Júlia] Reagiu com ${emoji}`);
+}
+
+export async function enviarBaloes(conversationId: string, p: Provedor, para: string, textos: string[], citar?: string, sandbox = false, digitandoDesde?: number): Promise<void> {
   if (sandbox) return;
   for (let i = 0; i < textos.length; i++) {
-    if (i > 0) await new Promise((r) => setTimeout(r, 1200));
+    if (citar) {
+      // respondendo ao lead: "digitando…" antes de cada balão. No 1º, desconta o que ele já viu enquanto o modelo pensava.
+      await mostrarDigitando(p.businessPhoneNumberId, citar, p.accessToken ?? undefined);
+      const jaDigitou = i === 0 && digitandoDesde ? Date.now() - digitandoDesde : 0;
+      await esperar(Math.max(i === 0 ? 0 : 1200, tempoDeEscrita(textos[i]) - jaDigitou) * ritmo());
+    } else if (i > 0) await esperar(1200 * ritmo());
     try {
       const wamid = await sendWhatsAppMessage(p.businessPhoneNumberId, para, textos[i], p.accessToken ?? undefined, i === 0 ? citar : undefined);
       await prisma.whatsappMessage.create({ data: { wamid, content: textos[i], type: "TEXT", role: "ASSISTANT", sentAt: new Date(), status: "SENT", conversationId } }).catch(() => {});
@@ -187,7 +201,19 @@ export async function tratarPosPassagem(a: {
   const out = turnoPosPassagem({ sessao: a.sessao, mensagem: a.mensagem, slotsLivres: slots, faleiDepois });
   const leadAviso = { ...lead, conversationId };
 
-  if (out.acao === "silencio") return;
+  // Reação: confirmou, mandou o que faltava ou uma foto → 👍; agradeceu e a IA não tem o que dizer → ❤️, uma vez.
+  const marco = ["confirmou", "convite_email", "cnpj_depois", "nome_depois"].includes(out.acao) ? "recebido" as const : null;
+  const emoji = marco || out.acao === "silencio" ? escolherReacao({ mensagem: a.mensagem, marco, sessao: a.sessao }) : null;
+  if (out.acao === "silencio") {
+    if (!emoji || a.sessao.ultima_reacao === emoji) return;
+    await saveSdrSession(conversationId, comReacao(out.sessao, emoji)).catch(() => {});
+    await reagir(p, lead.phoneNumber, a.citar, emoji, a.sandbox);
+    return;
+  }
+  if (emoji) {
+    out.sessao = comReacao(out.sessao, emoji);
+    await reagir(p, lead.phoneNumber, a.citar, emoji, a.sandbox);
+  }
   if (out.acao === "convite_email") {
     const email = out.email!;
     await prisma.lead.update({ where: { id: lead.id }, data: { email } }).catch(() => {});

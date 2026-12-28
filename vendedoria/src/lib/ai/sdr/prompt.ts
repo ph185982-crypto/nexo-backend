@@ -59,6 +59,7 @@ FORMATO DE RETORNO — OBRIGATÓRIO
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 Retorne APENAS um JSON válido, sem markdown:
 {
+  "reacao": "emoji para reagir à mensagem do lead, como uma pessoa faria: 👍 ❤️ 👏 🔥 🙏 🎉 😍 😊. Só quando couber de verdade (boa notícia, conquista, orgulho do negócio, simpatia); na maioria das vezes, omita. Nunca em dúvida, reclamação ou notícia ruim",
   "messages": [{"text": "mensagem curta", "delay": 0}, {"text": "outra", "delay": 1500}],
   "updateSession": {
     "nome": "nome da PESSOA, se ela disse (não o da loja)",

@@ -147,6 +147,8 @@ export const ABERTURAS: Record<Abertura, string[]> = {
 
 export const PERGUNTA_LOJA = "E vocês têm loja física, fábrica ou atacado com estoque próprio?";
 export const PERGUNTA_CNPJ = "E você já tem CNPJ ativo?";
+/** O lead perguntou outra coisa na hora do faturamento: responde e volta à pergunta, uma vez. */
+export const TEXTO_FATURAMENTO_DE_NOVO = "E hoje você fatura mais ou menos quanto por mês? Pode ser só o número da lista 🙂";
 export const PERGUNTA_FATURAMENTO =
   "Última: hoje você fatura mais ou menos quanto por mês? Pode responder com o número:\n1) até 20 mil (ou ainda não vendo)\n2) 20 a 50 mil\n3) 50 a 100 mil\n4) acima de 100 mil";
 

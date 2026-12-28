@@ -114,23 +114,59 @@ export async function markWhatsAppMessageRead(
 }
 
 /**
+ * "digitando…" oficial da Cloud API: marca a mensagem do cliente como lida e mostra o indicador até a próxima mensagem
+ * nossa sair, ou por 25 s. Só chame quando for mesmo responder. Nunca derruba a resposta: falha só vai para o log.
+ */
+export async function mostrarDigitando(phoneNumberId: string, incomingMessageId: string, accessToken?: string): Promise<void> {
+  const token = resolveToken(accessToken);
+  if (!token) return;
+  try {
+    const r = await fetch(`${BASE_URL}/${phoneNumberId}/messages`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ messaging_product: "whatsapp", status: "read", message_id: incomingMessageId, typing_indicator: { type: "text" } }),
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!r.ok) console.warn(`[WhatsApp] "digitando" recusado (${r.status}): ${(await r.text()).slice(0, 200)}`);
+  } catch (e) {
+    console.warn("[WhatsApp] \"digitando\" falhou:", e instanceof Error ? e.message : e);
+  }
+}
+
+/** Reage com um emoji a uma mensagem do cliente. Devolve false (sem lançar) se a Meta recusar. */
+export async function sendWhatsAppReaction(phoneNumberId: string, to: string, messageId: string, emoji: string, accessToken?: string): Promise<boolean> {
+  const token = resolveToken(accessToken);
+  if (!token) return false;
+  try {
+    const r = await fetch(`${BASE_URL}/${phoneNumberId}/messages`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ messaging_product: "whatsapp", recipient_type: "individual", to: normalizeBrazilianNumber(to), type: "reaction", reaction: { message_id: messageId, emoji } }),
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!r.ok) console.warn(`[WhatsApp] Reação recusada (${r.status}): ${(await r.text()).slice(0, 200)}`);
+    return r.ok;
+  } catch (e) {
+    console.warn("[WhatsApp] Reação falhou:", e instanceof Error ? e.message : e);
+    return false;
+  }
+}
+
+/**
  * Simulate human "typing" before a bubble.
- * Marks message as read (blue ticks), sends typing_on indicator, then waits.
+ * Marks message as read (blue ticks), shows "digitando…", then waits.
  * Delay is proportional to the text length: feels natural, not instant.
  */
 export async function simulateTypingDelay(
   phoneNumberId: string,
   incomingMessageId: string,
   responseText: string,
-  to: string,
+  _to: string,
   accessToken?: string
 ): Promise<void> {
-  // Mark as read immediately — customer sees blue ticks showing agent engaged
-  await markWhatsAppMessageRead(phoneNumberId, incomingMessageId, accessToken);
-
-  // Typing delay: 50ms per char, clamped 800ms–3000ms
-  const ms = Math.min(Math.max(responseText.length * 50, 800), 3000);
-  await sendTypingIndicator(phoneNumberId, to, ms, accessToken);
+  await mostrarDigitando(phoneNumberId, incomingMessageId, accessToken);
+  // 50ms por caractere, entre 800ms e 3000ms
+  await new Promise((r) => setTimeout(r, Math.min(Math.max(responseText.length * 50, 800), 3000)));
 }
 
 /**
@@ -349,25 +385,10 @@ export async function sendWhatsAppAudio(
 export async function sendWhatsAppTyping(
   phoneNumberId: string,
   incomingMessageId: string,
-  to: string,
+  _to: string,
   accessToken?: string
 ): Promise<void> {
-  const token = resolveToken(accessToken);
-  if (!token) return;
-  // Step 1: mark as read (blue ticks)
-  await markWhatsAppMessageRead(phoneNumberId, incomingMessageId, accessToken);
-  // Step 2: send typing indicator via Meta Cloud API (v21+)
-  await fetch(`${BASE_URL}/${phoneNumberId}/messages`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-    body: JSON.stringify({
-      messaging_product: "whatsapp",
-      recipient_type: "individual",
-      to: normalizeBrazilianNumber(to),
-      type: "text",
-      typing: true,
-    }),
-  }).catch(() => {});
+  await mostrarDigitando(phoneNumberId, incomingMessageId, accessToken);
 }
 
 export async function getPhoneNumberInfo(phoneNumberId: string): Promise<{

@@ -5,7 +5,7 @@ import { rotuloSlot, type Slot } from "@/lib/agenda/slots";
 import type { SDRSession, SDRLLMResponse } from "../types";
 import { pareceNomeDePessoa } from "../handoff-gate";
 import {
-  ABERTURAS, PERGUNTA_CNPJ, PERGUNTA_FATURAMENTO, PERGUNTA_LOJA, PROIBIDO, FATURAMENTO_FUTURO, TEXTO_TROCA_SEM_HORARIO, textoPresencaConfirmada,
+  ABERTURAS, PERGUNTA_CNPJ, PERGUNTA_FATURAMENTO, PERGUNTA_LOJA, PROIBIDO, FATURAMENTO_FUTURO, TEXTO_FATURAMENTO_DE_NOVO, TEXTO_TROCA_SEM_HORARIO, textoPresencaConfirmada,
   TEXTO_FOLLOWUP_2, TEXTO_PRESENCIAL, textoPresencialComHorarios, TEXTO_RECEBI_FOTO, TEXTO_RESPOSTA_AUTOMATICA,
   TEXTO_CNPJ_DEPOIS, TEXTO_CNPJ_INVALIDO, TEXTO_CNPJ_LEMBRETE, TEXTO_CNPJ_PORQUE, TEXTO_NOME_LEMBRETE, TEXTO_NOME_PORQUE, textoNomeRecebido, textoPedirCnpj, textoPedirNome,
   sem, textoFollowup1, textoFollowup1Pergunta, textoFollowup1Qualificado, textosConfirmacao, textosNovosHorarios, textosRetomarHorarios, textosQualificado,
@@ -247,6 +247,9 @@ export function turnoJulia(e: {
   const numero = lerNumeroCnpj(e.mensagem);
   if (numero && numero !== "invalido" && !s.cnpj_numero) { s.cnpj_numero = numero; s.cnpj = "tem"; }
 
+  // A pergunta de faturamento é do código: se o modelo a repete, some (senão tira o lugar da resposta ao lead).
+  const doModelo = limparMensagensDoModelo(e.llm?.messages).filter((t) => perguntaDoTexto(t) !== "faturamento");
+
   // 3) Faturamento ATUAL: só como resposta à pergunta (nunca meta/esperado).
   // (só quando a ÚLTIMA pergunta foi a de faturamento: "às 18h30" na escolha do horário não é faturamento)
   if (perguntaAnterior === "faturamento") {
@@ -255,6 +258,9 @@ export function turnoJulia(e: {
     else if (typeof up.faixa_faturamento === "number" && up.faixa_faturamento >= 0 && up.faixa_faturamento <= 4) {
       s.faixa_faturamento = up.faixa_faturamento as SDRSession["faixa_faturamento"];
       s.faturamento_total = e.mensagem.trim().slice(0, 120);
+    } else if (leadFezPergunta(e.mensagem) && doModelo.length && !s.faturamento_insistiu) {
+      // perguntou outra coisa ("vc é de onde?"): responde primeiro e volta ao faturamento, uma vez
+      return { acao: "perguntar", mensagens: [...doModelo.slice(0, 2), TEXTO_FATURAMENTO_DE_NOVO], sessao: { ...s, faturamento_insistiu: true, ultima_pergunta: "faturamento", status: "em_qualificacao" }, icp: classificar(s) };
     } else {
       s.faixa_faturamento = 0; // respondeu outra coisa: segue sem insistir
     }
@@ -263,7 +269,6 @@ export function turnoJulia(e: {
   const icp = classificar(s);
   s.icp = icp;
   const nome = primeiroNome(s, e.nomePerfil);
-  const doModelo = limparMensagensDoModelo(e.llm?.messages);
   const reacao = doModelo.filter((t) => !t.includes("?")).slice(0, 1);
   const respostaAPergunta = leadFezPergunta(e.mensagem) ? doModelo.slice(0, 2) : [];
 
@@ -299,7 +304,7 @@ export function turnoJulia(e: {
     const msgs = perguntaAnterior === "horario" || jaEscolhera
       ? [...(presencial ? [TEXTO_PRESENCIAL] : (respostaAPergunta.length ? respostaAPergunta : quisTrocar ? [] : reacao).filter((t) => semHorario(t) && semConvite(t))),
         ...(quisTrocar ? textosNovosHorarios(a.label, b?.label ?? null) : textosRetomarHorarios(a.label, b?.label ?? null, vez))]
-      : [...respostaAPergunta, ...textosQualificado(nome, a.label, b?.label ?? null, lojaOuEstoque(s) === true)];
+      : [...respostaAPergunta.slice(0, 1), ...textosQualificado(nome, a.label, b?.label ?? null, lojaOuEstoque(s) === true)];
     return {
       acao: "oferecer_horarios", mensagens: msgs.slice(-3),
       sessao: { ...s, slots_oferecidos: [a.iso, ...(b ? [b.iso] : [])], ultima_pergunta: "horario", ...(icp === "QUALIFICADO" ? { status: "qualificado" as const, qualificado_em: s.qualificado_em ?? agora.toISOString() } : { status: "em_qualificacao" as const }) },
