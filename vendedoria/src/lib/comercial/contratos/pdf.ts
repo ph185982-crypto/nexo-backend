@@ -6,7 +6,7 @@
 //  - nova cláusula "Registro de conversas e reuniões" (LGPD), depois da limitação de responsabilidade
 //    (não muda a numeração das cláusulas citadas no texto: 2, 6.x, 9.x e 10).
 import type { jsPDF as JsPDF } from "jspdf";
-import type { FormContrato } from "./modelo";
+import { canaisDeBrinde, CANAIS_CONTRATO, type FormContrato } from "./modelo";
 import { ativo } from "@/lib/zona-comercial";
 
 // ── Helpers (iguais aos do app antigo) ──────────────────────────────────────
@@ -94,6 +94,8 @@ export interface Cliente {
   cnpj: string; razao: string; fantasia: string; rep: string; email: string; whats: string; end: string; inicio: string; venc: string;
   plano: string; preco: string; duracao: number; duracaoExtenso: string; fimStr: string; primeiraParcelaStr: string; renov: string;
   garantia: boolean; marca: string; modelo: string; canal: string;
+  /** Canais de brinde (já conferidos por canaisDeBrinde). */
+  bonus?: string[];
 }
 
 /** Garantia da apresentação comercial (28/12/2026): nenhuma venda em 90 dias, devolve tudo. Antes valia para a vigência inteira. */
@@ -190,9 +192,28 @@ export const PLANOS: Record<string, Plano> = {
 };
 
 /** Plano com o canal escolhido no lugar da marca. */
-function planoDo(cliente: Pick<Cliente, "plano" | "canal">): Plano {
+const enumerar = (l: string[]) => (l.length < 2 ? l.join("") : `${l.slice(0, -1).join(", ")} e ${l[l.length - 1]}`);
+const qtd = (n: number) => `${n} (${numExtenso(n)})`;
+/** Todos os canais do contrato: os do plano e os de brinde. */
+const canaisDe = (c: Pick<Cliente, "plano" | "canal" | "bonus">) => [...(c.plano === "UM_CANAL" ? [c.canal || "a definir"] : CANAIS_CONTRATO), ...(c.bonus ?? [])];
+
+function planoDo(cliente: Pick<Cliente, "plano" | "canal" | "bonus">): Plano {
   const p = PLANOS[cliente.plano] || PLANOS.ESCALE, troca = (t: string) => t.split(CANAL).join(cliente.canal || "a definir");
-  return { ...p, tipo: troca(p.tipo), ...(p.escopo ? { escopo: p.escopo.map(troca) } : {}) };
+  const base: Plano = { ...p, tipo: troca(p.tipo), ...(p.escopo ? { escopo: p.escopo.map(troca) } : {}) };
+  const brinde = cliente.bonus ?? [];
+  if (!p.atual || !brinde.length) return base;
+  // Com brinde: a quantidade e os nomes dos canais mudam no tipo e no 1º item do escopo; o valor não muda.
+  const todos = canaisDe(cliente), um = cliente.plano === "UM_CANAL";
+  return {
+    ...base,
+    tipo: cliente.plano === "COMPLETO" ? base.tipo.replace("3 (três)", qtd(todos.length)) : `gestão de ${qtd(todos.length)} canais de vendas: ${enumerar(todos)}`,
+    escopo: [
+      um ? `Gestão de ${qtd(todos.length)} canais de vendas em marketplaces, sendo 1 (um) contratado, à escolha da CONTRATANTE: ${todos[0]}; e ${qtd(brinde.length)} de bônus, sem custo adicional, durante a vigência deste contrato: ${enumerar(brinde)}`
+        : `Gestão de ${qtd(todos.length)} canais de vendas em marketplaces: ${enumerar(todos)}, sendo 2 (dois) contratados e ${qtd(todos.length - 2)} de bônus, sem custo adicional, durante a vigência deste contrato`,
+      `${brinde.length > 1 || !um ? "Os canais de bônus são atendidos" : "O canal de bônus é atendido"} nas mesmas condições dos canais contratados`,
+      ...(base.escopo ?? []).slice(1),
+    ],
+  };
 }
 
 /** Planos do formulário (cartões): nome e valor padrão, iguais aos da apresentação comercial. */
@@ -244,7 +265,7 @@ export function clausulasContrato(cliente: Cliente, sched: Cronograma, dateStr: 
   const cron = opt.cronogramaTabela ? "conforme o cronograma de pagamentos abaixo" : `Cronograma: ${sched.cronograma}`;
   const out: Clausula[] = [
     { title: "Objeto do contrato", paras: [bh ? "O presente contrato tem por objeto a prestação de serviços de gestão de tráfego pago, gestão de mídias sociais e produção de conteúdo em vídeo pela CONTRATADA em favor da CONTRATANTE, conforme escopo detalhado na cláusula 2." :
-      `O presente contrato tem por objeto a prestação de serviços de consultoria e gestão de canais de vendas em marketplaces (${atual ? (cliente.plano === "UM_CANAL" ? cliente.canal || "a definir" : "Mercado Livre, Shopee e TikTok Shop") : "Mercado Livre, Shopee e demais canais contratados"}), incluindo a gestão de publicidade paga (Ads) nesses canais, por meio ${marca.metodologia}, no âmbito do ${P.nome} (${P.tipo}), conforme descrito neste instrumento.`] },
+      `O presente contrato tem por objeto a prestação de serviços de consultoria e gestão de canais de vendas em marketplaces (${atual ? enumerar(canaisDe(cliente)) : "Mercado Livre, Shopee e demais canais contratados"}), incluindo a gestão de publicidade paga (Ads) nesses canais, por meio ${marca.metodologia}, no âmbito do ${P.nome} (${P.tipo}), conforme descrito neste instrumento.`] },
     { title: "Escopo de serviços", list: bh ? [
       "Gestão de campanhas de tráfego pago no Facebook Ads e Instagram Ads",
       "Criação e gerenciamento de campanhas de captação de novos clientes para a barbearia",
@@ -342,7 +363,7 @@ export function clienteDoForm(f: FormContrato): { cliente: Cliente; sched: Crono
   const cliente: Cliente = {
     cnpj: f.cnpj, razao: f.razao, fantasia: f.fantasia, rep: f.rep, email: f.email, whats: f.whats, end: f.end, inicio: f.inicio, venc: f.venc,
     plano, preco, duracao: duracaoMeses, duracaoExtenso: palavras[duracaoMeses] || String(duracaoMeses), fimStr: formatDate(isoLocal(fim)),
-    primeiraParcelaStr: formatDate(isoLocal(primeira)), renov: fmtBRL(f.renov), garantia: !!f.garantia, marca: f.marca, modelo: f.modelo, canal: f.canal ?? "",
+    primeiraParcelaStr: formatDate(isoLocal(primeira)), renov: fmtBRL(f.renov), garantia: !!f.garantia, marca: f.marca, modelo: f.modelo, canal: f.canal ?? "", bonus: canaisDeBrinde(f),
   };
   return { cliente, sched: calcCronograma(f.inicio, pgto2Dias, duracaoMeses), marca: BRANDS[f.marca] || BRANDS.avanteza };
 }
@@ -392,7 +413,7 @@ export async function gerarPDFAvanteza(f: FormContrato): Promise<{ base64: strin
   const B = (size: number, style = "normal") => doc.setFont(corpo, style).setFontSize(size);
   const P = planoDo(cliente);
   const bh = cliente.modelo === "barbearia";
-  const planoLabel = bh ? "Gestão de Tráfego & Mídias Sociais · Barbearia" : cliente.plano === "UM_CANAL" ? `${P.nome}: ${cliente.canal}` : P.nome;
+  const planoLabel = bh ? "Gestão de Tráfego & Mídias Sociais · Barbearia" : `${P.nome}${cliente.plano === "UM_CANAL" ? `: ${cliente.canal}` : ""}${cliente.bonus?.length ? ` + ${enumerar(cliente.bonus)} de bônus` : ""}`;
   const dateStr = formatDate(cliente.inicio);
   const curto = (iso: string) => iso.split("-").reverse().join("/");
   const BODY = 8.8, LH = 4.6;

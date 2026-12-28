@@ -6,7 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { apiUrl } from "@/lib/api-url";
 import { dataHora } from "@/lib/comercial/formatar";
-import { cnpjFormatado, reais, ROTULO_MODELO, ROTULO_STATUS, rotuloPlano, type FormContrato } from "@/lib/comercial/contratos/modelo";
+import { cnpjFormatado, reais, ROTULO_MODELO, ROTULO_STATUS, planoComCanais, type FormContrato } from "@/lib/comercial/contratos/modelo";
 import { StatusContrato } from "./status";
 
 export interface ContratoDetalhe {
@@ -91,7 +91,7 @@ export function FichaContrato({ id, onFechar, onGerarDeNovo, onMudou, emailContr
           {c.provedor !== "clicksign" && <p className="mt-3 text-[12px] text-muted-foreground">Importado do ZapSign: só leitura. Use “Gerar de novo” para emitir pela ClickSign.</p>}
 
           <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-[13px]">
-            <dt className="text-muted-foreground">Modelo</dt><dd className="font-semibold">{ROTULO_MODELO[c.modelo] ?? c.modelo}{c.plano ? ` · ${rotuloPlano(c.plano)}` : ""}</dd>
+            <dt className="text-muted-foreground">Modelo</dt><dd className="font-semibold">{ROTULO_MODELO[c.modelo] ?? c.modelo}{c.plano ? ` · ${planoComCanais({ ...c.formJson, modelo: c.modelo, plano: c.plano })}` : ""}</dd>
             <dt className="text-muted-foreground">Valor mensal</dt><dd className="font-semibold">{c.valor !== null ? reais(c.valor) : "—"}{c.duracaoMeses ? ` · ${c.duracaoMeses} meses` : ""}</dd>
             <dt className="text-muted-foreground">CNPJ</dt><dd>{c.cnpj ? cnpjFormatado(c.cnpj) : "—"}</dd>
             <dt className="text-muted-foreground">Representante</dt><dd>{c.representante ?? "—"}</dd>
