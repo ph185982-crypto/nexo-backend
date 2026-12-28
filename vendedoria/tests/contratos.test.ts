@@ -190,9 +190,9 @@ test("cláusulas dos planos atuais: multa de saída, garantia pelos acessos e cl
     const c = cls({ plano, garantia }), titulos = c.map((x) => x.title);
     const t = c.flatMap((x) => [...(x.paras ?? []), ...(x.list ?? [])]).join("\n");
     assert.deepEqual(c[8].paras!.map((x) => x.slice(0, 3)), ["9.1", "9.2", "9.3", "9.4"]);
-    assert.match(c[8].paras![0], /multa de 30% \(trinta por cento\) da soma das parcelas que ainda venceriam/);
+    assert.match(c[8].paras![0], /multa de 30% \(trinta por cento\) da soma das mensalidades que ainda venceriam/);
     assert.match(c[8].paras![1], /15 \(quinze\) dias para corrigi-la.*sem multa/);
-    assert.match(c[8].paras![2], /parcelas vencidas e a multa da cláusula 9\.1/);
+    assert.match(c[8].paras![2], /mensalidades vencidas e a multa da cláusula 9\.1/);
     assert.doesNotMatch(t, /a qualquer momento|sem qualquer ônus|\{n\}/);
     for (const n of novas) assert.ok(titulos.includes(n), n);
     c.forEach((x, i) => (x.paras ?? []).forEach((par) => { const m = par.match(/^(\d+)\.\d/); if (m) assert.equal(Number(m[1]), i + 1, `número da cláusula "${x.title}"`); }));
@@ -235,6 +235,15 @@ test("planos da apresentação: valores, canal escolhido, escopo, sem taxa de en
   assert.deepEqual(camposFaltando(normalizarForm({ ...FORM("x"), plano: "UM_CANAL", canal: "Outro" })), ["Canal contratado"], "canal fora da lista não vale");
   assert.deepEqual(servicosDoContrato("growth", "COMPLETO"), ["marketplace", "trafego", "midias"]);
   assert.equal(rotuloPlano("ESCALE"), "ESCALE");
+});
+
+test("pagamento: só o valor fixo mensal, sem lista de parcelas nem total, em todos os modelos", () => {
+  for (const f of [{ plano: "UM_CANAL", canal: "Shopee" }, { plano: "TRES_CANAIS" }, { plano: "COMPLETO" }, { plano: "ESCALE" }, { modelo: "barbearia" }]) {
+    const { cliente, sched, marca } = clienteDoForm(normalizarForm({ ...FORM("x"), preco: "1.897,00", pgto2: "30", ...f }));
+    const cls = clausulasContrato(cliente, sched, "1 de dezembro de 2026", marca);
+    assert.doesNotMatch(cls.flatMap((c) => [...(c.paras ?? []), ...(c.list ?? [])]).join("\n"), /parcela|22\.764|cronograma de pagamentos/i);
+    assert.match(cls[5].paras![1], /^6\.2 MENSALIDADE: O valor mensal dos serviços é fixo, de R\$ 1\.897,00 .*uma vez para cada mês de vigência, já contado o 1º pagamento\. O 2º pagamento vence 30 dias após a assinatura \(31 de dezembro de 2026\) e os seguintes todo dia 31 de cada mês \(ou no último dia/);
+  }
 });
 
 test("canais de brinde: entram no texto do contrato sem mudar o valor; canal repetido ou fora da lista não vale", () => {
