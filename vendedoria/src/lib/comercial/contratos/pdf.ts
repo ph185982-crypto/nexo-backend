@@ -56,12 +56,6 @@ export function isoLocal(d: Date): string {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 }
 
-function addMonthsClamp(date: Date, n: number): Date {
-  const d = new Date(date.getFullYear(), date.getMonth() + n, 1);
-  const last = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
-  d.setDate(Math.min(date.getDate(), last));
-  return d;
-}
 
 export const CONTRATADA = { razao: "51.112.136 PEDRO HENRIQUE MARTINS DA SILVA", cnpj: "51.112.136/0001-24", rep: "Pedro Henrique Martins da Silva", cidade: "Goiânia – GO" };
 
@@ -77,22 +71,17 @@ export const BRANDS: Record<string, Marca> = {
     mark: "A", metodologia: "da metodologia de trabalho da CONTRATADA", gerado: "Avanteza Consultoria e Estratégia", arquivo: "Avanteza" },
 };
 
-export interface Cronograma { pgto2Dias: number; pgto2Str: string; diaRec: number; cronograma: string; itens: Array<{ n: number; iso: string }> }
-export function calcCronograma(inicio: string, pgto2Dias: number, nParc: number | string): Cronograma {
-  const ini = new Date(inicio + "T00:00:00");
-  const p2 = new Date(ini); p2.setDate(p2.getDate() + pgto2Dias);
-  const n = parseInt(String(nParc)) || 1;
-  const parts = Array.from({ length: n }, (_, i) => {
-    const dt = i === 0 ? formatDate(inicio) : formatDate(isoLocal(addMonthsClamp(p2, i - 1)));
-    return `${i + 1}ª parcela: ${dt}${i === 0 ? " (assinatura)" : ""}`;
-  });
-  const itens = Array.from({ length: n }, (_, i) => ({ n: i + 1, iso: i === 0 ? inicio : isoLocal(addMonthsClamp(p2, i - 1)) }));
-  return { pgto2Dias, pgto2Str: formatDate(isoLocal(p2)), diaRec: p2.getDate(), cronograma: parts.join("; "), itens };
+export interface Cronograma { pgto2Dias: number; pgto2Str: string; pgto2Iso: string; diaRec: number }
+/** Quando vence o 2º pagamento e o dia dos seguintes. O contrato não lista mensalidades nem total (dono, 28/12/2026). */
+export function calcCronograma(inicio: string, pgto2Dias: number): Cronograma {
+  const p2 = new Date(inicio + "T00:00:00"); p2.setDate(p2.getDate() + pgto2Dias);
+  const iso = isoLocal(p2);
+  return { pgto2Dias, pgto2Str: formatDate(iso), pgto2Iso: iso, diaRec: p2.getDate() };
 }
 
 export interface Cliente {
   cnpj: string; razao: string; fantasia: string; rep: string; email: string; whats: string; end: string; inicio: string; venc: string;
-  plano: string; preco: string; duracao: number; duracaoExtenso: string; fimStr: string; primeiraParcelaStr: string; renov: string;
+  plano: string; preco: string; duracao: number; duracaoExtenso: string; fimStr: string; renov: string;
   garantia: boolean; marca: string; modelo: string; canal: string;
   /** Canais de brinde (já conferidos por canaisDeBrinde). */
   bonus?: string[];
@@ -257,12 +246,11 @@ export const CLAUSULA_REGISTRO = {
 
 interface Clausula { title: string; short?: string; key?: string; paras?: string[]; list?: string[] }
 
-export function clausulasContrato(cliente: Cliente, sched: Cronograma, dateStr: string, marca: Marca, opt: { cronogramaTabela?: boolean } = {}): Clausula[] {
+export function clausulasContrato(cliente: Cliente, sched: Cronograma, dateStr: string, marca: Marca): Clausula[] {
   const P = planoDo(cliente);
   const bh = cliente.modelo === "barbearia";
   const atual = !bh && P.atual === true;
   const ext = valorPorExtenso(cliente.preco);
-  const cron = opt.cronogramaTabela ? "conforme o cronograma de pagamentos abaixo" : `Cronograma: ${sched.cronograma}`;
   const out: Clausula[] = [
     { title: "Objeto do contrato", paras: [bh ? "O presente contrato tem por objeto a prestação de serviços de gestão de tráfego pago, gestão de mídias sociais e produção de conteúdo em vídeo pela CONTRATADA em favor da CONTRATANTE, conforme escopo detalhado na cláusula 2." :
       `O presente contrato tem por objeto a prestação de serviços de consultoria e gestão de canais de vendas em marketplaces (${atual ? enumerar(canaisDe(cliente)) : "Mercado Livre, Shopee e demais canais contratados"}), incluindo a gestão de publicidade paga (Ads) nesses canais, por meio ${marca.metodologia}, no âmbito do ${P.nome} (${P.tipo}), conforme descrito neste instrumento.`] },
@@ -287,13 +275,13 @@ export function clausulasContrato(cliente: Cliente, sched: Cronograma, dateStr: 
     { title: "Propriedade intelectual", paras: [
       bh ? "Todos os materiais, vídeos, artes e conteúdos criados pela CONTRATADA durante a vigência são de propriedade da CONTRATANTE após o pagamento integral de cada competência, exceto metodologias e processos internos da CONTRATADA, que permanecem de sua exclusiva propriedade intelectual." :
       "Todos os materiais, estratégias e conteúdos criados pela CONTRATADA durante a vigência do contrato são de propriedade da CONTRATANTE após o pagamento integral de cada competência, exceto metodologias, frameworks e processos internos da CONTRATADA, que permanecem de sua exclusiva propriedade intelectual."] },
-    { key: "pagamento", title: "Valor e forma de pagamento", paras: [
+    { title: "Valor e forma de pagamento", paras: [
       atual ? `6.1 1º PAGAMENTO (1ª MENSALIDADE): Não há taxa de entrada. A 1ª mensalidade, no valor de R$ ${cliente.preco} (${ext}), é devida na assinatura deste contrato (${dateStr}) e cobre a configuração de estratégias, a estruturação de processos e o onboarding da equipe da CONTRATADA.` :
       `6.1 1º PAGAMENTO (ENTRADA / IMPLEMENTAÇÃO): O 1º pagamento, no valor de R$ ${cliente.preco} (${ext}), equivalente a 1 (uma) mensalidade, é devido na assinatura deste contrato (${dateStr}). ${bh ? "Cobre a implementação inicial das campanhas e perfis." : "Cobre a configuração de estratégias, estruturação de processos e onboarding da equipe da CONTRATADA."}`,
-      `6.2 DEMAIS PARCELAS: O valor mensal dos serviços é de R$ ${cliente.preco} (${ext}). O 2º pagamento vence ${sched.pgto2Dias} dias após a assinatura (${sched.pgto2Str}) e os seguintes todo dia ${sched.diaRec} de cada mês${sched.diaRec > 28 ? " (ou no último dia do mês, quando este não existir)" : ""}, totalizando ${cliente.duracao} (${cliente.duracaoExtenso}) parcelas ao longo da vigência, ${cron}.`,
+      `6.2 MENSALIDADE: O valor mensal dos serviços é fixo, de R$ ${cliente.preco} (${ext}), devido uma vez para cada mês de vigência, já contado o 1º pagamento. O 2º pagamento vence ${sched.pgto2Dias} dias após a assinatura (${sched.pgto2Str}) e os seguintes todo dia ${sched.diaRec} de cada mês${sched.diaRec > 28 ? " (ou no último dia do mês, quando este não existir)" : ""}.`,
       "6.3 FORMA DE PAGAMENTO: Os pagamentos serão realizados por meio de link de pagamento enviado pela CONTRATADA: o do 1º pagamento logo após a assinatura deste contrato e os demais antes de cada vencimento.",
       "6.4 INADIMPLÊNCIA: O atraso no pagamento implica cobrança de multa de 2% sobre o valor em aberto, juros de 1% ao mês e honorários advocatícios de 20% em caso de cobrança judicial.",
-      ...(atual ? [`6.5 SUSPENSÃO: Com atraso superior a 10 (dez) dias, a CONTRATADA poderá, mediante aviso por escrito, suspender os serviços até a regularização. A suspensão não interrompe a cobrança das parcelas e não prorroga a vigência${cliente.garantia ? " nem o prazo da garantia" : ""}.`] : [])] },
+      ...(atual ? [`6.5 SUSPENSÃO: Com atraso superior a 10 (dez) dias, a CONTRATADA poderá, mediante aviso por escrito, suspender os serviços até a regularização. A suspensão não interrompe a cobrança das mensalidades e não prorroga a vigência${cliente.garantia ? " nem o prazo da garantia" : ""}.`] : [])] },
     { title: "Obrigações da contratada", list: bh ? [
       "Realizar as visitas mensais acordadas para gravação de conteúdo",
       "Gerenciar ativamente as campanhas de tráfego pago",
@@ -322,13 +310,13 @@ export function clausulasContrato(cliente: Cliente, sched: Cronograma, dateStr: 
     { title: "Rescisão", paras: [
       // Barbearia e planos antigos (só "Gerar de novo") seguem com a saída com aviso de 30 dias que foi assinada.
       ...(atual ? [
-        `9.1 SAÍDA ANTECIPADA DA CONTRATANTE: Se a CONTRATANTE encerrar este contrato antes do fim da vigência, sem que a CONTRATADA o tenha descumprido, pagará as parcelas vencidas até a data do encerramento e multa de ${MULTA_SAIDA} da soma das parcelas que ainda venceriam até o fim da vigência. O encerramento deve ser comunicado por escrito. A multa substitui qualquer outra indenização pela saída antecipada.`,
+        `9.1 SAÍDA ANTECIPADA DA CONTRATANTE: Se a CONTRATANTE encerrar este contrato antes do fim da vigência, sem que a CONTRATADA o tenha descumprido, pagará as mensalidades vencidas até a data do encerramento e multa de ${MULTA_SAIDA} da soma das mensalidades que ainda venceriam até o fim da vigência. O encerramento deve ser comunicado por escrito. A multa substitui qualquer outra indenização pela saída antecipada.`,
         "9.2 DESCUMPRIMENTO PELA CONTRATADA: Se a CONTRATADA descumprir este contrato, a CONTRATANTE a notificará por escrito, indicando a falha, e a CONTRATADA terá 15 (quinze) dias para corrigi-la. Se não corrigir, a CONTRATANTE poderá encerrar o contrato sem multa, pagando somente os serviços já prestados.",
-        "9.3 RESCISÃO PELA CONTRATADA: A CONTRATADA poderá rescindir este contrato por descumprimento das obrigações da CONTRATANTE, em especial inadimplência superior a 15 dias, mediante notificação por escrito. Neste caso, são devidas as parcelas vencidas e a multa da cláusula 9.1.",
+        "9.3 RESCISÃO PELA CONTRATADA: A CONTRATADA poderá rescindir este contrato por descumprimento das obrigações da CONTRATANTE, em especial inadimplência superior a 15 dias, mediante notificação por escrito. Neste caso, são devidas as mensalidades vencidas e a multa da cláusula 9.1.",
       ] : [
-        "9.1 RESCISÃO PELA CONTRATANTE: A CONTRATANTE poderá rescindir este contrato a qualquer momento, sem incidência de multa ou juros, desde que notifique a CONTRATADA por escrito com antecedência mínima de 30 (trinta) dias. Neste caso, ficará devida exclusivamente a parcela do último mês de serviços prestados (equivalente aos 30 dias de atendimento em curso), sem qualquer outro encargo adicional.",
-        "9.2 AUSÊNCIA DE AVISO PRÉVIO: Caso a CONTRATANTE não observe o prazo mínimo de aviso de 30 dias, fica devida a parcela correspondente aos 30 (trinta) dias de serviços que seriam prestados nesse período, a título de ressarcimento pela indisponibilização da equipe alocada, sem que isso configure multa.",
-        "9.3 RESCISÃO PELA CONTRATADA: A CONTRATADA poderá rescindir este contrato por descumprimento das obrigações da CONTRATANTE, em especial inadimplência superior a 15 dias, mediante notificação por escrito, sem qualquer ônus para a CONTRATANTE além das parcelas já vencidas.",
+        "9.1 RESCISÃO PELA CONTRATANTE: A CONTRATANTE poderá rescindir este contrato a qualquer momento, sem incidência de multa ou juros, desde que notifique a CONTRATADA por escrito com antecedência mínima de 30 (trinta) dias. Neste caso, ficará devida exclusivamente a mensalidade do último mês de serviços prestados (equivalente aos 30 dias de atendimento em curso), sem qualquer outro encargo adicional.",
+        "9.2 AUSÊNCIA DE AVISO PRÉVIO: Caso a CONTRATANTE não observe o prazo mínimo de aviso de 30 dias, fica devida a mensalidade correspondente aos 30 (trinta) dias de serviços que seriam prestados nesse período, a título de ressarcimento pela indisponibilização da equipe alocada, sem que isso configure multa.",
+        "9.3 RESCISÃO PELA CONTRATADA: A CONTRATADA poderá rescindir este contrato por descumprimento das obrigações da CONTRATANTE, em especial inadimplência superior a 15 dias, mediante notificação por escrito, sem qualquer ônus para a CONTRATANTE além das mensalidades já vencidas.",
       ]),
       `9.4 ${cliente.garantia ? "Ressalvada a Garantia de Execução (cláusula 10), não haverá devolução do valor do 1º pagamento (cláusula 6.1)" : "Em nenhuma hipótese haverá devolução do valor do 1º pagamento (cláusula 6.1)"}, por tratar-se de serviço já executado.`] },
   ];
@@ -357,15 +345,14 @@ export function clienteDoForm(f: FormContrato): { cliente: Cliente; sched: Crono
   const preco = fmtBRL(f.preco || "1.997,90");
   const pgto2Dias = parseInt(f.pgto2) || 45;
   const duracaoMeses = parseInt(f.duracao) || 12;
-  const primeira = new Date(f.inicio + "T00:00:00"); primeira.setMonth(primeira.getMonth() + 1);
   const fim = new Date(f.inicio + "T00:00:00"); fim.setMonth(fim.getMonth() + duracaoMeses);
   const palavras = ["", "um", "dois", "três", "quatro", "cinco", "seis", "sete", "oito", "nove", "dez", "onze", "doze", "treze", "quatorze", "quinze", "dezesseis", "dezessete", "dezoito", "dezenove", "vinte", "vinte e um", "vinte e dois", "vinte e três", "vinte e quatro"];
   const cliente: Cliente = {
     cnpj: f.cnpj, razao: f.razao, fantasia: f.fantasia, rep: f.rep, email: f.email, whats: f.whats, end: f.end, inicio: f.inicio, venc: f.venc,
     plano, preco, duracao: duracaoMeses, duracaoExtenso: palavras[duracaoMeses] || String(duracaoMeses), fimStr: formatDate(isoLocal(fim)),
-    primeiraParcelaStr: formatDate(isoLocal(primeira)), renov: fmtBRL(f.renov), garantia: !!f.garantia, marca: f.marca, modelo: f.modelo, canal: f.canal ?? "", bonus: canaisDeBrinde(f),
+    renov: fmtBRL(f.renov), garantia: !!f.garantia, marca: f.marca, modelo: f.modelo, canal: f.canal ?? "", bonus: canaisDeBrinde(f),
   };
-  return { cliente, sched: calcCronograma(f.inicio, pgto2Dias, duracaoMeses), marca: BRANDS[f.marca] || BRANDS.avanteza };
+  return { cliente, sched: calcCronograma(f.inicio, pgto2Dias), marca: BRANDS[f.marca] || BRANDS.avanteza };
 }
 
 // ── Fontes da marca ─────────────────────────────────────────────────────────
@@ -485,7 +472,7 @@ export async function gerarPDFAvanteza(f: FormContrato): Promise<{ base64: strin
   fill(K.areia); doc.rect(ML, by, TW, bandH, "F");
   const metricas: Array<[string, string]> = [
     ["VALOR MENSAL", `R$ ${cliente.preco}`], ["VIGÊNCIA", `${cliente.duracao} meses`],
-    ["1º PAGAMENTO", "Na assinatura"], ["2º PAGAMENTO", curto(sched.itens[1] ? sched.itens[1].iso : cliente.inicio)],
+    ["1º PAGAMENTO", "Na assinatura"], ["2º PAGAMENTO", curto(sched.pgto2Iso)],
   ];
   metricas.forEach(([l, v], i) => {
     const x = ML + 6 + i * mw;
@@ -541,30 +528,6 @@ export async function gerarPDFAvanteza(f: FormContrato): Promise<{ base64: strin
     });
     y += 2.4;
   };
-  const tabela = () => {
-    const rows = sched.itens, rh = 7.6;
-    const total = (parseFloat(String(cliente.preco).replace(/\./g, "").replace(",", ".")) || 0) * rows.length;
-    ensure(rh * (rows.length + 2) + 6);
-    y += 1;
-    const top = y;
-    fill(K.marinho); doc.rect(ML, y, TW, rh, "F");
-    txt(K.creme); B(6.4, "bold");
-    spaced("PARCELA", ML + 5, y + 5, 0.35); spaced("VENCIMENTO", ML + 32, y + 5, 0.35); spaced("VALOR", W - MR - 5, y + 5, 0.35, "right");
-    y += rh;
-    rows.forEach((r, i) => {
-      fill(i % 2 ? K.creme : K.branco); doc.rect(ML, y, TW, rh, "F");
-      txt(K.marinho); D(9); doc.text(`${r.n}ª`, ML + 5, y + 5.1);
-      txt(K.marinho); B(8.6, "normal"); doc.text(r.n === 1 ? `${curto(r.iso)}  ·  na assinatura` : curto(r.iso), ML + 32, y + 5.1);
-      B(8.6, "bold"); doc.text(`R$ ${cliente.preco}`, W - MR - 5, y + 5.1, { align: "right" });
-      y += rh;
-    });
-    fill(K.areia); doc.rect(ML, y, TW, rh, "F");
-    txt(K.marinho); B(6.4, "bold"); spaced("TOTAL DO PERÍODO", ML + 5, y + 5, 0.35);
-    D(9); doc.text(`R$ ${total.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, W - MR - 5, y + 5.2, { align: "right" });
-    y += rh;
-    draw(K.areia); doc.setLineWidth(0.2); doc.rect(ML, top, TW, y - top);
-    y += 7;
-  };
   const medirDestaque = (paras: string[]) => {
     const pad = 7, w = TW - pad * 2;
     B(BODY, "normal");
@@ -593,14 +556,13 @@ export async function gerarPDFAvanteza(f: FormContrato): Promise<{ base64: strin
   };
 
   newPage();
-  const cls = clausulasContrato(cliente, sched, dateStr, CUR_BRAND, { cronogramaTabela: true });
+  const cls = clausulasContrato(cliente, sched, dateStr, CUR_BRAND);
   cls.forEach((c, i) => {
     // O título da garantia vai junto com o quadro: não fica sozinho no fim da página.
     const quadro = c.key === "garantia" ? medirDestaque(c.paras ?? []).h : 0;
     heading(i + 1, c.short || c.title, quadro && quadro <= H - 70 ? quadro + 9 : 20);
     if (c.list) lista(c.list);
     else if (c.key === "garantia") destaque(c.paras ?? []);
-    else if (c.key === "pagamento") { (c.paras ?? []).forEach((p, j) => { para(p); if (j === 1) tabela(); }); }
     else (c.paras ?? []).forEach((p) => para(p));
     y += 2;
   });
