@@ -6,11 +6,14 @@ import { deBRT } from "@/lib/agenda/slots";
 import { SDR_EMPTY_SESSION } from "@/lib/ai/sdr/types";
 
 test("pede a confirmação uma vez, na hora certa; 1 confirma e avisa o Pedro; 2 oferece outros horários", { skip: !process.env.DATABASE_URL, timeout: 60_000 }, async () => {
-  const enviados: string[] = [];
+  const enviados: string[] = [], reacoes: string[] = [], digitando: string[] = [];
+  process.env.SDR_RITMO = "0";
   const original = globalThis.fetch;
   globalThis.fetch = (async (url: string | URL, init?: RequestInit) => {
     if (String(url).includes("graph.facebook.com")) {
-      const c = init?.body ? JSON.parse(String(init.body)) as { text?: { body?: string }; to?: string } : {};
+      const c = init?.body ? JSON.parse(String(init.body)) as { text?: { body?: string }; to?: string; reaction?: { emoji: string; message_id: string }; typing_indicator?: unknown; message_id?: string } : {};
+      if (c.reaction) reacoes.push(`${c.to} ${c.reaction.message_id} ${c.reaction.emoji}`);
+      if (c.typing_indicator) digitando.push(String(c.message_id));
       if (c.text?.body) enviados.push(`${c.to}: ${c.text.body}`);
       return new Response(JSON.stringify({ messages: [{ id: `wamid.K${Math.random()}` }] }), { status: 200 });
     }
@@ -31,7 +34,7 @@ test("pede a confirmação uma vez, na hora certa; 1 confirma e avisa o Pedro; 2
   const evento = (createdAt: Date) => prisma.calendarEvent.create({ data: { title: `${TITULO_CONSULTORIA}: Lucia Teste`, startTime: inicio, endTime: new Date(inicio.getTime() + 45 * 60_000), organizationId: org.id, leadId: lead.id, createdAt } });
   const ids: string[] = [];
   const aoLead = () => enviados.filter((m) => m.startsWith(tel));
-  const responder = async (mensagem: string) => tratarPosPassagem({ sessao: await loadSdrSession(conv.id), mensagem, conversationId: conv.id, lead, provedor: cfg });
+  const responder = async (mensagem: string) => tratarPosPassagem({ sessao: await loadSdrSession(conv.id), mensagem, conversationId: conv.id, lead, provedor: cfg, citar: "wamid.LEAD" });
   try {
     await prisma.whatsappMessage.create({ data: { content: "obrigada", type: "TEXT", role: "USER", sentAt: criada, status: "RECEIVED", conversationId: conv.id } as never });
     // marcada antes de 28/12/2026: nunca recebe a pergunta
@@ -55,6 +58,9 @@ test("pede a confirmação uma vez, na hora certa; 1 confirma e avisa o Pedro; 2
     assert.ok(s.presenca_confirmada_em && !s.confirmacao_pedida_em);
     const n = aoLead().length;
     await responder("1"); assert.equal(aoLead().length, n, "depois de confirmar, a conversa é do Pedro");
+    assert.deepEqual(reacoes, [`${tel} wamid.LEAD 👍`], "reage à confirmação"); assert.deepEqual(digitando, ["wamid.LEAD"], "digita só quando vai responder");
+    await responder("Obrigada!"); await responder("obrigada");
+    assert.equal(aoLead().length, n); assert.deepEqual(reacoes.slice(1), [`${tel} wamid.LEAD ❤️`], "agradeceu: coração, uma vez");
 
     // pediu para trocar: oferece outros horários e o Pedro fica sabendo
     await saveSdrSession(conv.id, { ...sessao, reuniao_evento_id: ev.id, confirmacao_pedida_em: new Date(Date.now() + 1000).toISOString() });

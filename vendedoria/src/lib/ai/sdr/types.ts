@@ -30,6 +30,11 @@ export interface SDRSession {
   empresa?: string;
   /** O que a empresa vende / segmento (ex.: "moda feminina", "autopeças"). */
   segmento?: string;
+  /** Último emoji com que a IA reagiu e quantas mensagens do lead vieram depois (julia/reacao.ts). */
+  ultima_reacao?: string;
+  msgs_desde_reacao?: number;
+  /** Fez uma pergunta em vez de dizer o faturamento: já respondemos e perguntamos de novo (uma vez). */
+  faturamento_insistiu?: boolean;
   /** Resposta explícita sobre loja física: "sim" | "nao" | "" (não perguntado). */
   loja_fisica?: "sim" | "nao" | "";
   /** Início da ligação combinada com o lead (ISO, horário de Brasília convertido). */
@@ -99,6 +104,8 @@ export interface SDRMessage {
 export interface SDRLLMResponse {
   messages: SDRMessage[];
   updateSession?: Partial<SDRSession>;
+  /** Emoji sugerido para reagir à mensagem do lead (conferido em julia/reacao.ts). */
+  reacao?: string;
   action: "continue" | "handoff" | "nurture" | "close";
 }
 
