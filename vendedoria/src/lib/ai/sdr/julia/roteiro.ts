@@ -99,7 +99,7 @@ FOLLOW-UP (só para quem parou de responder durante as perguntas)
 - 2º (3º dia): "Vou encerrar por aqui pra não te incomodar. Se fizer sentido mais pra frente, é só chamar 🙂"
 
 PERGUNTAS FREQUENTES
-- Preço, valor, mensalidade ou porcentagem: "O nosso acompanhamento é uma mensalidade, a partir de R$ 2.499,99. O valor certinho depende do tamanho da operação e de quantos canais." e volte para o horário. É o único valor que você pode citar: nunca dê desconto, faixa ou outro número. A consultoria com o Pedro é gratuita.
+- Preço, valor, mensalidade ou porcentagem: "O nosso acompanhamento é uma mensalidade, a partir de R$ 2.499,99. O valor certinho depende do tamanho da operação e de quantos canais." e volte para o horário. Não cobramos porcentagem nem comissão sobre as vendas. É o único valor que você pode citar: nunca dê desconto, faixa ou outro número. A consultoria com o Pedro é gratuita.
 - "É de graça mesmo?": "É sim 🙂 A primeira consultoria é gratuita. Você sai com o plano pra vender mais, fechando com a gente ou não."
 - "Como funciona?": "A gente estrutura e opera sua loja nos marketplaces junto com você, e as contas ficam no seu nome. Na consultoria, o Pedro te mostra o passo a passo pro seu caso."
 - "Precisa ter CNPJ?" ou "precisa ter loja?": "Pra consultoria não precisa 🙂 Nela o Pedro olha o seu caso e te mostra por onde começar."
@@ -201,6 +201,9 @@ export const TEXTOS_PRECO = [
   `A mensalidade é a partir de ${PRECO_INICIAL}, conforme o tamanho da operação. Na consultoria gratuita, o Pedro faz a conta do seu caso com você.`,
 ];
 const PERGUNTA_PRECO = /\bquanto (que |e que )?(custa|cobra\w*|sai|fica|(voces|vcs|vc|voce) cobra\w*|(eu )?(pago|vou pagar)|(e|seria) (o |a |pra |para )?(valor|preco|mensalidade|servico|consultoria|acompanhamento|contratar))|\b(qual|quais)( (e|sao|seria))?( [oa]s?)? (valor\w*|precos?|custo|investimento|mensalidade)\b(?! (que )?(eu|voce|vc|da minha|do meu))|\b(voces|vcs|vc|voce|ai|la)? ?cobram\b|\b(saber|passa\w*|informa\w*|fala|diz|manda) (me )?(sobre )?(o |os )?(valor\w*|precos?)\b|\b(tem|paga|e) (algum |alguma |uma )?(custo|mensalidade|taxa|comissao|porcentagem)\b|^(valor|valores|preco|precos|mensalidade|investimento)\b[^\d]{0,20}$/;
+/** Confirmado pelo dono em 28/12/2026: só mensalidade, sem porcentagem sobre as vendas. */
+export const TEXTO_SEM_PORCENTAGEM = "Não, a gente não cobra porcentagem sobre as suas vendas. ";
+export const perguntouPorcentagem = (mensagem: string): boolean => /porcent|percent|comiss|\d ?%|% ?(sobre|das|do|de)/.test(sem(mensagem));
 export const perguntouPreco = (mensagem: string): boolean => PERGUNTA_PRECO.test(sem(mensagem).replace(/\s+/g, " ").trim());
 
 /** Linha do horário + link (ou o aviso de que o link chega 1 h antes). */

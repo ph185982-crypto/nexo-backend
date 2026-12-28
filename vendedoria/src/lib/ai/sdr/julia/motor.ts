@@ -8,7 +8,7 @@ import {
   ABERTURAS, PERGUNTA_CNPJ, PERGUNTA_FATURAMENTO, PERGUNTA_LOJA, PROIBIDO, FATURAMENTO_FUTURO, TEXTO_FATURAMENTO_DE_NOVO, TEXTO_TROCA_SEM_HORARIO, textoPresencaConfirmada,
   TEXTO_FOLLOWUP_2, TEXTO_PRESENCIAL, textoPresencialComHorarios, TEXTO_RECEBI_FOTO, TEXTO_RESPOSTA_AUTOMATICA,
   TEXTO_CNPJ_DEPOIS, TEXTO_CNPJ_INVALIDO, TEXTO_CNPJ_LEMBRETE, TEXTO_CNPJ_PORQUE, TEXTO_NOME_LEMBRETE, TEXTO_NOME_PORQUE, textoNomeRecebido, textoPedirCnpj, textoPedirNome,
-  PRECO_INICIAL, perguntouPreco, TEXTOS_PRECO, sem, textoFollowup1, textoFollowup1Pergunta, textoFollowup1Qualificado, textosConfirmacao, textosNovosHorarios, textosRetomarHorarios, textosQualificado,
+  PRECO_INICIAL, perguntouPorcentagem, perguntouPreco, TEXTO_SEM_PORCENTAGEM, TEXTOS_PRECO, sem, textoFollowup1, textoFollowup1Pergunta, textoFollowup1Qualificado, textosConfirmacao, textosNovosHorarios, textosRetomarHorarios, textosQualificado,
   tipoDeAbertura, type Abertura,
 } from "./roteiro";
 import { classificar, cnpjAtivo, lerFaixa, lojaOuEstoque, proximaPergunta, simOuNao, type Icp, type Pergunta } from "./icp";
@@ -256,7 +256,7 @@ export function turnoJulia(e: {
   let doModelo = limparMensagensDoModelo(e.llm?.messages).filter((t) => perguntaDoTexto(t) !== "faturamento");
   // Preço: o texto é do código, na 1ª e na 2ª vez que o lead pergunta (depois, o modelo responde com o mesmo valor).
   if (perguntouPreco(e.mensagem) && (s.preco_dito ?? 0) < TEXTOS_PRECO.length) {
-    doModelo = [TEXTOS_PRECO[s.preco_dito ?? 0]];
+    doModelo = [(perguntouPorcentagem(e.mensagem) ? TEXTO_SEM_PORCENTAGEM : "") + TEXTOS_PRECO[s.preco_dito ?? 0]];
     s.preco_dito = (s.preco_dito ?? 0) + 1;
   }
 

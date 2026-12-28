@@ -23,7 +23,8 @@ test("reconhece pergunta de preço, sem confundir com faturamento", () => {
 
 test("preço: diz a partir de R$ 2.499,99 e volta para o agendamento; de novo, com outro texto; só esse valor passa", () => {
   const a = turno(pronta, "Vcs cobram alguma porcentagem sobre o anúncio", ["A mensalidade é R$ 3.000."]);
-  assert.equal(a.mensagens[0], TEXTOS_PRECO[0]); assert.match(a.mensagens.at(-1)!, /\?/); assert.equal(a.acao, "oferecer_horarios");
+  assert.equal(a.mensagens[0], `Não, a gente não cobra porcentagem sobre as suas vendas. ${TEXTOS_PRECO[0]}`);
+  assert.equal(turno(pronta, "quanto custa?").mensagens[0], TEXTOS_PRECO[0]); assert.match(a.mensagens.at(-1)!, /\?/); assert.equal(a.acao, "oferecer_horarios");
   const b = turno(a.sessao, "qual o valor mesmo?");
   assert.equal(b.mensagens[0], TEXTOS_PRECO[1]);
   const c = turno(b.sessao, "e quanto custa?", ["É a partir de R$ 2.499,99."]);
