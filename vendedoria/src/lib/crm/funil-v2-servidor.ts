@@ -15,7 +15,6 @@ import { gastoNaCentral } from "@/lib/integracoes/avanteza-central";
 
 const MIN = 60_000;
 const DIA = 86_400_000;
-export const TAG_GRUPO = "Grupo de diagnóstico";
 const TITULOS_CONSULTORIA = ["Consultoria Avanteza", "Ligação Avanteza"];
 
 export interface CartaoV2 {
@@ -39,7 +38,6 @@ export interface CartaoV2 {
   humano: boolean;
   ultimaDoLead: string | null;
   ultimaNossa: string | null;
-  noGrupo: boolean;
   oportunidade: { id: string; funilId: string; valor: number } | null;
   /** Valor mostrado: o confirmado no Ganho, o da oportunidade ou o plano inicial (`valorPadrao`). */
   valor: number;
@@ -51,7 +49,6 @@ const SELECT = {
   id: true, phoneNumber: true, profileName: true, empresa: true, faturamentoMensal: true, icpStatus: true, reuniaoEm: true,
   adHeadline: true, adSourceId: true, etapaDesdeEm: true, createdAt: true, valorContrato: true,
   motivoEncerramento: { select: { nome: true } }, kanbanColumn: { select: { name: true, type: true } },
-  tags: { select: { tag: { select: { name: true } } } },
   conversations: { select: { id: true, humanTakeover: true, followUp: { select: { status: true, nextSendAt: true } } }, orderBy: { lastMessageAt: "desc" as const }, take: 1 },
   comOportunidades: { select: { id: true, funilId: true, status: true, valorUnico: true, valorMensal: true }, orderBy: [{ status: "asc" as const }, { criadoEm: "desc" as const }], take: 1 },
   calendarEvents: { select: { startTime: true, googleMeetLink: true, title: true, status: true }, where: { status: { not: "CANCELLED" }, OR: TITULOS_CONSULTORIA.map((t) => ({ title: { startsWith: t } })) }, orderBy: { startTime: "desc" as const }, take: 1 },
@@ -103,7 +100,6 @@ async function paraCartoes(leads: LinhaLead[], agora: Date): Promise<CartaoV2[]>
       meet: ev?.googleMeetLink ?? null, anuncio: l.adHeadline ?? (l.adSourceId ? `Anúncio ${l.adSourceId}` : null), anuncioId: l.adSourceId,
       motivo: l.motivoEncerramento?.nome ?? null, conversaId: conv?.id ?? null, humano: !!conv?.humanTakeover,
       ultimaDoLead: um?.lead?.toISOString() ?? null, ultimaNossa: um?.nossa?.toISOString() ?? null,
-      noGrupo: l.tags.some((t) => t.tag.name === TAG_GRUPO),
       oportunidade: op ? { id: op.id, funilId: op.funilId, valor: valorOp! } : null,
       valor: v.valor, valorPadrao: v.padrao,
       acao,
@@ -307,7 +303,6 @@ export interface HojeV2 {
   resultadoPendente: CartaoV2[];
   semResposta: CartaoV2[];
   qualificadosSemHorario: CartaoV2[];
-  grupoDiagnostico: CartaoV2[];
   parados: CartaoV2[];
   totalParados: number;
 }
@@ -325,19 +320,17 @@ export async function montarHojeV2(o: { agora?: Date } = {}): Promise<HojeV2> {
   const fimHoje = new Date(inicioHoje.getTime() + DIA);
   const limiteParado = new Date(agora.getTime() - LIMITE_DIAS.qualificacao!.parado * DIA);
 
-  const [hoje, passadas, conversando, qualificados, feitas, parados, totalParados] = await Promise.all([
+  const [hoje, passadas, conversando, qualificados, parados, totalParados] = await Promise.all([
     prisma.lead.findMany({ where: { AND: [FILTRO_TRAFEGO, { kanbanColumnId: { in: emAberto } }, { reuniaoEm: { gte: inicioHoje, lt: fimHoje } }] }, select: SELECT, take: LIMITE_HOJE }),
     prisma.lead.findMany({ where: { AND: [FILTRO_TRAFEGO, { kanbanColumnId: { in: ids.get("reuniao")! } }, { OR: [{ reuniaoEm: { lt: new Date(agora.getTime() - FIM_CONSULTORIA_MIN * MIN) } }, { reuniaoEm: null }] }] }, select: SELECT, orderBy: { reuniaoEm: "desc" }, take: LIMITE_HOJE }),
     // Quem conversou nos últimos 7 dias: a última palavra pode ter sido do lead.
     prisma.lead.findMany({ where: { AND: [FILTRO_TRAFEGO, { kanbanColumnId: { in: emAberto } }, { conversations: { some: { lastMessageAt: { gte: new Date(agora.getTime() - 7 * DIA) } } } }] }, select: SELECT, take: 300 }),
     prisma.lead.findMany({ where: { AND: [FILTRO_TRAFEGO, { kanbanColumnId: { in: ids.get("qualificacao")! } }, { icpStatus: "QUALIFICADO" }, { reuniaoEm: null }] }, select: SELECT, orderBy: { etapaDesdeEm: "desc" }, take: LIMITE_HOJE }),
-    // Consultoria feita nos últimos 14 dias (não perdido): entra no grupo de diagnóstico.
-    prisma.lead.findMany({ where: { AND: [FILTRO_TRAFEGO, { kanbanColumnId: { in: ["reuniao", "proposta", "contrato", "ganho"].flatMap((k) => ids.get(k as ColunaV2)!) } }, { reuniaoEm: { gte: new Date(agora.getTime() - 14 * DIA), lt: new Date(agora.getTime() - FIM_CONSULTORIA_MIN * MIN) } }, { tags: { none: { tag: { name: TAG_GRUPO } } } }] }, select: SELECT, orderBy: { reuniaoEm: "desc" }, take: LIMITE_HOJE }),
     prisma.lead.findMany({ where: { AND: [FILTRO_TRAFEGO, { kanbanColumnId: { in: daIA } }, { etapaDesdeEm: { lt: limiteParado } }] }, select: SELECT, orderBy: { etapaDesdeEm: "asc" }, take: 200 }),
     prisma.lead.count({ where: { AND: [FILTRO_TRAFEGO, { kanbanColumnId: { in: daIA } }, { etapaDesdeEm: { lt: limiteParado } }] } }),
   ]);
 
-  const [cHoje, cPassadas, cConv, cQual, cFeitas, cParados] = await Promise.all([hoje, passadas, conversando, qualificados, feitas, parados].map((l) => paraCartoes(l, agora)));
+  const [cHoje, cPassadas, cConv, cQual, cParados] = await Promise.all([hoje, passadas, conversando, qualificados, parados].map((l) => paraCartoes(l, agora)));
   const porHora = (a: CartaoV2, b: CartaoV2) => Date.parse(a.reuniaoEm ?? "") - Date.parse(b.reuniaoEm ?? "");
   const sem = cConv.filter((c) => semResposta({ ultimaDoLead: c.ultimaDoLead ? new Date(c.ultimaDoLead) : null, ultimaNossa: c.ultimaNossa ? new Date(c.ultimaNossa) : null }, agora, IA_ATRASADA_MIN))
     .sort((a, b) => Date.parse(a.ultimaDoLead!) - Date.parse(b.ultimaDoLead!));
@@ -349,7 +342,6 @@ export async function montarHojeV2(o: { agora?: Date } = {}): Promise<HojeV2> {
     resultadoPendente: cPassadas,
     semResposta: sem.slice(0, LIMITE_HOJE),
     qualificadosSemHorario: cQual,
-    grupoDiagnostico: cFeitas,
     parados: paradosLista.slice(0, LIMITE_HOJE),
     totalParados: Math.max(totalParados - (cParados.length - paradosLista.length), paradosLista.length),
   };
@@ -433,20 +425,6 @@ export async function moverEmLote(o: { leadIds: string[]; para: EtapaFunil; ator
     }
   }
   return { pedidos: ids.length, movidos, falhas };
-}
-
-/** Marca (ou desmarca) que o lead já entrou no grupo de diagnóstico (etiqueta no lead). */
-export async function marcarGrupo(leadId: string, noGrupo: boolean): Promise<boolean> {
-  const lead = await prisma.lead.findUnique({ where: { id: leadId }, select: { organizationId: true } });
-  if (!lead) return false;
-  let tag = await prisma.tag.findFirst({ where: { name: TAG_GRUPO, OR: [{ organizationId: lead.organizationId }, { organizationId: null }] }, select: { id: true } });
-  if (!tag) {
-    if (!noGrupo) return true;
-    tag = await prisma.tag.create({ data: { name: TAG_GRUPO, color: "#0B1B33", kind: "CUSTOM", organizationId: lead.organizationId }, select: { id: true } });
-  }
-  if (noGrupo) await prisma.leadTag.upsert({ where: { leadId_tagId: { leadId, tagId: tag.id } }, create: { leadId, tagId: tag.id }, update: {} });
-  else await prisma.leadTag.deleteMany({ where: { leadId, tagId: tag.id } });
-  return true;
 }
 
 /** Hoje em Brasília? (para a tela; exportado para teste) */

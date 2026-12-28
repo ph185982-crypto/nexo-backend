@@ -210,7 +210,6 @@ function Funil() {
           inicial={aberto.c}
           onFechar={() => setAberto(null)}
           onMover={(c, para) => pedirMover(c, para)}
-          onMudou={() => void recarregar()}
         />
       )}
       {ganho && (
