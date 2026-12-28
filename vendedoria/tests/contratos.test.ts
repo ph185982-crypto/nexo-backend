@@ -16,8 +16,9 @@ import { criarOportunidade } from "@/lib/comercial/funil/mover";
 import { definirTransporteClickSign } from "@/lib/comercial/contratos/clicksign";
 import { definirTransporteCnpj } from "@/lib/comercial/contratos/cnpj";
 import { assinaturaValida } from "@/lib/comercial/contratos/webhook";
-import { servicosDoContrato, statusDoEnvelope, lerValor } from "@/lib/comercial/contratos/modelo";
-import { clausulasContrato, clienteDoForm, CLAUSULA_REGISTRO } from "@/lib/comercial/contratos/pdf";
+import { camposFaltando, normalizarForm, rotuloPlano, servicosDoContrato, statusDoEnvelope, lerValor } from "@/lib/comercial/contratos/modelo";
+import { FORM_VAZIO } from "@/components/comercial/contratos/formulario";
+import { clausulasContrato, clienteDoForm, CLAUSULA_REGISTRO, planoPorValor, PLANOS_FORM } from "@/lib/comercial/contratos/pdf";
 import { aoAssinarContrato } from "@/lib/comercial/contratos/automacao";
 import { despacharEventosCentral, gravarEventoCentral } from "@/lib/comercial/contratos/central";
 import { reconciliarContratos } from "@/lib/comercial/contratos/servico";
@@ -177,6 +178,34 @@ test("modelo de contrato traz a cláusula de registro de conversas e reuniões (
     assert.match(cls[i].paras!.join(" "), /13\.709\/2018/);
     assert.match(cls[i].paras!.join(" "), /gravar ou transcrever as reuniões/);
   }
+});
+
+test("planos da apresentação: valores, canal escolhido, escopo, sem taxa de entrada e garantia de 90 dias já marcada", () => {
+  assert.deepEqual(PLANOS_FORM.map((p) => [rotuloPlano(p.valor), p.preco]), [["Um canal", "1.897,00"], ["Três canais", "2.497,00"], ["Completo", "4.497,00"]]);
+  assert.equal(FORM_VAZIO.garantia, true); assert.equal(FORM_VAZIO.plano, "TRES_CANAIS"); assert.equal(FORM_VAZIO.preco, "2.497,00");
+  assert.deepEqual([planoPorValor(1897), planoPorValor(2497), planoPorValor(4497), planoPorValor(2500)], ["UM_CANAL", "TRES_CANAIS", "COMPLETO", null]);
+  const textoDe = (f: Record<string, unknown>) => {
+    const { cliente, sched, marca } = clienteDoForm(normalizarForm({ ...FORM("x"), garantia: true, ...f }));
+    return clausulasContrato(cliente, sched, "1 de dezembro de 2026", marca).flatMap((c) => [c.title, ...(c.paras ?? []), ...(c.list ?? [])]).join("\n");
+  };
+  const um = textoDe({ plano: "UM_CANAL", canal: "Shopee" });
+  assert.match(um, /1 \(um\) canal de vendas em marketplace, à escolha da CONTRATANTE: Shopee/);
+  assert.doesNotMatch(um, /Mercado Livre|TikTok|\{canal\}|Meta Ads|Treinamento do time/);
+  const tres = textoDe({ plano: "TRES_CANAIS" });
+  assert.match(tres, /Mercado Livre, Shopee e TikTok Shop, sendo 2 \(dois\) contratados e 1 \(um\) de bônus/);
+  assert.match(tres, /Treinamento do time/); assert.doesNotMatch(tres, /Meta Ads|inteligência artificial no WhatsApp/);
+  const completo = textoDe({ plano: "COMPLETO" });
+  assert.match(completo, /Meta Ads/); assert.match(completo, /Atendimento com inteligência artificial no WhatsApp/); assert.match(completo, /Produção de conteúdo/);
+  for (const t of [um, tres, completo]) {
+    assert.match(t, /6\.1 .*Não há taxa de entrada/); assert.doesNotMatch(t, /ENTRADA \/ IMPLEMENTAÇÃO|Growth Engine/);
+    assert.match(t, /10\.1 .*nos primeiros 90 \(noventa\) dias .*nenhuma venda .*100% \(cem por cento\) dos valores pagos/);
+    assert.doesNotMatch(t, /ao longo dos 12/);
+  }
+  assert.match(textoDe({ plano: "ESCALE" }), /Growth Engine® ESCALE/, "contrato antigo continua podendo ser gerado de novo");
+  assert.deepEqual(camposFaltando(normalizarForm({ ...FORM("x"), plano: "UM_CANAL" })), ["Canal contratado"]);
+  assert.deepEqual(camposFaltando(normalizarForm({ ...FORM("x"), plano: "UM_CANAL", canal: "Outro" })), ["Canal contratado"], "canal fora da lista não vale");
+  assert.deepEqual(servicosDoContrato("growth", "COMPLETO"), ["marketplace", "trafego", "midias"]);
+  assert.equal(rotuloPlano("ESCALE"), "ESCALE");
 });
 
 // ── Rotas e ClickSign simulada ───────────────────────────────────────────────

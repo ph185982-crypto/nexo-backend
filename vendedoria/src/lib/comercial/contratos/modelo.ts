@@ -5,7 +5,9 @@
 
 export interface FormContrato {
   modelo: "growth" | "barbearia" | string;
-  plano: string; // BASE | ESCALE | GROWTH | MARKETPLACE
+  plano: string; // UM_CANAL | TRES_CANAIS | COMPLETO (antigos: BASE | ESCALE | GROWTH | MARKETPLACE)
+  /** Plano "Um canal": o marketplace escolhido pelo cliente. */
+  canal?: string;
   preco: string; // "1.997,90"
   pgto2: string; // "30" | "45" | "60"
   cnpj: string;
@@ -36,12 +38,21 @@ export const ROTULO_STATUS: Record<string, string> = {
 /** Status que ainda podem mudar na ClickSign (a reconciliação consulta só estes). */
 export const STATUS_EM_ABERTO: StatusContrato[] = ["ENVIADO", "ASSINADO_PARCIAL"];
 
+/** Canais dos planos da apresentação comercial. */
+export const CANAIS_CONTRATO = ["Mercado Livre", "Shopee", "TikTok Shop"] as const;
+
+/** Nome do plano na tela, nos avisos e na Central. Planos antigos (BASE, ESCALE…) aparecem como sempre. */
+export const ROTULO_PLANO: Record<string, string> = { UM_CANAL: "Um canal", TRES_CANAIS: "Três canais", COMPLETO: "Completo" };
+export const rotuloPlano = (p: string | null | undefined) => (p ? ROTULO_PLANO[p] ?? p : "");
+
 export const ROTULO_MODELO: Record<string, string> = { growth: "Growth Engine", barbearia: "Barbearia" };
 
 /**
  * Serviços que a Central liga ao cliente quando o contrato é assinado (payload.servicos do evento contrato.assinado).
  * Mapa explícito, por modelo e plano do formulário:
  *  - barbearia            → tráfego pago + mídias sociais (escopo: Facebook/Instagram Ads, posts, vídeos)
+ *  - growth / UM_CANAL e TRES_CANAIS → marketplace
+ *  - growth / COMPLETO    → marketplace + tráfego (Instagram e Facebook Ads) + mídias (conteúdo)
  *  - growth / BASE        → marketplace (consultoria + 1 canal de vendas e a publicidade dentro dele)
  *  - growth / ESCALE      → marketplace + tráfego (inclui "Ads em outras plataformas: TikTok, Google, Facebook")
  *  - growth / GROWTH      → marketplace + tráfego (idem, semanal)
@@ -50,6 +61,9 @@ export const ROTULO_MODELO: Record<string, string> = { growth: "Growth Engine", 
  */
 export type Servico = "marketplace" | "trafego" | "midias";
 export const SERVICOS_POR_PLANO: Record<string, Servico[]> = {
+  UM_CANAL: ["marketplace"],
+  TRES_CANAIS: ["marketplace"],
+  COMPLETO: ["marketplace", "trafego", "midias"],
   BASE: ["marketplace"],
   ESCALE: ["marketplace", "trafego"],
   GROWTH: ["marketplace", "trafego"],
@@ -92,6 +106,7 @@ export function normalizarForm(bruto: unknown): FormContrato {
     duracao: texto(f.duracao, 4), venc: texto(f.venc, 4), marca: f.marca === "nexo" ? "nexo" : "avanteza", renov: texto(f.renov, 30),
     garantia: f.garantia === true || f.garantia === "true",
   };
+  if ((CANAIS_CONTRATO as readonly string[]).includes(String(f.canal))) out.canal = String(f.canal);
   if (typeof f._idOriginal === "string" && f._idOriginal) out._idOriginal = f._idOriginal.slice(0, 100);
   return out;
 }
@@ -102,6 +117,7 @@ export function camposFaltando(f: FormContrato): string[] {
   if (!f.razao) falta.push("Razão social");
   if (!f.rep) falta.push("Representante legal");
   if (!f.inicio) falta.push("Data de início");
+  if (f.modelo !== "barbearia" && f.plano === "UM_CANAL" && !f.canal) falta.push("Canal contratado");
   if (!inteiro(f.duracao, 1, 60)) falta.push("Duração");
   if (!inteiro(f.venc, 1, 31)) falta.push("Vencimento");
   if (!lerValor(f.preco)) falta.push("Valor mensal");
