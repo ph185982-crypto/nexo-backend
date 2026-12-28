@@ -1,19 +1,19 @@
 "use client";
 
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { DndContext, DragOverlay, PointerSensor, TouchSensor, useDroppable, useSensor, useSensors, type DragEndEvent, type DragStartEvent } from "@dnd-kit/core";
 import type { CartaoDTO, EtapaDTO, QuadroDTO } from "@/lib/comercial/funil/quadro";
 import { tipoMotivoDaEtapa } from "@/lib/comercial/funil/encerramento";
 import { moeda } from "@/lib/comercial/formatar";
 import { Cartao } from "@/components/comercial/cartao";
-import { Painel } from "@/components/comercial/painel";
 import { DialogoMotivo } from "@/components/comercial/dialogo-motivo";
 import { NovaOportunidade } from "@/components/comercial/nova-oportunidade";
 import { csvOportunidades, filtrarQuadro, opcoesDoQuadro, SEM_FILTRO, SITUACOES, temFiltro, type Filtros, type Situacao } from "@/lib/comercial/funil/filtro";
 import { data, PROBABILIDADE } from "@/lib/comercial/formatar";
 import { diasDesde } from "@/lib/comercial/funil/encerramento";
 import { apiUrl } from "@/lib/api-url";
+import { telaDaOportunidade } from "@/lib/comercial/oportunidades/endereco";
 
 interface FunilItem { id: string; nome: string; padrao: boolean }
 
@@ -169,7 +169,8 @@ function Oportunidades() {
   const [funilId, setFunilId] = useState<string>("");
   const [quadro, setQuadro] = useState<QuadroDTO | null>(null);
   const [erro, setErro] = useState<string | null>(null);
-  const [aberto, setAberto] = useState<string | null>(null);
+  const router = useRouter();
+  const abrir = useCallback((c: { id: string }) => router.push(telaDaOportunidade(c.id)), [router]);
   const [arrastando, setArrastando] = useState<CartaoDTO | null>(null);
   const [pendente, setPendente] = useState<{ cartao: CartaoDTO; etapa: EtapaDTO } | null>(null);
   const [nova, setNova] = useState(false);
@@ -186,13 +187,13 @@ function Oportunidades() {
       setFunilId((atual) => atual || (j.funis.find((f) => f.padrao) ?? j.funis[0])?.id || "");
     }).catch(() => setErro("Não foi possível carregar os funis"));
   }, []);
-  // Links da busca e dos avisos: /oportunidades?funil=…&abrir=… (também quando já se está nesta tela).
+  // Links antigos (avisos, Agenda da Central): /oportunidades?funil=…&abrir=… leva para a página da oportunidade.
   const params = useSearchParams();
   useEffect(() => {
-    const funil = params.get("funil"), abrir = params.get("abrir");
-    if (funil) setFunilId(funil);
-    if (abrir) setAberto(abrir);
-  }, [params]);
+    const funil = params.get("funil"), id = params.get("abrir");
+    if (id) router.replace(telaDaOportunidade(id));
+    else if (funil) setFunilId(funil);
+  }, [params, router]);
 
   const carregar = useCallback(async () => {
     if (!funilId) return;
@@ -204,8 +205,6 @@ function Oportunidades() {
   useEffect(() => { void carregar(); }, [carregar]);
 
   const todasEtapas = useMemo(() => (quadro ? [...quadro.etapas, ...quadro.finalizadas.etapas] : []), [quadro]);
-  const cartoes = useMemo(() => todasEtapas.flatMap((e) => e.oportunidades), [todasEtapas]);
-  const selecionado = cartoes.find((c) => c.id === aberto) ?? null;
   const visivel = useMemo(() => (quadro ? filtrarQuadro(quadro, filtros) : null), [quadro, filtros]);
   const opcoes = useMemo(() => (quadro ? opcoesDoQuadro(quadro) : { responsaveis: [], tags: [] }), [quadro]);
   const totalAndamento = visivel?.etapas.reduce((s, e) => s + e.quantidade, 0) ?? 0;
@@ -251,7 +250,7 @@ function Oportunidades() {
         <div className="mx-6 flex items-center gap-2 rounded-md border border-border bg-card px-3 py-2">
           <label className="flex items-center font-titulo text-[13px] font-extrabold">
             <span className="font-extrabold text-foreground" aria-hidden>[</span>
-            <select value={funilId} onChange={(e) => { setFunilId(e.target.value); setAberto(null); setQuadro(null); }} aria-label="Funil" className="cursor-pointer bg-transparent px-1 uppercase">
+            <select value={funilId} onChange={(e) => { setFunilId(e.target.value); setQuadro(null); }} aria-label="Funil" className="cursor-pointer bg-transparent px-1 uppercase">
               {funis.map((f) => <option key={f.id} value={f.id}>{f.nome}</option>)}
             </select>
             <span className="font-extrabold text-foreground" aria-hidden>]</span>
@@ -277,13 +276,13 @@ function Oportunidades() {
           {!quadro || !visivel ? (
             <p className="text-muted-foreground">{funilId ? "Carregando…" : "Nenhum funil configurado. Rode o seed (npm run db:seed)."}</p>
           ) : modo === "lista" ? (
-            <Lista quadro={visivel} selecionado={aberto} onAbrir={(c) => setAberto(c.id)} />
+            <Lista quadro={visivel} selecionado={null} onAbrir={abrir} />
           ) : (
             <DndContext sensors={sensores} onDragStart={(e: DragStartEvent) => setArrastando((e.active.data.current as { cartao: CartaoDTO }).cartao)} onDragEnd={aoSoltar} onDragCancel={() => setArrastando(null)}>
               <p className="mb-2.5 font-titulo text-[13px] font-bold">Em andamento <small className="font-texto text-[12px] font-normal text-muted-foreground">({totalAndamento}) · {moeda(valorAndamento)}</small></p>
               <div className="flex min-w-max items-start">
-                {visivel.etapas.map((e, i) => <Coluna key={e.id} etapa={e} ultima={i === visivel.etapas.length - 1} selecionado={aberto} onAbrir={(c) => setAberto(c.id)} />)}
-                <Finalizadas quadro={visivel} selecionado={aberto} onAbrir={(c) => setAberto(c.id)} />
+                {visivel.etapas.map((e, i) => <Coluna key={e.id} etapa={e} ultima={i === visivel.etapas.length - 1} selecionado={null} onAbrir={abrir} />)}
+                <Finalizadas quadro={visivel} selecionado={null} onAbrir={abrir} />
               </div>
               <DragOverlay>{arrastando && <Cartao c={arrastando} sobreposto />}</DragOverlay>
               {arrastando && <ZonasFinais etapas={quadro.finalizadas.etapas} />}
@@ -291,8 +290,6 @@ function Oportunidades() {
           )}
         </div>
       </div>
-
-      {selecionado && <Painel c={selecionado} etapaNome={todasEtapas.find((e) => e.id === selecionado.etapaId)?.nome ?? ""} etapas={todasEtapas} onMover={(etapaId) => pedirMover(selecionado, etapaId)} onFechar={() => setAberto(null)} onAtividade={() => void carregar()} />}
 
       {pendente && (
         <DialogoMotivo

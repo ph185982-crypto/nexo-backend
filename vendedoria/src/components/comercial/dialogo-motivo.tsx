@@ -11,7 +11,7 @@ interface Motivo { id: string; nome: string }
 /** Mover para ganha/perdida pergunta o motivo; dá para pular. */
 export function DialogoMotivo({ nomeOportunidade, etapa, onCancelar, onConfirmar }: {
   nomeOportunidade: string;
-  etapa: EtapaDTO;
+  etapa: Pick<EtapaDTO, "id" | "nome" | "tipo">;
   onCancelar: () => void;
   onConfirmar: (motivoId: string | null, detalhe: string | null) => void;
 }) {

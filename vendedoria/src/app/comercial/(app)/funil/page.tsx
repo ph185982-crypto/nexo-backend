@@ -4,14 +4,16 @@
 // a IA) e Vendas (já qualificados, com você) — com uma busca só (nome, empresa, telefone, CNPJ) e o filtro Em aberto /
 // Ganhos / Perdidos. Os números saíram daqui (voltam nos dashboards; as rotas metricas/hoje/lista continuam no ar).
 // Regras puras em src/lib/crm/funil-v2.ts; servidor em funil-v2-servidor.ts. Mover continua pelo caminho único
-// (POST /api/comercial/funil/mover → moverNoFunil). O endereço ?q=&lead= (Agenda da Central) abre o lead; ?funil= escolhe.
+// (POST /api/comercial/funil/mover → moverNoFunil). Clicar num card abre a página da oportunidade
+// (/comercial/oportunidades/[id]); o endereço ?lead= (Agenda da Central, extensão) vai direto para ela; ?funil= escolhe.
 
+import { useRouter } from "next/navigation";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { apiUrl } from "@/lib/api-url";
 import { FUNIS_V2, PERIODOS, VISTAS_V2, achadosFora, defColunaV2, ehVistaV2, type ColunaV2, type FunilV2, type VistaV2 } from "@/lib/crm/funil-v2";
 import type { CartaoV2, QuadroV2 } from "@/lib/crm/funil-v2-servidor";
 import { Quadro } from "@/components/comercial/funil-v2/quadro";
-import { Ficha } from "@/components/comercial/funil-v2/ficha";
+import { telaDaOportunidade } from "@/lib/comercial/oportunidades/endereco";
 import { DialogoGanho, DialogoPerda, campoCompacto, pegar } from "@/components/comercial/funil-v2/comum";
 
 const CHAVE = "avanteza-funil";
@@ -77,9 +79,8 @@ function Funil() {
   const [anuncio, setAnuncio] = useState("");
   const [limites, setLimites] = useState<Partial<Record<ColunaV2, number>>>({});
   const [quadro, setQuadro] = useState<{ q: string; dados: QuadroV2 } | null>(null);
-  const [versao, setVersao] = useState(0);
+  const router = useRouter();
   const [erro, setErro] = useState<string | null>(null);
-  const [aberto, setAberto] = useState<{ id: string; c: CartaoV2 | null } | null>(null);
   const [ganho, setGanho] = useState<CartaoV2 | null>(null);
   const [perda, setPerda] = useState<CartaoV2 | null>(null);
   const [foiPara, setFoiPara] = useState<{ nome: string; vista: VistaV2 } | null>(null);
@@ -88,6 +89,8 @@ function Funil() {
   // Preferência e link de entrada.
   useEffect(() => {
     const u = new URLSearchParams(window.location.search);
+    const lead = u.get("lead");
+    if (lead) { router.replace(telaDaOportunidade(lead)); return; }
     let salvo: string | null = null;
     try { salvo = window.localStorage.getItem(CHAVE); } catch { /* sem armazenamento */ }
     const v = [u.get("funil"), salvo].find(ehVistaV2) ?? "qualificacao";
@@ -95,9 +98,7 @@ function Funil() {
     if (v === "qualificacao" || v === "vendas") setUltimoFunil(v);
     const q = u.get("q")?.trim();
     if (q && q.length >= 2) setBusca(q.slice(0, 80));
-    const lead = u.get("lead");
-    if (lead) setAberto({ id: lead, c: null });
-  }, []);
+  }, [router]);
   const trocar = useCallback((v: VistaV2) => {
     setVista(v);
     setFoiPara(null);
@@ -126,8 +127,6 @@ function Funil() {
   }, [consulta, termo]);
   useEffect(() => { const t = setTimeout(() => void carregar(), termo ? 300 : 0); return () => clearTimeout(t); }, [carregar, termo]);
 
-  const recarregar = useCallback(async () => { setVersao((v) => v + 1); await carregar(); }, [carregar]);
-
   const mover = useCallback(async (c: CartaoV2, para: ColunaV2, motivoId?: string, detalhe?: string | null, valor?: number) => {
     const r = await fetch(apiUrl("/api/comercial/funil/mover"), {
       method: "POST",
@@ -135,11 +134,11 @@ function Funil() {
       body: JSON.stringify({ leadId: c.id, para: defColunaV2(para).destino, motivoId: motivoId ?? null, motivoDetalhe: detalhe ?? null, valor: valor ?? null }),
     });
     const falhou = r.ok ? null : ((await r.json().catch(() => ({}))).erro ?? "Não foi possível mover.");
-    await recarregar();
+    await carregar();
     if (falhou) { setErro(falhou); return; }
     const destino = (Object.keys(VISTAS_V2) as VistaV2[]).find((v) => v !== "ganhos" && VISTAS_V2[v].colunas.includes(para))!;
     setFoiPara(vista && !VISTAS_V2[vista].colunas.includes(para) ? { nome: c.nome, vista: destino } : null);
-  }, [recarregar, vista]);
+  }, [carregar, vista]);
 
   const pedirMover = useCallback((c: CartaoV2, para: ColunaV2) => {
     if (para === c.coluna) return;
@@ -197,21 +196,12 @@ function Funil() {
           quadro={quadro.dados}
           vista={vista}
           buscando={!!termo}
-          onAbrir={(c) => setAberto({ id: c.id, c })}
+          onAbrir={(c) => router.push(telaDaOportunidade(c.id, termo || undefined))}
           onMais={(col) => setLimites((l) => ({ ...l, [col]: (l[col] ?? 40) + 40 }))}
           onSoltar={pedirMover}
         />
       )}
 
-      {aberto && (
-        <Ficha
-          key={`${aberto.id}:${versao}`}
-          leadId={aberto.id}
-          inicial={aberto.c}
-          onFechar={() => setAberto(null)}
-          onMover={(c, para) => pedirMover(c, para)}
-        />
-      )}
       {ganho && (
         <DialogoGanho
           nome={ganho.nome}

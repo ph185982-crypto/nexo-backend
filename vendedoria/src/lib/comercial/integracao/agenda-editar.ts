@@ -49,7 +49,7 @@ async function abrir(id: string) {
 }
 
 /** Muda a sessão da IA com a trava da conversa, para não atropelar uma resposta em andamento. */
-async function comSessao<T>(leadId: string, fazer: (s: { atual: SDRSession; salvar: (nova: SDRSession) => Promise<void> } | null) => Promise<T>): Promise<T> {
+export async function comSessao<T>(leadId: string, fazer: (s: { atual: SDRSession; salvar: (nova: SDRSession) => Promise<void> } | null) => Promise<T>): Promise<T> {
   const conv = await prisma.whatsappConversation.findFirst({ where: { leadId }, orderBy: { lastMessageAt: "desc" }, select: { id: true } });
   if (!conv) return fazer(null);
   if (!(await acquireAiLock(conv.id))) throw new ErroAgenda("A IA está respondendo esse cliente agora. Tente de novo em um minuto.", 409);
