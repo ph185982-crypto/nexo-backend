@@ -180,20 +180,32 @@ test("modelo de contrato traz a cláusula de registro de conversas e reuniões (
   }
 });
 
-test("rescisão: planos atuais sem saída com aviso de 30 dias; Barbearia e plano antigo mantêm o texto", () => {
-  const rescisao = (extra: Partial<FormContrato>) => {
+test("cláusulas dos planos atuais: multa de saída, garantia pelos acessos e cláusulas novas; Barbearia e plano antigo mantêm o texto", () => {
+  const cls = (extra: Partial<FormContrato>) => {
     const { cliente, sched, marca } = clienteDoForm({ ...FORM("x"), ...extra });
-    return clausulasContrato(cliente, sched, "1 de dezembro de 2026", marca).find((c) => c.title === "Rescisão")!.paras!;
+    return clausulasContrato(cliente, sched, "1 de dezembro de 2026", marca);
   };
-  for (const plano of ["UM_CANAL", "TRES_CANAIS", "COMPLETO"]) {
-    const p = rescisao({ plano });
-    assert.deepEqual(p.map((x) => x.slice(0, 3)), ["9.1", "9.2"], plano);
-    assert.doesNotMatch(p.join(" "), /a qualquer momento|30 \(trinta\)|30 dias|aviso/i, plano);
+  const novas = ["Responsabilidade pelos produtos e pelas vendas", "Proteção de dados dos compradores", "Acessos e senhas", "Equipe, terceiros e ferramentas", "Uso da marca e dos resultados", "Disposições gerais"];
+  for (const plano of ["UM_CANAL", "TRES_CANAIS", "COMPLETO"]) for (const garantia of [true, false]) {
+    const c = cls({ plano, garantia }), titulos = c.map((x) => x.title);
+    const t = c.flatMap((x) => [...(x.paras ?? []), ...(x.list ?? [])]).join("\n");
+    assert.deepEqual(c[8].paras!.map((x) => x.slice(0, 3)), ["9.1", "9.2", "9.3", "9.4"]);
+    assert.match(c[8].paras![0], /multa de 30% \(trinta por cento\) da soma das parcelas que ainda venceriam/);
+    assert.match(c[8].paras![1], /15 \(quinze\) dias para corrigi-la.*sem multa/);
+    assert.match(c[8].paras![2], /parcelas vencidas e a multa da cláusula 9\.1/);
+    assert.doesNotMatch(t, /a qualquer momento|sem qualquer ônus|\{n\}/);
+    for (const n of novas) assert.ok(titulos.includes(n), n);
+    c.forEach((x, i) => (x.paras ?? []).forEach((par) => { const m = par.match(/^(\d+)\.\d/); if (m) assert.equal(Number(m[1]), i + 1, `número da cláusula "${x.title}"`); }));
+    assert.equal(titulos[3], "Confidencialidade");
+    for (const re of [/IPCA/, /6\.5 SUSPENSÃO: Com atraso superior a 10 \(dez\) dias/, /relatório semanal/, /consideram-se aprovados, exceto preços e verba/, /orçamento à parte/, /6 \(seis\) meses anteriores/, /sede da CONTRATADA/]) assert.match(t, re);
+    assert.doesNotMatch(t, /relatórios mensais/);
+    if (garantia) assert.match(t, /10\.1 .*contados da data em que a CONTRATANTE entregar os acessos/);
   }
-  for (const extra of [{ plano: "GROWTH" }, { modelo: "barbearia" }]) {
-    const p = rescisao(extra);
-    assert.deepEqual(p.map((x) => x.slice(0, 3)), ["9.1", "9.2", "9.3", "9.4"]);
-    assert.match(p[0], /a qualquer momento/);
+  for (const extra of [{ plano: "GROWTH", garantia: true }, { modelo: "barbearia", garantia: true }]) {
+    const c = cls(extra), t = c.flatMap((x) => x.paras ?? []).join("\n");
+    assert.match(c[8].paras![0], /a qualquer momento/); assert.match(c[8].paras![2], /sem qualquer ônus/);
+    assert.match(t, /10\.1 .*do início da vigência/); assert.doesNotMatch(t, /IPCA|SUSPENSÃO|multa de 30%/);
+    for (const n of novas) assert.ok(!c.some((x) => x.title === n), n);
   }
 });
 
