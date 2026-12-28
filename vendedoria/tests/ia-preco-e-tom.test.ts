@@ -6,6 +6,8 @@ import { SDR_EMPTY_SESSION, type SDRSession } from "@/lib/ai/sdr/types";
 import { limparMensagensDoModelo, turnoJulia } from "@/lib/ai/sdr/julia/motor";
 import { perguntouPreco, TEXTOS_PRECO } from "@/lib/ai/sdr/julia/roteiro";
 import { disponivelAposNaConversa, dosarEmojis, garantirPergunta, lerDisponivelApos, semEmoji } from "@/lib/ai/sdr/julia/tom";
+import { escolherSlot } from "@/lib/ai/sdr/julia/sinais";
+import { pareceNomeDePessoa } from "@/lib/ai/sdr/handoff-gate";
 import { deBRT, gerarSlotsConsultoria } from "@/lib/agenda/slots";
 
 const AGORA = deBRT(2026, 12, 27, 23);
@@ -66,4 +68,14 @@ test("'só depois do dia 06': a oferta e o lembrete do dia seguinte respeitam a 
   assert.equal(dia(disponivelAposNaConversa([oferta, m("USER", "Vou viajar  só  depois do dia 06"), m("ASSISTANT", "ok"), m("USER", "Ata")])), "2027-01-07");
   assert.equal(disponivelAposNaConversa([m("ASSISTANT", "O que você vende?"), m("USER", "vou abrir depois do dia 10")]), null);
   assert.equal(disponivelAposNaConversa([oferta, m("USER", "só depois do dia 06"), oferta, m("USER", "consigo amanhã sim")]), null);
+});
+
+test("escolha pela data ('30/12', 'dia 30', '30/12 às 14h') marca na primeira; recado do perfil não é nome", () => {
+  const of = [deBRT(2026, 12, 29, 9).toISOString(), deBRT(2026, 12, 30, 14).toISOString()];
+  for (const m of ["30/12", "Dia 30", "30", "pode ser 30/12 às 14h", "30/12\n14h", "dia 30 à tarde", "Quarta 30/12"]) assert.equal(escolherSlot(m, of, AGORA), of[1], m);
+  for (const m of ["29/12", "dia 29 de manhã", "29 / 12 9h"]) assert.equal(escolherSlot(m, of, AGORA), of[0], m);
+  for (const m of ["31/12", "dia 30 não posso", "só depois do dia 30", "30/12 às 10h", "dia 02/01", "2/1", "dia 29 à noite"]) assert.equal(escolherSlot(m, of, AGORA), null, m);
+  const mesmoDia = [deBRT(2026, 12, 30, 9).toISOString(), deBRT(2026, 12, 30, 14).toISOString()];
+  assert.equal(escolherSlot("30/12", mesmoDia, AGORA), null); assert.equal(escolherSlot("30/12 14h", mesmoDia, AGORA), mesmoDia[1]);
+  for (const n of ["DISPONÍVEL", "Disponível", "Ocupado", "Só urgente", "WhatsApp Business"]) assert.equal(pareceNomeDePessoa(n), false, n);
 });
