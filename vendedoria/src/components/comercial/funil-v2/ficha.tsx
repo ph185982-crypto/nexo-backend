@@ -1,7 +1,7 @@
 "use client";
 
 // Painel lateral do lead: próxima ação, conversa (últimas mensagens), linha do tempo das etapas, consultorias e ações.
-// Nada muda sozinho: mover, marcar o grupo e abrir a conversa são cliques seus.
+// Nada muda sozinho: mover e abrir a conversa são cliques seus.
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -10,22 +10,20 @@ import { reaisInteiros } from "@/lib/comercial/valor";
 import { COLUNAS_V2, haQuanto, type ColunaV2 } from "@/lib/crm/funil-v2";
 import type { CartaoV2, FichaV2 } from "@/lib/crm/funil-v2-servidor";
 import { botaoPrimario, botaoSecundario, campo } from "@/components/comercial/dialogo";
-import { QUEM_ROTULO, SELO, dataHora, enviar, iniciais, pegar, telefone } from "./comum";
+import { QUEM_ROTULO, SELO, dataHora, iniciais, pegar, telefone } from "./comum";
 
 type Aba = "conversa" | "tempo" | "dados";
 const ORIGEM: Record<string, string> = { CRIACAO: "chegou", PIPELINE: "pela IA", IA: "pela IA", MANUAL: "manual", SINCRONIZACAO: "sincronização", BACKFILL: "aproximado" };
 
-export function Ficha({ leadId, inicial, onFechar, onMover, onMudou }: {
+export function Ficha({ leadId, inicial, onFechar, onMover }: {
   leadId: string;
   inicial?: CartaoV2 | null;
   onFechar: () => void;
   onMover: (c: CartaoV2, para: ColunaV2) => void;
-  onMudou: () => void;
 }) {
   const [f, setF] = useState<FichaV2 | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [aba, setAba] = useState<Aba>("conversa");
-  const [salvando, setSalvando] = useState(false);
   const fim = useRef<HTMLDivElement>(null);
   const painel = useRef<HTMLElement>(null);
 
@@ -44,17 +42,6 @@ export function Ficha({ leadId, inicial, onFechar, onMover, onMudou }: {
 
   const c = f?.cartao ?? inicial ?? null;
   const agora = new Date();
-
-  const grupo = async (noGrupo: boolean) => {
-    if (!c) return;
-    setSalvando(true);
-    setF((x) => (x ? { ...x, cartao: { ...x.cartao, noGrupo } } : x)); // resposta imediata na tela
-    const r = await enviar("/api/comercial/funil/grupo", { leadId: c.id, noGrupo });
-    setSalvando(false);
-    if (!r.ok) { setErro("Não foi possível marcar o grupo."); return; }
-    await carregar();
-    onMudou();
-  };
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end" role="presentation">
@@ -100,10 +87,6 @@ export function Ficha({ leadId, inicial, onFechar, onMover, onMudou }: {
                 <select value={c.coluna} onChange={(ev) => onMover(c, ev.target.value as ColunaV2)} className={campo} data-mover>
                   {COLUNAS_V2.map((x) => <option key={x.chave} value={x.chave}>{x.nome}</option>)}
                 </select>
-              </label>
-              <label className="flex items-center gap-2 pb-2.5 text-[13px]">
-                <input type="checkbox" checked={c.noGrupo} disabled={salvando} onChange={(ev) => void grupo(ev.target.checked)} className="h-4 w-4 accent-[hsl(var(--primary))]" data-grupo />
-                No grupo de diagnóstico
               </label>
             </div>
           </div>

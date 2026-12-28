@@ -1,5 +1,5 @@
 // Funil v2 (10/12/2026) com banco: quadro com próxima ação e follow-up junto, barra do funil com custo (gasto da Central
-// por fetch falso), visão Hoje, lista, ficha, mover em lote e etiqueta do grupo de diagnóstico.
+// por fetch falso), visão Hoje, lista, ficha, mover em lote.
 // Pulado sem DATABASE_URL. Nada sai para fora (fetch falso só responde a Central).
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -133,11 +133,11 @@ test("métricas v2: barra do funil da coorte, custo por consultoria com o gasto 
   }
 });
 
-test("hoje v2: consultoria de hoje, resultado pendente, sem resposta, qualificado sem horário, grupo e parados; lote e grupo", { skip: !temBanco, timeout: 90_000 }, async () => {
+test("hoje v2: consultoria de hoje, resultado pendente, sem resposta, qualificado sem horário e parados; lote", { skip: !temBanco, timeout: 90_000 }, async () => {
   const marca = `h${Date.now()}`;
   const o = await cenario(marca);
   try {
-    const { montarHojeV2, moverEmLote, marcarGrupo, fichaV2, listarV2 } = await import("@/lib/crm/funil-v2-servidor");
+    const { montarHojeV2, moverEmLote, fichaV2, listarV2 } = await import("@/lib/crm/funil-v2-servidor");
     const agora = new Date();
     // "hoje": daqui a 10 min (sempre no mesmo dia de Brasília, salvo perto da meia-noite — então usa 1 min)
     const hoje = await o.lead("Ligação marcada", { nome: "Hoje", extra: { reuniaoEm: new Date(agora.getTime() + 60_000) }, msgs: [["ASSISTANT", -1]] });
@@ -156,17 +156,8 @@ test("hoje v2: consultoria de hoje, resultado pendente, sem resposta, qualificad
     assert.ok(!tem(h.resultadoPendente, hoje.id));
     assert.ok(tem(h.semResposta, semResp.id), "lead sem resposta");
     assert.ok(tem(h.qualificadosSemHorario, qualif.id), "qualificado sem horário");
-    assert.ok(tem(h.grupoDiagnostico, passou.id), "consultoria feita → grupo");
     assert.ok(tem(h.parados, parado1.id) && tem(h.parados, parado2.id), "parados");
     assert.ok(h.totalParados >= 2);
-
-    // grupo de diagnóstico: marcou, sai da lista; desmarcou, volta
-    assert.ok(await marcarGrupo(passou.id, true));
-    assert.ok(await marcarGrupo(passou.id, true), "idempotente");
-    assert.ok(!tem((await montarHojeV2({ agora })).grupoDiagnostico, passou.id));
-    assert.ok((await fichaV2(passou.id))!.cartao.noGrupo);
-    await marcarGrupo(passou.id, false);
-    assert.ok(tem((await montarHojeV2({ agora })).grupoDiagnostico, passou.id));
 
     // lote: encerra os parados como "Parou de responder"
     const motivo = await o.prisma.motivoEncerramento.findFirstOrThrow({ where: { organizationId: o.org.id, nome: "Parou de responder" } });
