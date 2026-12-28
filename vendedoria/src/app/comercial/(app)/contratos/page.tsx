@@ -7,7 +7,7 @@ import { Suspense, useCallback, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { apiUrl } from "@/lib/api-url";
 import { data } from "@/lib/comercial/formatar";
-import { reais, ROTULO_MODELO, type FormContrato } from "@/lib/comercial/contratos/modelo";
+import { reais, ROTULO_MODELO, rotuloPlano, type FormContrato } from "@/lib/comercial/contratos/modelo";
 import { FormularioContrato, type ResultadoGerado } from "@/components/comercial/contratos/formulario";
 import { FichaContrato, type ContratoDetalhe } from "@/components/comercial/contratos/ficha-contrato";
 import { StatusContrato } from "@/components/comercial/contratos/status";
@@ -132,7 +132,7 @@ function Contratos() {
                     <span className="min-w-0 basis-full sm:basis-0 sm:flex-1">
                       <span className="block truncate text-[14px] font-bold">{c.nomeFantasia || c.razaoSocial}</span>
                       <span className="block truncate text-[12px] text-muted-foreground">
-                        {ROTULO_MODELO[c.modelo] ?? c.modelo}{c.plano ? ` · ${c.plano}` : ""}{c.oportunidade ? ` · ${c.oportunidade.nome}` : ""}{c.provedor !== "clicksign" ? " · ZapSign (importado)" : ""}
+                        {ROTULO_MODELO[c.modelo] ?? c.modelo}{c.plano ? ` · ${rotuloPlano(c.plano)}` : ""}{c.oportunidade ? ` · ${c.oportunidade.nome}` : ""}{c.provedor !== "clicksign" ? " · ZapSign (importado)" : ""}
                       </span>
                     </span>
                     <span className="flex-1 text-[12px] sm:flex-none sm:text-right">

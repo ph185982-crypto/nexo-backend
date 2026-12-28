@@ -8,6 +8,7 @@ import {
   camposDoForm, camposFaltando, nomeArquivo, normalizarForm, statusDoEnvelope, telefoneNacional,
   STATUS_EM_ABERTO, type FormContrato, type StatusContrato,
 } from "./modelo";
+import { planoPorValor } from "./pdf";
 
 export class ErroContrato extends Error {
   constructor(message: string, public status = 400) { super(message); }
@@ -77,7 +78,7 @@ export async function preencherDaOportunidade(oportunidadeId: string): Promise<P
     cnpj, razao: empresa ?? "", fantasia: c.tipo === "EMPRESA" ? c.nome : "",
     rep: op.pessoa?.nome ?? (c.tipo === "PESSOA" ? c.nome : op.lead?.profileName ?? ""),
     email: op.pessoa?.email ?? c.email ?? "", whats: tel ? telefoneNacional(tel) : "",
-    ...(mensal > 0 ? { preco: mensal.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) } : {}),
+    ...(mensal > 0 ? { preco: mensal.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }), ...(planoPorValor(mensal) ? { plano: planoPorValor(mensal)! } : {}) } : {}),
   };
 }
 

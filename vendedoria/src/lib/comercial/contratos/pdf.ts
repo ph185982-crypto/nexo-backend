@@ -93,17 +93,44 @@ export function calcCronograma(inicio: string, pgto2Dias: number, nParc: number 
 export interface Cliente {
   cnpj: string; razao: string; fantasia: string; rep: string; email: string; whats: string; end: string; inicio: string; venc: string;
   plano: string; preco: string; duracao: number; duracaoExtenso: string; fimStr: string; primeiraParcelaStr: string; renov: string;
-  garantia: boolean; marca: string; modelo: string;
+  garantia: boolean; marca: string; modelo: string; canal: string;
 }
 
-function garantiaTexto(cliente: Cliente, n: number): string {
-  return `${n}.1 A CONTRATADA oferece garantia contratual de execução: caso, ao longo dos ${cliente.duracao} (${cliente.duracaoExtenso}) meses de vigência deste contrato, os serviços prestados não gerem nenhum resultado, isto é, nenhuma venda nos canais de vendas geridos pela CONTRATADA, a CONTRATADA restituirá à CONTRATANTE a integralidade dos valores pagos a título de mensalidades durante esse período.\n\n` +
-    `${n}.2 A restituição será realizada em até 30 (trinta) dias contados da solicitação por escrito da CONTRATANTE, feita até o término da vigência, com base nos relatórios de vendas dos canais geridos.\n\n` +
+/** Garantia da apresentação comercial (28/12/2026): nenhuma venda em 90 dias, devolve tudo. Antes valia para a vigência inteira. */
+function garantiaTexto(n: number): string {
+  return `${n}.1 A CONTRATADA oferece garantia contratual de execução: caso, nos primeiros 90 (noventa) dias contados do início da vigência deste contrato, não ocorra nenhuma venda nos canais de vendas geridos pela CONTRATADA, a CONTRATADA restituirá à CONTRATANTE 100% (cem por cento) dos valores pagos à CONTRATADA nesse período.\n\n` +
+    `${n}.2 A restituição será realizada em até 30 (trinta) dias contados da solicitação por escrito da CONTRATANTE, feita até 30 (trinta) dias após o fim dos 90 (noventa) dias, com base nos relatórios de vendas dos canais geridos.\n\n` +
     `${n}.3 A garantia pressupõe o cumprimento, pela CONTRATANTE, das obrigações previstas neste contrato (acessos às contas, disponibilidade de produtos e estoque e pagamentos em dia) e não abrange os valores investidos diretamente pela CONTRATANTE em anúncios (Ads), pagos às plataformas.`;
 }
 
-interface Plano { nome: string; tipo: string; canaisAds?: string; reunioes?: string; sla?: string; limiteAds?: string; solucoes?: string; canaisVenda?: string; planejamento?: string; cadastro?: string; extra?: string[]; disparos?: string; adsExternos?: string; minhaPagina?: string; otimizacao?: boolean; escopo?: string[] }
+interface Plano { nome: string; tipo: string; canaisAds?: string; reunioes?: string; sla?: string; limiteAds?: string; solucoes?: string; canaisVenda?: string; planejamento?: string; cadastro?: string; extra?: string[]; disparos?: string; adsExternos?: string; minhaPagina?: string; otimizacao?: boolean; escopo?: string[]; atual?: boolean }
+// Planos da apresentação comercial (tela "Escolha por onde começar"): o escopo do contrato é o que ela mostra.
+const OPERACAO = [
+  "Cadastro e melhoria dos anúncios em cada canal contratado: foto, título, descrição e ficha técnica",
+  "Preço calculado por canal, considerando custo, tarifas e frete informados",
+  "Gestão da publicidade (Ads) dentro dos canais contratados e participação nas campanhas e promoções das plataformas",
+  "Acompanhamento da loja de segunda a sexta: promoções, anúncios, verba, pedidos e reputação",
+  "Relatório semanal e reunião mensal de resultado, com revisão de preço e margem e o plano do mês seguinte",
+  "Revisão dos resultados com a CONTRATANTE ao completar 90 (noventa) dias",
+];
+const TRES = [
+  "Gestão de 3 (três) canais de vendas em marketplaces: Mercado Livre, Shopee e TikTok Shop, sendo 2 (dois) contratados e 1 (um) de bônus, sem custo adicional",
+  ...OPERACAO,
+  "Treinamento do time da CONTRATANTE, com reunião mensal",
+];
+/** Plano "Um canal" sai com o canal escolhido no formulário. */
+const CANAL = "{canal}";
+
 export const PLANOS: Record<string, Plano> = {
+  UM_CANAL: { atual: true, nome: "Plano Um canal", tipo: `gestão de 1 (um) canal de vendas: ${CANAL}`,
+    escopo: [`Gestão de 1 (um) canal de vendas em marketplace, à escolha da CONTRATANTE: ${CANAL}`, ...OPERACAO] },
+  TRES_CANAIS: { atual: true, nome: "Plano Três canais", tipo: "gestão de 3 (três) canais de vendas: Mercado Livre, Shopee e TikTok Shop", escopo: TRES },
+  COMPLETO: { atual: true, nome: "Plano Completo", tipo: "gestão de 3 (três) canais de vendas, Instagram e Facebook Ads, conteúdo e atendimento com IA",
+    escopo: [...TRES,
+      "Gestão de campanhas de anúncios no Instagram e no Facebook (Meta Ads)",
+      "Produção de conteúdo (fotos e vídeos dos produtos), conforme calendário definido entre as partes",
+      "Atendimento com inteligência artificial no WhatsApp da CONTRATANTE: configuração e acompanhamento"] },
+  // Planos antigos: fora do formulário, mantidos para "Gerar de novo" de contrato já emitido.
   BASE: { nome: "Growth Engine® BASE", tipo: "Consultoria", canaisAds: "01 (um) canal de gestão de publicidade", reunioes: "semanais", sla: "4h úteis", limiteAds: "R$ 15.000,00",
     solucoes: "1 (uma) solução tecnológica", canaisVenda: "01 (um) canal de vendas (marketplace)", planejamento: "anual",
     cadastro: "até 10 (dez) produtos por mês",
@@ -129,16 +156,23 @@ export const PLANOS: Record<string, Plano> = {
     ] },
 };
 
-/** Planos do formulário (cartões): valor padrão e, no Marketplace, o valor de renovação. */
+/** Plano com o canal escolhido no lugar da marca. */
+function planoDo(cliente: Pick<Cliente, "plano" | "canal">): Plano {
+  const p = PLANOS[cliente.plano] || PLANOS.ESCALE, troca = (t: string) => t.split(CANAL).join(cliente.canal || "a definir");
+  return { ...p, tipo: troca(p.tipo), ...(p.escopo ? { escopo: p.escopo.map(troca) } : {}) };
+}
+
+/** Planos do formulário (cartões): nome e valor padrão, iguais aos da apresentação comercial. */
 export const PLANOS_FORM = [
-  { valor: "BASE", preco: "1.497,90", rotulo: "R$1.497", desc: "Consultoria" },
-  { valor: "ESCALE", preco: "1.997,90", rotulo: "R$1.997", desc: "Consultoria + Gestão de Publicidade", popular: true },
-  { valor: "GROWTH", preco: "4.497,90", rotulo: "R$4.497", desc: "Assessoria Estratégica + Gestão de Publicidade" },
-  { valor: "MARKETPLACE", preco: "1.997,00", rotulo: "R$1.997", desc: "3 canais: Mercado Livre, Shopee e TikTok Shop", renov: "2.799,99" },
+  { valor: "UM_CANAL", preco: "1.897,00", rotulo: "R$1.897", desc: "1 canal à escolha do cliente" },
+  { valor: "TRES_CANAIS", preco: "2.497,00", rotulo: "R$2.497", desc: "Mercado Livre, Shopee e TikTok Shop + treinamento do time", popular: true },
+  { valor: "COMPLETO", preco: "4.497,00", rotulo: "R$4.497", desc: "Três canais + Instagram e Facebook Ads, conteúdo e IA no WhatsApp" },
 ] as const;
 
-function scopeByPlan(plano: string): string {
-  const p = PLANOS[plano] || PLANOS.ESCALE;
+/** Plano com este valor de tabela (pré-preenchimento pela oportunidade), ou null. */
+export const planoPorValor = (v: number): string | null => PLANOS_FORM.find((p) => p.preco === fmtBRL(v.toFixed(2)))?.valor ?? null;
+
+function scopeByPlan(p: Plano): string {
   if (p.escopo) return p.escopo.map((x) => "• " + x).join("\n");
   const l = [
     `Tipo de serviço: ${p.tipo}`,
@@ -170,13 +204,14 @@ export const CLAUSULA_REGISTRO = {
 interface Clausula { title: string; short?: string; key?: string; paras?: string[]; list?: string[] }
 
 export function clausulasContrato(cliente: Cliente, sched: Cronograma, dateStr: string, marca: Marca, opt: { cronogramaTabela?: boolean } = {}): Clausula[] {
-  const P = PLANOS[cliente.plano] || PLANOS.ESCALE;
+  const P = planoDo(cliente);
   const bh = cliente.modelo === "barbearia";
+  const atual = !bh && P.atual === true;
   const ext = valorPorExtenso(cliente.preco);
   const cron = opt.cronogramaTabela ? "conforme o cronograma de pagamentos abaixo" : `Cronograma: ${sched.cronograma}`;
   const out: Clausula[] = [
     { title: "Objeto do contrato", paras: [bh ? "O presente contrato tem por objeto a prestação de serviços de gestão de tráfego pago, gestão de mídias sociais e produção de conteúdo em vídeo pela CONTRATADA em favor da CONTRATANTE, conforme escopo detalhado na cláusula 2." :
-      `O presente contrato tem por objeto a prestação de serviços de consultoria e gestão de canais de vendas em marketplaces (Mercado Livre, Shopee e demais canais contratados), incluindo a gestão de publicidade paga (Ads) nesses canais, por meio ${marca.metodologia}, no âmbito do ${P.nome} (${P.tipo}), conforme descrito neste instrumento.`] },
+      `O presente contrato tem por objeto a prestação de serviços de consultoria e gestão de canais de vendas em marketplaces (${atual ? (cliente.plano === "UM_CANAL" ? cliente.canal || "a definir" : "Mercado Livre, Shopee e TikTok Shop") : "Mercado Livre, Shopee e demais canais contratados"}), incluindo a gestão de publicidade paga (Ads) nesses canais, por meio ${marca.metodologia}, no âmbito do ${P.nome} (${P.tipo}), conforme descrito neste instrumento.`] },
     { title: "Escopo de serviços", list: bh ? [
       "Gestão de campanhas de tráfego pago no Facebook Ads e Instagram Ads",
       "Criação e gerenciamento de campanhas de captação de novos clientes para a barbearia",
@@ -185,7 +220,7 @@ export function clausulasContrato(cliente: Cliente, sched: Cronograma, dateStr: 
       "Criação de peças gráficas e posts para Instagram e Facebook (até 12 posts/mês)",
       "Gestão do feed, stories e interações básicas nas plataformas contratadas",
       "Relatório mensal de desempenho (alcance, engajamento, leads e agendamentos)",
-      "Suporte via WhatsApp em horário comercial"] : scopeByPlan(cliente.plano).split("\n").map((x) => x.replace(/^•\s*/, "")) },
+      "Suporte via WhatsApp em horário comercial"] : scopeByPlan(P).split("\n").map((x) => x.replace(/^•\s*/, "")) },
     { title: "Prazo de vigência", paras: [
       `O contrato terá duração de ${cliente.duracao} (${cliente.duracaoExtenso}) meses, com início em ${dateStr} e encerramento em ${cliente.fimStr}, podendo ser renovado mediante acordo entre as partes com antecedência mínima de 30 dias.${cliente.renov ? ` Em caso de renovação, o valor mensal passará a ser de R$ ${cliente.renov} (${valorPorExtenso(cliente.renov)}), conforme proposta comercial aceita pela CONTRATANTE.` : ""}`] },
     { title: "Exclusividade e confidencialidade", paras: [
@@ -194,6 +229,7 @@ export function clausulasContrato(cliente: Cliente, sched: Cronograma, dateStr: 
       bh ? "Todos os materiais, vídeos, artes e conteúdos criados pela CONTRATADA durante a vigência são de propriedade da CONTRATANTE após o pagamento integral de cada competência, exceto metodologias e processos internos da CONTRATADA, que permanecem de sua exclusiva propriedade intelectual." :
       "Todos os materiais, estratégias e conteúdos criados pela CONTRATADA durante a vigência do contrato são de propriedade da CONTRATANTE após o pagamento integral de cada competência, exceto metodologias, frameworks e processos internos da CONTRATADA, que permanecem de sua exclusiva propriedade intelectual."] },
     { key: "pagamento", title: "Valor e forma de pagamento", paras: [
+      atual ? `6.1 1º PAGAMENTO (1ª MENSALIDADE): Não há taxa de entrada. A 1ª mensalidade, no valor de R$ ${cliente.preco} (${ext}), é devida na assinatura deste contrato (${dateStr}) e cobre a configuração de estratégias, a estruturação de processos e o onboarding da equipe da CONTRATADA.` :
       `6.1 1º PAGAMENTO (ENTRADA / IMPLEMENTAÇÃO): O 1º pagamento, no valor de R$ ${cliente.preco} (${ext}), equivalente a 1 (uma) mensalidade, é devido na assinatura deste contrato (${dateStr}). ${bh ? "Cobre a implementação inicial das campanhas e perfis." : "Cobre a configuração de estratégias, estruturação de processos e onboarding da equipe da CONTRATADA."}`,
       `6.2 DEMAIS PARCELAS: O valor mensal dos serviços é de R$ ${cliente.preco} (${ext}). O 2º pagamento vence ${sched.pgto2Dias} dias após a assinatura (${sched.pgto2Str}) e os seguintes todo dia ${sched.diaRec} de cada mês${sched.diaRec > 28 ? " (ou no último dia do mês, quando este não existir)" : ""}, totalizando ${cliente.duracao} (${cliente.duracaoExtenso}) parcelas ao longo da vigência, ${cron}.`,
       "6.3 FORMA DE PAGAMENTO: Os pagamentos serão realizados por meio de link de pagamento enviado pela CONTRATADA: o do 1º pagamento logo após a assinatura deste contrato e os demais antes de cada vencimento.",
@@ -208,7 +244,8 @@ export function clausulasContrato(cliente: Cliente, sched: Cronograma, dateStr: 
       "Cumprir cronograma de entregas previamente acordado",
       "Apresentar relatórios mensais de resultados e desempenho (KPIs)",
       P.sla ? `Manter grupo de WhatsApp para atendimento, respeitando o tempo máximo de resposta (SLA) de ${P.sla}` : "Manter canal de atendimento via WhatsApp em horário comercial",
-      "Respeitar os valores e a identidade da marca da CONTRATANTE"] },
+      "Respeitar os valores e a identidade da marca da CONTRATANTE",
+      ...(atual ? ["Manter as contas das lojas em nome da CONTRATANTE e só executar plano, preços e verba de anúncios aprovados por ela"] : [])] },
     { title: "Obrigações da contratante", list: bh ? [
       "Fornecer acesso às contas de Facebook, Instagram e demais plataformas necessárias",
       "Disponibilizar o estabelecimento nas datas agendadas para gravação",
@@ -216,7 +253,8 @@ export function clausulasContrato(cliente: Cliente, sched: Cronograma, dateStr: 
       "Efetuar os pagamentos nos prazos acordados",
       "Indicar um responsável pela comunicação com a equipe da CONTRATADA"] : [
       "Fornecer à CONTRATADA acesso às contas dos marketplaces e plataformas de publicidade, bem como catálogo, estoque, preços e demais informações necessárias",
-      `Arcar diretamente com o investimento em publicidade (Ads) nas plataformas, o qual não está incluído na mensalidade${P.limiteAds ? `, respeitado o limite de investimento sob gestão do plano contratado (${P.limiteAds})` : ", com verba definida em conjunto entre as partes"}`,
+      ...(atual ? ["Manter produtos em estoque, avisar quando acabarem, enviar as peças para foto e separar e despachar os pedidos dentro do prazo"] : []),
+      `Arcar diretamente com o investimento em publicidade (Ads) nas plataformas, o qual não está incluído na mensalidade${P.limiteAds ? `, respeitado o limite de investimento sob gestão do plano contratado (${P.limiteAds})` : ", com verba definida em conjunto entre as partes"}${atual ? ", assim como as tarifas cobradas pelas plataformas" : ""}`,
       "Aprovar ou solicitar revisões nos materiais em até 3 (três) dias úteis",
       "Efetuar os pagamentos nos prazos acordados",
       "Indicar um ponto focal responsável pela comunicação com a equipe da CONTRATADA",
@@ -227,7 +265,7 @@ export function clausulasContrato(cliente: Cliente, sched: Cronograma, dateStr: 
       "9.3 RESCISÃO PELA CONTRATADA: A CONTRATADA poderá rescindir este contrato por descumprimento das obrigações da CONTRATANTE, em especial inadimplência superior a 15 dias, mediante notificação por escrito, sem qualquer ônus para a CONTRATANTE além das parcelas já vencidas.",
       `9.4 ${cliente.garantia ? "Ressalvada a Garantia de Execução (cláusula 10), não haverá devolução do valor do 1º pagamento (cláusula 6.1)" : "Em nenhuma hipótese haverá devolução do valor do 1º pagamento (cláusula 6.1)"}, por tratar-se de serviço já executado.`] },
   ];
-  if (cliente.garantia) out.push({ key: "garantia", title: "Garantia de execução", paras: garantiaTexto(cliente, 10).split("\n\n") });
+  if (cliente.garantia) out.push({ key: "garantia", title: "Garantia de execução", paras: garantiaTexto(10).split("\n\n") });
   out.push(
     { title: "Limitação de responsabilidade", paras: [
       (cliente.garantia ? "Ressalvada a Garantia de Execução prevista na cláusula 10, a" : "A") + " CONTRATADA não se responsabiliza por resultados que dependam exclusivamente de fatores externos ao seu controle, tais como sazonalidade do mercado, mudanças de algoritmos de plataformas de terceiros, crises econômicas ou inação da CONTRATANTE no cumprimento de suas obrigações."] },
@@ -252,7 +290,7 @@ export function clienteDoForm(f: FormContrato): { cliente: Cliente; sched: Crono
   const cliente: Cliente = {
     cnpj: f.cnpj, razao: f.razao, fantasia: f.fantasia, rep: f.rep, email: f.email, whats: f.whats, end: f.end, inicio: f.inicio, venc: f.venc,
     plano, preco, duracao: duracaoMeses, duracaoExtenso: palavras[duracaoMeses] || String(duracaoMeses), fimStr: formatDate(isoLocal(fim)),
-    primeiraParcelaStr: formatDate(isoLocal(primeira)), renov: fmtBRL(f.renov), garantia: !!f.garantia, marca: f.marca, modelo: f.modelo,
+    primeiraParcelaStr: formatDate(isoLocal(primeira)), renov: fmtBRL(f.renov), garantia: !!f.garantia, marca: f.marca, modelo: f.modelo, canal: f.canal ?? "",
   };
   return { cliente, sched: calcCronograma(f.inicio, pgto2Dias, duracaoMeses), marca: BRANDS[f.marca] || BRANDS.avanteza };
 }
@@ -300,9 +338,9 @@ export async function gerarPDFAvanteza(f: FormContrato): Promise<{ base64: strin
   const draw = (c: Cor) => doc.setDrawColor(c[0], c[1], c[2]);
   const D = (size: number) => doc.setFont(disp[0], disp[1]).setFontSize(size);
   const B = (size: number, style = "normal") => doc.setFont(corpo, style).setFontSize(size);
-  const P = PLANOS[cliente.plano] || PLANOS.ESCALE;
+  const P = planoDo(cliente);
   const bh = cliente.modelo === "barbearia";
-  const planoLabel = bh ? "Gestão de Tráfego & Mídias Sociais · Barbearia" : P.nome;
+  const planoLabel = bh ? "Gestão de Tráfego & Mídias Sociais · Barbearia" : cliente.plano === "UM_CANAL" ? `${P.nome}: ${cliente.canal}` : P.nome;
   const dateStr = formatDate(cliente.inicio);
   const curto = (iso: string) => iso.split("-").reverse().join("/");
   const BODY = 8.8, LH = 4.6;

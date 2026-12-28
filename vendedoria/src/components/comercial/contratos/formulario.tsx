@@ -5,12 +5,12 @@
 // garantia. Sem PIN, sem localStorage e sem ZapSign: o histórico mora no servidor e só ele fala com a ClickSign.
 import { useEffect, useMemo, useState } from "react";
 import { apiUrl } from "@/lib/api-url";
-import { camposFaltando, type FormContrato } from "@/lib/comercial/contratos/modelo";
+import { camposFaltando, CANAIS_CONTRATO, rotuloPlano, type FormContrato } from "@/lib/comercial/contratos/modelo";
 import { PLANOS_FORM, fmtBRL } from "@/lib/comercial/contratos/pdf";
 
 export const FORM_VAZIO: FormContrato = {
-  modelo: "growth", plano: "ESCALE", preco: "1.997,90", pgto2: "45", cnpj: "", razao: "", fantasia: "", rep: "", email: "", whats: "",
-  end: "", inicio: "", duracao: "12", venc: "", marca: "avanteza", renov: "", garantia: false,
+  modelo: "growth", plano: "TRES_CANAIS", preco: "2.497,00", pgto2: "45", cnpj: "", razao: "", fantasia: "", rep: "", email: "", whats: "",
+  end: "", inicio: "", duracao: "12", venc: "", marca: "avanteza", renov: "", garantia: true,
 };
 
 function maskCNPJ(v: string) {
@@ -151,8 +151,8 @@ export function FormularioContrato({ inicial, oportunidadeId, contatoId, substit
 
       <div className={secao} style={{ marginTop: 0 }}>Modelo de contrato</div>
       <div className="grid gap-2.5 sm:grid-cols-2" role="radiogroup" aria-label="Modelo de contrato">
-        {([["growth", "Growth Engine®", "Gestão de canais em marketplaces + publicidade (Ads) e consultoria"], ["barbearia", "Barbearia", "Tráfego pago + gestão de mídias sociais + produção de vídeos"]] as const).map(([v, n, d]) => (
-          <button type="button" role="radio" aria-checked={f.modelo === v} key={v} onClick={() => set("modelo", v)} className={cartao(f.modelo === v)}>
+        {([["growth", "Growth Engine®", "Marketplaces: planos Um canal, Três canais e Completo"], ["barbearia", "Barbearia", "Tráfego pago + gestão de mídias sociais + produção de vídeos"]] as const).map(([v, n, d]) => (
+          <button type="button" role="radio" aria-checked={f.modelo === v} key={v} onClick={() => setF((x) => (x.modelo === v ? x : { ...x, modelo: v, garantia: v === "growth" }))} className={cartao(f.modelo === v)}>
             <span className="text-[13px] font-bold">{n}</span><span className="text-[11.5px] text-muted-foreground">{d}</span>
           </button>
         ))}
@@ -193,17 +193,27 @@ export function FormularioContrato({ inicial, oportunidadeId, contatoId, substit
       {f.modelo !== "barbearia" && (
         <>
           <div className={secao}>Plano contratado</div>
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4" role="radiogroup" aria-label="Plano">
+          <div className="grid gap-3 sm:grid-cols-3" role="radiogroup" aria-label="Plano">
             {PLANOS_FORM.map((p) => (
               <button type="button" role="radio" aria-checked={f.plano === p.valor} key={p.valor}
-                onClick={() => setF((x) => ({ ...x, plano: p.valor, preco: p.preco, renov: "renov" in p ? p.renov : "" }))} className={cartao(f.plano === p.valor)}>
-                {"popular" in p && <span className="absolute -top-2.5 left-3 rounded-full bg-primary px-2.5 py-0.5 text-[9px] font-bold uppercase tracking-[0.12em] text-primary-foreground">Mais escolhido</span>}
-                <span className="text-[14px] font-bold">{p.valor}</span>
+                onClick={() => setF((x) => ({ ...x, plano: p.valor, preco: p.preco, renov: "", canal: p.valor === "UM_CANAL" ? x.canal : undefined }))} className={cartao(f.plano === p.valor)}>
+                {"popular" in p && <span className="absolute -top-2.5 left-3 rounded-full bg-primary px-2.5 py-0.5 text-[9px] font-bold uppercase tracking-[0.12em] text-primary-foreground">Mais indicado</span>}
+                <span className="text-[14px] font-bold">{rotuloPlano(p.valor)}</span>
                 <span className="text-[22px] font-extrabold leading-none tabular-nums">{p.rotulo}<sub className="text-[10px] font-normal text-muted-foreground">/mês</sub></span>
                 <span className="text-[11.5px] text-muted-foreground">{p.desc}</span>
               </button>
             ))}
           </div>
+          {!PLANOS_FORM.some((p) => p.valor === f.plano) && (
+            <p className="mt-2 text-[12px] text-muted-foreground">Este contrato usa o plano antigo <b>{f.plano}</b>. Escolha um dos planos acima para trocar.</p>
+          )}
+          {f.plano === "UM_CANAL" && (
+            <label className="mt-3.5 block"><span className={rotulo}>Canal contratado</span>
+              <select value={f.canal ?? ""} onChange={(e) => set("canal", e.target.value || undefined)} className={entrada}>
+                <option value="">Escolha o canal</option>
+                {CANAIS_CONTRATO.map((c) => <option key={c} value={c}>{c}</option>)}
+              </select></label>
+          )}
         </>
       )}
 
@@ -222,7 +232,7 @@ export function FormularioContrato({ inicial, oportunidadeId, contatoId, substit
       </div>
       <label className="mt-3.5 flex items-start gap-2.5 text-[13px] font-semibold">
         <input type="checkbox" checked={f.garantia} onChange={(e) => set("garantia", e.target.checked)} className="mt-0.5 h-4 w-4 flex-none accent-[hsl(var(--laranja))]" />
-        Incluir Garantia de Execução: restituição integral dos valores pagos se não houver nenhuma venda durante a vigência
+        Incluir a garantia de 90 dias: devolve 100% do que foi pago se não houver nenhuma venda nos primeiros 90 dias
       </label>
 
       <div className={secao}>Assinatura eletrônica (ClickSign)</div>

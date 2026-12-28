@@ -13,7 +13,7 @@ import { moverOportunidade } from "@/lib/comercial/funil/mover";
 import { organizacaoComercial } from "@/lib/comercial/organizacao";
 import { garantirMotivosPadrao } from "@/lib/crm/motivos";
 import { despacharEventosCentral, gravarEventoCentral, type EventoCentral } from "./central";
-import { servicosDoContrato, type Servico } from "./modelo";
+import { rotuloPlano, servicosDoContrato, type Servico } from "./modelo";
 
 export const MOTIVO_GANHO_CONTRATO = "Contrato assinado";
 
@@ -71,7 +71,7 @@ export function montarEventoAssinado(c: {
       contratoId: c.id, envelopeId: c.envelopeId, razaoSocial: c.razaoSocial,
       nomeFantasia: c.nomeFantasia ?? undefined, cnpj: c.cnpj ?? undefined, representante: c.representante ?? undefined,
       emailCliente: c.emailCliente ?? undefined, telefoneCliente: c.telefoneCliente ?? undefined,
-      modelo: c.modelo, plano: c.plano ?? undefined, servicos: servicosDoContrato(c.modelo, c.plano),
+      modelo: c.modelo, plano: rotuloPlano(c.plano) || undefined, servicos: servicosDoContrato(c.modelo, c.plano),
       valorMensal: Number(c.valor) > 0 ? Number(c.valor) : undefined, // a Central exige > 0 (sem ele, nada vai ao Financeiro)
       duracaoMeses: c.duracaoMeses ?? undefined, inicioEm: c.inicioEm ? c.inicioEm.toISOString().slice(0, 10) : undefined,
       vencimentoDia: c.vencimentoDia ?? undefined, oportunidadeId: c.oportunidadeId ?? undefined, leadId: c.leadId ?? undefined,
