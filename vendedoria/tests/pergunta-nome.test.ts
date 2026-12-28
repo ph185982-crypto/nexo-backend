@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { SDR_EMPTY_SESSION, type SDRSession } from "@/lib/ai/sdr/types";
 import { primeiroNome, turnoJulia } from "@/lib/ai/sdr/julia/motor";
 import { lerNome } from "@/lib/ai/sdr/julia/sinais";
-import { avisoDaConsultoria, nomeDoGrupo } from "@/lib/ai/sdr/julia/aviso";
+import { avisoDaConsultoria } from "@/lib/ai/sdr/julia/aviso";
 import { partesDoAviso } from "@/lib/whatsapp/aviso-dono-regras";
 import { pareceNomeDePessoa } from "@/lib/ai/sdr/handoff-gate";
 import { deBRT, type Slot } from "@/lib/agenda/slots";
@@ -71,10 +71,9 @@ test("não disse o nome: tira a dúvida uma vez e marca do mesmo jeito; troca de
 
 test("aviso sem nome: diz que não foi informado e não usa a frase do perfil como nome nem como loja", () => {
   const lead = { phoneNumber: "5562900001111", profileName: FRASE };
-  const [resumo, grupo, msg] = partesDoAviso(avisoDaConsultoria(lead, base, new Date(A.iso), "https://meet.google.com/x"));
+  const [resumo, msg] = partesDoAviso(avisoDaConsultoria(lead, base, new Date(A.iso), "https://meet.google.com/x"));
   assert.match(resumo, /👤 \*Nome não informado\*\n\(perfil do WhatsApp: "tudo tem teu retorno"\)/);
   assert.match(resumo, /passando pra você: este lead\./);
-  for (const t of [grupo, msg]) assert.doesNotMatch(t, /teu retorno|, Tudo/i);
-  assert.match(msg, /^Oi! /);
-  assert.match(nomeDoGrupo({ ...base, nome: "Carlos" }, FRASE, new Date(A.iso)), /^Diagnóstico Carlos - /);
+  assert.doesNotMatch(msg, /teu retorno|, Tudo|grupo/i);
+  assert.match(msg, /^Oi! Agora é o Pedro mesmo/);
 });

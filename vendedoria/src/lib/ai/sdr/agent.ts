@@ -21,7 +21,6 @@ import { buscarSlotsConsultoria } from "@/lib/agenda/reuniao";
 import { proximoEnvio } from "@/lib/followup/janela";
 import { dataDoToque } from "@/lib/followup/cadencia";
 import { buildSdrSystemPrompt } from "./prompt";
-import { aplicarPersona, carregarPersona, personaAtual } from "./julia/persona";
 import { turnoAbertura, turnoJulia, turnoRespostaAutomatica, type SaidaTurno } from "./julia/motor";
 import { agendarFollowup, efetivarPassagem, encerrarFollowups, enviarBaloes, marcarPrioridade, tratarPosPassagem } from "./julia/efeitos";
 import { cnpjAtivo, ehPrioridade, lojaOuEstoque } from "./julia/icp";
@@ -266,7 +265,7 @@ async function transferirParaHumano(args: {
   }).catch((e) => console.error("[SDR] Falha ao marcar humanTakeover:", e));
 
   const nome = session.nome || (pareceNomeDePessoa(lead.profileName) ? lead.profileName : null);
-  const texto = aplicarPersona(mensagemDeTransferencia(motivo, nome), await carregarPersona());
+  const texto = mensagemDeTransferencia(motivo, nome);
   try {
     const wamid = await sendWhatsAppMessage(provider.businessPhoneNumberId, lead.phoneNumber, texto, token);
     await prisma.whatsappMessage.create({
@@ -520,7 +519,7 @@ export async function processSdrResponse(
     return;
   }
 
-  // Identidade (nome Júlia, prompt) igual ao código — uma vez por instância, sem segurar a resposta.
+  // Identidade (nome, prompt) igual ao código — uma vez por instância, sem segurar a resposta.
   void import("./julia/identidade").then((m) => m.sincronizarIdentidadeJulia()).catch(() => {});
 
   // ── Depois da passagem (ligação marcada): só foto (uma vez) e troca de horário ─────────────────────────
@@ -593,7 +592,6 @@ async function runSdrResponse(
   token: string | undefined,
   phoneNumberId: string,
 ): Promise<void> {
-  await carregarPersona(); // Pedro até o nome "Avanteza" ser registrado no WhatsApp; depois Júlia (julia/persona.ts)
   // ── Sinais de intenção da mensagem → CRM Avanteza (regras, sem chamar o modelo; em segundo plano) ──
   void emitirIntencoesDaMensagem(lead.id, userMessage).catch(() => {});
 
@@ -699,7 +697,7 @@ async function runSdrResponse(
     }
     const parsed = raw ? parseSdrResponse(raw) : null;
     if (!parsed) console.error(`[Júlia] Modelo sem resposta válida — seguindo com os textos fixos do roteiro | conv=${conversationId}`);
-    const turno = (sessao: SDRSession) => turnoJulia({ sessao, mensagem: userMessage, llm: parsed, slotsLivres: slots, agora: now, nomePerfil: lead.profileName, persona: personaAtual() });
+    const turno = (sessao: SDRSession) => turnoJulia({ sessao, mensagem: userMessage, llm: parsed, slotsLivres: slots, agora: now, nomePerfil: lead.profileName });
     saida = turno(session);
 
     // O modelo escreveu a despedida (acha que o lead já respondeu tudo), mas o código ainda não sabe loja/estoque ou
@@ -729,9 +727,8 @@ async function runSdrResponse(
   }
 
   // ── Nunca repete ao lead o que acabou de dizer (texto fixo repetido vira "Só pra confirmar: …") ────────
-  // (compara já na persona em uso: o que está gravado na conversa saiu com aplicarPersona)
   const jaEnviadas = reaberta ? [] : ultimasDaIA(recentMessages, 6); // a abertura antiga não conta como repetição
-  const propostas = saida.mensagens.map((t) => aplicarPersona(t, personaAtual()));
+  const propostas = saida.mensagens;
   let mensagens = filtrarRepetidas(propostas.map((text) => ({ text, delay: 0 })), jaEnviadas).map((m) => m.text);
   // (na espera do nome ou do CNPJ, repetir "fico no aguardo" não é travar: só não manda de novo)
   if (!mensagens.length && propostas.length && saida.acao !== "pedir_cnpj" && saida.acao !== "pedir_nome") {
@@ -740,7 +737,7 @@ async function runSdrResponse(
     // 28/10) e CONTINUA na conversa: responde a próxima mensagem e o follow-up segue. A IA não passa o lead por ter
     // travado (regra do dono: ela atende todos até a consultoria; caso de 27/12).
     const outra = REFORMULADAS[saida.sessao.ultima_pergunta ?? ""];
-    const candidatas = [...(outra ? [aplicarPersona(outra, personaAtual())] : []), `Só pra confirmar: ${ult.charAt(0).toLowerCase()}${ult.slice(1)}`];
+    const candidatas = [...(outra ? [outra] : []), `Só pra confirmar: ${ult.charAt(0).toLowerCase()}${ult.slice(1)}`];
     mensagens = filtrarRepetidas(candidatas.map((text) => ({ text })), jaEnviadas).map((m) => m.text).slice(0, 1);
     if (!mensagens.length) console.warn(`[Júlia] Nada novo a dizer neste turno, segue na conversa | conv=${conversationId}`);
   }

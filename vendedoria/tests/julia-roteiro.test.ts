@@ -10,6 +10,7 @@ import { gerarSlotsLigacao, deBRT, rotuloSlot, type Slot } from "@/lib/agenda/sl
 import { textosConfirmacao, ROTEIRO_JULIA, PROIBIDO, ABERTURAS } from "@/lib/ai/sdr/julia/roteiro";
 import { faturamentoParaLead, lerFaixa, ehPrioridade, classificar } from "@/lib/ai/sdr/julia/icp";
 import { ehRespostaAutomatica, escolherSlot } from "@/lib/ai/sdr/julia/sinais";
+import { momentoDaConfirmacao } from "@/lib/ai/sdr/julia/lembretes";
 import { eventoDaColuna } from "@/lib/crm/funil-config";
 
 // Terça 24/11/2026 9h em Brasília
@@ -66,14 +67,14 @@ test("1. Tenho loja + moda + CNPJ + faixa 3 → 2 horários, escolhe, confirmaç
   assert.equal(faturamentoParaLead(r.sessao), 75_000);
   assert.ok(ehPrioridade(r.sessao), "≥ 50 mil → tag Prioridade");
   assert.equal(classificar(r.sessao), "QUALIFICADO");
-  assert.match(r.todasDaJulia.join("\n"), /consultoria gratuita com um consultor nosso: 45 minutos por vídeo/);
+  assert.match(r.todasDaJulia.join("\n"), /consultoria gratuita com o Pedro: 45 minutos por vídeo/);
   assert.match(r.todasDaJulia.join("\n"), /Tenho hoje às 12h15 ou hoje às 18h30\. Qual fica melhor pra você\?/);
-  assert.match(r.todasDaJulia.join("\n"), /Fechado: hoje às 18h30, consultoria por vídeo com um consultor nosso 🎥\nLink pra entrar: https:\/\/meet\.google\.com\/abc-defg-hij/);
-  assert.match(r.todasDaJulia.join("\n"), /grupo de diagnóstico/);
+  assert.match(r.todasDaJulia.join("\n"), /Fechado: hoje às 18h30, consultoria por vídeo 🎥\nLink pra entrar: https:\/\/meet\.google\.com\/abc-defg-hij/);
+  assert.match(r.todasDaJulia.join("\n"), /Quem vai te atender é o Pedro, fundador da Avanteza/);
   assert.doesNotMatch(r.todasDaJulia.join("\n"), /foto|3 produtos|preço de venda/i, "27/12: não pede mais foto dos produtos");
   assert.match(r.todasDaJulia.join("\n"), /me passa seu e-mail/);
   assert.deepEqual(r.acoes.slice(6), ["recebi_foto", "silencio", "silencio"]);
-  assert.equal(r.todasDaJulia.filter((t) => t === "Recebi! Já passei pro consultor 🙂").length, 1);
+  assert.equal(r.todasDaJulia.filter((t) => t === "Recebi! 🙂").length, 1);
   // "Ligação marcada" (ESCALATED) dispara LeadSubmitted; "Ganho" dispara Purchase
   assert.equal(eventoDaColuna({ type: "ESCALATED", name: "Ligação marcada" }), "LeadSubmitted");
   assert.equal(eventoDaColuna({ type: "CUSTOM", name: "Qualificados" }), "LeadSubmitted");
@@ -139,12 +140,9 @@ test("4b. Follow-up de quem não tem CNPJ ou loja: pergunta só o que falta, ou 
 });
 
 test("roteiro: nenhuma rota de recusa no texto que vai para o modelo", () => {
-  for (const persona of ["pedro", "julia"] as const) {
-    const t = roteiroDa(persona);
-    assert.doesNotMatch(t, /ROTA (MORNO|FORA)|Se não tiver, encerrar|precisa de CNPJ ativo/);
-    assert.match(t, /SEM ELIMINAR NINGUÉM/);
-    assert.match(t, /marcar com TODOS/);
-  }
+  assert.doesNotMatch(ROTEIRO_JULIA, /ROTA (MORNO|FORA)|Se não tiver, encerrar|precisa de CNPJ ativo/);
+  assert.match(ROTEIRO_JULIA, /SEM ELIMINAR NINGUÉM/);
+  assert.match(ROTEIRO_JULIA, /marcar com TODOS/);
 });
 
 test("5. Some depois da 1ª pergunta → follow-up em 24 h e 72 h, depois 'Perdido' 24 h após o último (sem resposta)", () => {
@@ -179,7 +177,7 @@ test("6. Resposta automática repetida (com U+200E) → não responde, retoma 1 
 test("7. 'Quanto custa?' → responde sem valores (preço do modelo é barrado) e volta ao roteiro", () => {
   const r = simular("Cenário 7 — preço", [
     { lead: "Tenho loja e quero vender no Mercado Livre e na Shopee" },
-    { lead: "Quanto custa?", llm: llm(["Depende do tamanho da operação e de quantos canais. O consultor te mostra certinho na consultoria, com a conta dos seus produtos.", "A mensalidade é R$ 2.500 por mês."]) },
+    { lead: "Quanto custa?", llm: llm(["Depende do tamanho da operação e de quantos canais. O Pedro te mostra certinho na consultoria, com a conta dos seus produtos.", "A mensalidade é R$ 2.500 por mês."]) },
   ]);
   const saida = r.todasDaJulia.slice(-3).join("\n");
   assert.match(saida, /Depende do tamanho da operação/);
@@ -187,16 +185,16 @@ test("7. 'Quanto custa?' → responde sem valores (preço do modelo é barrado) 
   assert.match(saida, /CNPJ ativo\?/);
 });
 
-test("8 e 11. 'Você é robô?' / 'Por que aparece Pedro?' → resposta de assistente virtual, a Júlia segue o roteiro", () => {
-  assert.match(ROTEIRO_JULIA, /Sou a assistente virtual da Avanteza 🙂 Quem faz a consultoria com você é um consultor nosso\./);
-  assert.match(ROTEIRO_JULIA, /Esse é o WhatsApp comercial da Avanteza 🙂 Eu sou a Júlia, assistente virtual\. O Pedro é o fundador da Avanteza\./);
+test("8 e 11. 'Você é robô?' / 'Quem é o Pedro?' → resposta honesta do time do Pedro, e o roteiro segue", () => {
+  const robo = "Aqui quem responde primeiro é o assistente virtual do time do Pedro 🙂 A consultoria é com o próprio Pedro, por vídeo.";
+  const pedro = "O Pedro é o fundador da Avanteza, e é ele que faz a consultoria com você, por vídeo 🙂";
+  assert.ok(ROTEIRO_JULIA.includes(robo) && ROTEIRO_JULIA.includes(pedro));
   const r = simular("Cenário 8/11 — robô e Pedro", [
     { lead: "Olá! Vi o anúncio da Nexo e quero saber como estruturar minha loja na Shopee" },
-    { lead: "Você é robô?", llm: llm(["Sou a assistente virtual da Avanteza 🙂 Quem faz a consultoria com você é um consultor nosso."]) },
-    { lead: "E por que aparece Pedro aqui?", llm: llm(["Esse é o WhatsApp comercial da Avanteza 🙂 Eu sou a Júlia, assistente virtual. O Pedro é o fundador da Avanteza."]) },
+    { lead: "Você é robô?", llm: llm([robo]) },
+    { lead: "E quem é o Pedro?", llm: llm([pedro]) },
   ]);
-  assert.match(r.todasDaJulia.join("\n"), /assistente virtual da Avanteza/);
-  assert.match(r.todasDaJulia.join("\n"), /WhatsApp comercial da Avanteza/);
+  assert.ok(r.todasDaJulia.includes(robo) && r.todasDaJulia.includes(pedro));
   assert.match(r.todasDaJulia.at(-1)!, /loja física, fábrica ou atacado com estoque próprio\?/);
 });
 
@@ -248,9 +246,8 @@ test("Troca de horário depois da passagem → 2 próximos livres; escolheu → 
   assert.equal(r.acao, "remarcar");
 });
 
-// ── Persona "Pedro" (pedido do dono em 25/11: até o nome "Avanteza" valer no WhatsApp, a SDR se apresenta como Pedro) ──
+// ── Time do Pedro (pedido do dono, 28/12/2026): a IA é do time dele, a consultoria é com ele, por este número, sem grupo ──
 import * as R from "@/lib/ai/sdr/julia/roteiro";
-import { aplicarPersona, roteiroDa, personaAtual, proibidoDaPersona, _definirPersona } from "@/lib/ai/sdr/julia/persona";
 import { mensagemDeTransferencia } from "@/lib/ai/sdr/humano";
 
 function todosOsTextosFixos(): string[] {
@@ -268,62 +265,63 @@ function todosOsTextosFixos(): string[] {
   ];
 }
 
-test("persona Pedro: nenhum texto fixo cita a Júlia nem fala do Pedro na 3ª pessoa", () => {
-  const saida = todosOsTextosFixos().map((t) => aplicarPersona(t, "pedro"));
-  for (const t of saida) {
-    assert.ok(!/\bcomigo\b|te mostro|pessoalmente|nossa consultoria/i.test(t), `SDR se colocando como consultor: ${t}`);
-    assert.ok(!/j[uú]lia/i.test(t), `cita Júlia: ${t}`);
-    assert.ok(!/\bo pedro\b|\bpro pedro\b/i.test(t.replace("Aqui é o Pedro", "")), `Pedro na 3ª pessoa: ${t}`);
-    assert.ok(!/obrigada/i.test(t), `feminino: ${t}`);
-    assert.ok(!R.PROIBIDO_SEMPRE.test(t), `Nexo/600: ${t}`);
-  }
-  assert.equal(aplicarPersona(R.ABERTURAS.tenho_loja[0], "pedro"), "Oi! Aqui é o Pedro, da Avanteza 👋");
-  assert.deepEqual(R.textosConfirmacao("hoje às 13h", "https://meet.google.com/abc-defg-hij").map((t) => aplicarPersona(t, "pedro")).slice(0, 1), [
-    "Fechado: hoje às 13h, consultoria por vídeo com um consultor nosso 🎥\nLink pra entrar: https://meet.google.com/abc-defg-hij",
+test("textos fixos: time do Pedro, sem grupo, sem 'consultor nosso' e sem a IA se passar por ele", () => {
+  for (const t of todosOsTextosFixos()) assert.doesNotMatch(t, /grupo|consultor nosso|nosso consultor|obrigad[oa]|j[uú]lia|(aqui é|sou) o pedro|comigo/i, t);
+  assert.equal(R.ABERTURAS.tenho_loja[0], "Oi! Aqui é do time do Pedro, da Avanteza 👋");
+  assert.deepEqual(R.textosConfirmacao("segunda (28/12) às 11h", "https://meet.google.com/abc-defg-hij").slice(0, 2), [
+    "Fechado: segunda (28/12) às 11h, consultoria por vídeo 🎥\nLink pra entrar: https://meet.google.com/abc-defg-hij",
+    "Quem vai te atender é o Pedro, fundador da Avanteza. Ele vai falar com você por aqui mesmo 🙂",
   ]);
-  assert.equal(aplicarPersona(R.textosQualificado("Ana", "hoje às 13h", "amanhã às 17h")[0], "pedro"),
-    "Perfeito, Ana. Pelo que você me contou, dá pra fazer uma consultoria gratuita com um consultor nosso: 45 minutos por vídeo, olhando a sua loja. Você sai com um plano de 3 ações pra vender mais nos marketplaces nos próximos 30 dias, sem vender no prejuízo.");
-  if (process.env.JULIA_MOSTRAR) console.log(`\n── Persona Pedro (textos fixos) ──\n${saida.map((t) => `  ${t}`).join("\n")}\n`);
+  assert.match(R.textosQualificado("Ana", "hoje às 13h", "amanhã às 17h")[0], /consultoria gratuita com o Pedro: 45 minutos por vídeo/);
+  assert.match(mensagemDeTransferencia("pediu_humano", "Ana"), /passar pro Pedro, que continua por aqui mesmo/);
 });
 
-test("persona Júlia: textos ficam como estão", () => {
-  for (const t of todosOsTextosFixos()) assert.equal(aplicarPersona(t, "julia"), t);
+test("confirmações da consultoria marcada saem na voz do Pedro", () => {
+  assert.equal(R.textoConfirmarPresenca("Lúcia", "hoje às 11h"), "Oi, Lúcia! Aqui é o Pedro, da Avanteza 👋\nNossa consultoria é hoje às 11h, por vídeo. Responde 1 pra confirmar ou 2 pra trocar o horário.");
+  assert.equal(R.textoPresencaConfirmada("hoje às 11h"), "Combinado! Te espero hoje às 11h 🙂");
 });
 
-test("persona Pedro: roteiro do modelo se apresenta como Pedro e é honesto sobre o assistente virtual", () => {
-  const r = roteiroDa("pedro");
-  assert.match(r, /^Você é o Pedro, SDR do time comercial da Avanteza/);
-  assert.match(r, /assistente virtual/);
-  const semAsRegras = r.replace(/Nunca use o nome "Júlia"\.|Usar o nome "Júlia"/g, "");
-  assert.ok(!/j[uú]lia/i.test(semAsRegras), "roteiro do Pedro cita a Júlia");
-  assert.ok(!/\bo Pedro te\b|com o Pedro, fundador|sou eu mesmo/.test(r));
-  assert.match(r, /Quem faz a consultoria é o consultor, nunca você/);
-  assert.ok(!R.PROIBIDO_SEMPRE.test(r.replace(/Nunca diga "Nexo"|Dizer "Nexo"|"600 marcas"/g, "")));
-  assert.equal(roteiroDa("julia"), ROTEIRO_JULIA);
+test("roteiro do modelo: time do Pedro na memória, falas como exemplo (sem engessar), sem grupo e sem Júlia", () => {
+  assert.match(ROTEIRO_JULIA, /^Você faz parte do time do Pedro, fundador da Avanteza/);
+  assert.match(ROTEIRO_JULIA, /são exemplos do tom, não um texto para copiar/);
+  assert.match(ROTEIRO_JULIA, /Quem faz a consultoria é o Pedro, nunca você/);
+  assert.doesNotMatch(ROTEIRO_JULIA, /j[uú]lia|consultor nosso|grupo de diagnóstico/i);
+  for (const l of ROTEIRO_JULIA.split("\n").filter((x) => /grupo/i.test(x))) assert.match(l, /Nunca fale em grupo|^- Falar em grupo/);
 });
 
-test("filtro do modelo segue a persona", () => {
-  assert.deepEqual(limparMensagensDoModelo([{ text: "Sou a Júlia 🙂" }, { text: "Aqui é o Pedro" }], "pedro"), ["Aqui é o Pedro"]);
-  assert.deepEqual(limparMensagensDoModelo([{ text: "Sou a Júlia 🙂" }, { text: "Aqui é o Pedro" }], "julia"), ["Sou a Júlia 🙂"]);
-  assert.ok(proibidoDaPersona("pedro").test("a Júlia te ajuda"));
-  // SDR: a consultoria é com um consultor nosso, nunca "comigo"
-  for (const p of ["pedro", "julia"] as const) {
-    for (const t of ["Bora marcar a consultoria comigo?", "Te mostro tudo na consultoria", "Na consultoria eu olho sua loja"]) assert.deepEqual(limparMensagensDoModelo([{ text: t }], p), [], t);
-    for (const t of ["Na consultoria, o consultor te mostra o passo a passo pro seu caso.", "Pode contar comigo 🙂", "É um consultor do nosso time, que cuida de operação em marketplace. Ele entra com você por vídeo no horário marcado 🙂"]) assert.deepEqual(limparMensagensDoModelo([{ text: t }], p), [t], t);
+test("filtro do modelo: não se passa pelo Pedro, não faz a consultoria e não fala de grupo", () => {
+  for (const t of ["Sou a Júlia 🙂", "Aqui é o Pedro", "Eu sou o Pedro, da Avanteza", "Bora marcar a consultoria comigo?", "Te mostro tudo na consultoria", "Na consultoria eu olho sua loja", "Você vai entrar no nosso grupo", "Vou te colocar num grupo de WhatsApp"]) assert.deepEqual(limparMensagensDoModelo([{ text: t }]), [], t);
+  for (const t of ["Sou do time do Pedro, da Avanteza 🙂", "Na consultoria, o Pedro te mostra o passo a passo pro seu caso.", "Pode contar comigo 🙂", "O Grupo Mega Moda é bem conhecido, legal!"]) assert.deepEqual(limparMensagensDoModelo([{ text: t }]), [t], t);
+});
+
+test("resposta à confirmação: 1 confirma, 2 oferece outros horários; conversa com o Pedro não é confundida", () => {
+  const s: SDRSession = { ...SDR_EMPTY_SESSION, nome: "Lúcia", status: "handoff_enviado", etapa: "ligacao_marcada", reuniao_evento_id: "e1", horario_reuniao: SLOTS[0].iso, confirmacao_pedida_em: AGORA.toISOString() };
+  const t = (mensagem: string, x: Partial<Parameters<typeof turnoPosPassagem>[0]> = {}) => turnoPosPassagem({ sessao: s, mensagem, slotsLivres: SLOTS, agora: AGORA, ...x });
+  for (const m of ["1", "1️⃣", " 1 ", "Sim", "confirmado!", "ok, estarei lá", "1 pra confirmar"]) {
+    const o = t(m); assert.equal(o.acao, "confirmou", m); assert.equal(o.mensagens[0], `Combinado! Te espero ${rotuloSlot(new Date(SLOTS[0].iso), AGORA)} 🙂`);
+    assert.ok(o.sessao.presenca_confirmada_em && !o.sessao.confirmacao_pedida_em);
   }
+  for (const m of ["2", "não", "não vou conseguir", "quero trocar o horário"]) {
+    const o = t(m); assert.equal(o.acao, "oferecer_novos_horarios", m); assert.equal(o.sessao.etapa, "remarcando"); assert.ok(!o.sessao.slots_oferecidos!.includes(SLOTS[0].iso));
+  }
+  assert.equal(t("2", { slotsLivres: [] }).acao, "trocar_sem_horario");
+  // o Pedro escreveu depois: "sim" é para ele; o número ainda vale
+  assert.equal(t("sim", { faleiDepois: true }).acao, "silencio"); assert.equal(t("1", { faleiDepois: true }).acao, "confirmou");
+  // sem pedido em aberto, ou falando de outra coisa: silêncio
+  assert.equal(t("1", { sessao: { ...s, confirmacao_pedida_em: undefined } }).acao, "silencio");
+  for (const m of ["12", "vendo mais vestido", "sim, mas vendo pouco", "sim, qual o link?"]) assert.equal(t(m).acao, "silencio", m);
 });
 
-test("persona padrão é Pedro até o nome valer; SDR_PERSONA força", () => {
-  _definirPersona(null);
-  const antes = process.env.SDR_PERSONA;
-  delete process.env.SDR_PERSONA;
-  assert.equal(personaAtual(), "pedro");
-  _definirPersona("julia");
-  assert.equal(personaAtual(), "julia");
-  process.env.SDR_PERSONA = "pedro";
-  assert.equal(personaAtual(), "pedro");
-  if (antes === undefined) delete process.env.SDR_PERSONA; else process.env.SDR_PERSONA = antes;
-  _definirPersona(null);
+test("quando pedir a confirmação: 8h do dia, véspera se for cedo, antes se a janela de 24 h fechar, nunca logo após marcar", () => {
+  const q = (inicio: Date, criada: Date, ultima: Date | null = criada) => momentoDaConfirmacao(inicio, criada, ultima)?.toISOString() ?? null;
+  const d = (dia: number, h: number, m = 0) => deBRT(2026, 12, dia, h, m);
+  assert.equal(q(d(29, 11), d(28, 14)), d(29, 8).toISOString(), "manhã do dia");
+  assert.equal(q(d(29, 9), d(28, 10)), d(28, 18).toISOString(), "9h: véspera às 18h");
+  assert.equal(q(d(30, 11), d(28, 14)), d(29, 13).toISOString(), "janela fecha antes: 1 h antes de fechar");
+  assert.equal(q(d(31, 11), d(28, 23)), d(29, 19, 45).toISOString(), "nunca depois das 20h");
+  assert.equal(q(d(31, 11), d(28, 6)), d(28, 19, 45).toISOString(), "nunca de madrugada");
+  assert.equal(q(d(28, 17), d(28, 9)), null, "marcou para hoje: o lembrete de 1 h já basta");
+  assert.equal(q(d(29, 11), d(28, 14), null), null);
 });
 
 test("modelo não anuncia rota: passagem pro Pedro e desqualificação são do código; respostas de FAQ passam", () => {
@@ -333,24 +331,20 @@ test("modelo não anuncia rota: passagem pro Pedro e desqualificação são do c
     "Ainda não é o momento pra você",
   ];
   const passam = [
-    "Depende do tamanho da operação e de quantos canais. O consultor te mostra certinho na consultoria, com a conta dos seus produtos.",
-    "Sou a assistente virtual da Avanteza 🙂 Quem faz a consultoria com você é um consultor nosso.",
-    "Esse é o WhatsApp comercial da Avanteza 🙂 Eu sou a Júlia, assistente virtual. O Pedro é o fundador da Avanteza.",
+    "Depende do tamanho da operação e de quantos canais. O Pedro te mostra certinho na consultoria, com a conta dos seus produtos.",
+    "Aqui quem responde primeiro é o assistente virtual do time do Pedro 🙂 A consultoria é com o próprio Pedro, por vídeo.",
+    "O Pedro é o fundador da Avanteza, e é ele que faz a consultoria com você, por vídeo 🙂",
     "O Pedro pode te ligar hoje às 12h15 ou hoje às 18h30.", "Boa, moda feminina sai muito no marketplace.", "Entendi o seu momento",
   ];
-  assert.deepEqual(limparMensagensDoModelo([...barradas, ...passam].map((text) => ({ text })), "julia"), passam.slice(0, 3));
-  for (const t of passam) assert.deepEqual(limparMensagensDoModelo([{ text: t }], "julia"), [t], t);
-  for (const t of barradas) assert.deepEqual(limparMensagensDoModelo([{ text: t }], "julia"), [], t);
+  assert.deepEqual(limparMensagensDoModelo([...barradas, ...passam].map((text) => ({ text }))), passam.slice(0, 3));
+  for (const t of passam) assert.deepEqual(limparMensagensDoModelo([{ text: t }]), [t], t);
+  for (const t of barradas) assert.deepEqual(limparMensagensDoModelo([{ text: t }]), [], t);
 });
 
 test("Goiânia não aparece na conversa: só na resposta para quem pergunta de onde somos (26/12/2026)", () => {
-  for (const falas of Object.values(ABERTURAS)) {
-    for (const persona of ["pedro", "julia"] as const) {
-      for (const fala of falas) assert.doesNotMatch(aplicarPersona(fala, persona), /goi[âa]nia/i);
-    }
-  }
-  for (const persona of ["pedro", "julia"] as const) {
-    const linhas = roteiroDa(persona).split("\n").filter((l) => /goi[âa]nia/i.test(l));
+  for (const fala of Object.values(ABERTURAS).flat()) assert.doesNotMatch(fala, /goi[âa]nia/i);
+  {
+    const linhas = ROTEIRO_JULIA.split("\n").filter((l) => /goi[âa]nia/i.test(l));
     assert.equal(linhas.length, 2, linhas.join("\n"));
     assert.match(linhas[0], /^- "De onde vocês são\?"/);
     assert.match(linhas[1], /^- Citar Goiânia ou outra cidade sem a pessoa perguntar/);

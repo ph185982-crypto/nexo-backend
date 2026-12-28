@@ -7,13 +7,14 @@
 //  4. corrige o WhatsappProviderConfig (accountName "Avanteza", displayPhoneNumber da API)
 import { prisma } from "@/lib/prisma/client";
 import { canonicalBrazilianNumber } from "./send";
-import { MARCA_NOME_REGISTRADO } from "@/lib/ai/sdr/julia/persona";
 
 const GRAPH = "https://graph.facebook.com/v20.0";
 export const NUMERO_JULIA = "6293250802"; // canônico (DDD + 8 dígitos) de (62) 99325-0802
 export const NOME_EXIBICAO = "Avanteza";
 // v2 (25/11): descrição sem citar a Júlia, porque até o nome "Avanteza" sair a SDR se apresenta como Pedro.
 const MARCA = "perfil-whatsapp-avanteza-v2";
+/** O WhatsApp já mostra "Avanteza": para de consultar a Meta. Não muda como a IA se apresenta (time do Pedro, 28/12/2026). */
+const MARCA_NOME_REGISTRADO = "whatsapp-nome-registrado";
 
 export const PERFIL_AVANTEZA = {
   messaging_product: "whatsapp",
@@ -125,15 +126,15 @@ export async function registrarNumero(): Promise<{ ok: boolean; erro?: string }>
   return r.ok ? { ok: true } : { ok: false, erro: erroLimpo(r.dados) };
 }
 
-/** Nome "Avanteza" valendo no WhatsApp: a SDR passa de Pedro para Júlia (julia/persona.ts). */
+/** Nome "Avanteza" valendo no WhatsApp. */
 async function marcarNomeRegistrado(): Promise<void> {
   await prisma.alertaEnviadoMax.create({ data: { chave: MARCA_NOME_REGISTRADO } }).catch(() => {});
-  console.log("[PerfilWhatsApp] Nome Avanteza valendo — a SDR passa a se apresentar como Júlia");
+  console.log("[PerfilWhatsApp] Nome Avanteza valendo");
 }
 
 /**
  * Rotina (1 consulta por dia até o nome valer): quando o nome for aprovado, avisa o Pedro (uma vez) que falta registrar
- * o número em até 14 dias; quando o WhatsApp já mostrar "Avanteza", grava a marca que troca a SDR para Júlia.
+ * o número em até 14 dias; quando o WhatsApp já mostrar "Avanteza", grava a marca e para de consultar.
  */
 export async function avisarNomeAprovado(): Promise<void> {
   if (await prisma.alertaEnviadoMax.findUnique({ where: { chave: MARCA_NOME_REGISTRADO } }).catch(() => null)) return;
@@ -143,6 +144,8 @@ export async function avisarNomeAprovado(): Promise<void> {
   if (s && String(s.verified_name ?? "").trim().toLowerCase() === NOME_EXIBICAO.toLowerCase()) { await marcarNomeRegistrado(); return; }
   if (await prisma.alertaEnviadoMax.findUnique({ where: { chave: "whatsapp-nome-aprovado-aviso" } }).catch(() => null)) return;
   if (!s || !/APPROVED/i.test(String(s.new_name_status ?? ""))) return;
+  // o nome em análise pode ser outro ("pedro"): só avisa quando for "Avanteza"
+  if (s.new_display_name && s.new_display_name.trim().toLowerCase() !== NOME_EXIBICAO.toLowerCase()) return;
   const c = await contaDaJulia();
   if (!c) return;
   await prisma.alertaEnviadoMax.create({ data: { chave: "whatsapp-nome-aprovado-aviso" } }).catch(() => {});

@@ -2,9 +2,9 @@
 // de resposta. As decisões (rota, pergunta, horários, passagem) são do código (./julia/motor.ts); o modelo lê o que o
 // lead disse, reage e responde dúvidas.
 import { type SDRSession } from "./types";
-import { roteiroDa, personaAtual } from "./julia/persona";
 import { classificar, proximaPergunta, ROTULO_FAIXA } from "./julia/icp";
 import { PERGUNTA_TEXTO } from "./julia/motor";
+import { ROTEIRO_JULIA } from "./julia/roteiro";
 import type { Slot } from "@/lib/agenda/slots";
 
 // Telefone do Pedro, legível ("62 98446-5388" em vez de "5562984465388").
@@ -37,7 +37,7 @@ export function buildSdrSystemPrompt(session: SDRSession, whatsappProfileName?: 
   const proxima = proximaPergunta(session);
   const slots = contexto?.slots ?? [];
   return `[SDR]
-${roteiroDa(personaAtual())}
+${ROTEIRO_JULIA}
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 CONTEXTO DESTE TURNO (do sistema)
@@ -75,5 +75,5 @@ Retorne APENAS um JSON válido, sem markdown:
   },
   "action": "continue"
 }
-Regras: 1 a 3 mensagens; inclua em updateSession só o que o lead disse (NUNCA pergunte de novo o que já está acima); nunca diga "Nexo", nunca cite "600", nunca cite preço, e fale da consultoria sempre como sendo com um consultor nosso, nunca com você.`;
+Regras: 1 a 3 mensagens; inclua em updateSession só o que o lead disse (NUNCA pergunte de novo o que já está acima); nunca diga "Nexo", nunca cite "600", nunca cite preço, e fale da consultoria sempre como sendo com o Pedro, nunca com você. Nunca fale em grupo. Escreva do seu jeito, reagindo ao que a pessoa disse: os textos do roteiro são exemplos.`;
 }

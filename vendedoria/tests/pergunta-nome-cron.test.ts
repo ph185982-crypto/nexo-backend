@@ -47,7 +47,7 @@ test("perguntou o nome e ficou sem resposta: em 15 min marca sem ele, e o compro
     await responder("Perfeito");
     assert.equal(enviados.length, 1, "'Perfeito' não é nome: silêncio");
     await responder("Me chamo Joana");
-    assert.ok(enviados.some((m) => /^5562900004444: Obrigado, Joana!/.test(m)), enviados.join(" | "));
+    assert.ok(enviados.some((m) => /^5562900004444: Valeu, Joana!/.test(m)), enviados.join(" | "));
     assert.ok(enviados.some((m) => /CHEGOU O NOME: Joana/.test(m)) && enviados.some((m) => /Oi, Joana!/.test(m)), enviados.join(" | "));
     assert.equal((await prisma.calendarEvent.findFirst({ where: { leadId: lead.id, status: "SCHEDULED" } }))?.title, "Consultoria Avanteza – Joana");
     assert.equal((await prisma.lead.findUnique({ where: { id: lead.id } }))?.profileName, "Joana");

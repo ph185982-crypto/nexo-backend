@@ -36,6 +36,18 @@ export function pediuTrocarHorario(mensagem: string): boolean {
   return TROCA.test(sem(mensagem)) || TROCA.test(mensagem);
 }
 
+/** Resposta ao "responde 1 pra confirmar ou 2 pra trocar". `soNumero`: depois de outra mensagem nossa, "sim" pode ser sobre ela; só o número vale. */
+export function lerConfirmacao(mensagem: string, soNumero = false): "confirmou" | "trocar" | null {
+  const t = sem(mensagem).replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
+  if (/^1( (pra|para) confirmar)?$/.test(t)) return "confirmou";
+  if (/^2( (pra|para) trocar( o horario)?)?$/.test(t)) return "trocar";
+  if (pediuTrocarHorario(mensagem)) return "trocar";
+  if (soNumero || t.length > 45 || mensagem.includes("?")) return null;
+  if (/^(sim|confirmo|confirmad[oa]|ta confirmad[oa]|esta confirmad[oa]|ok|okay|certo|combinado|beleza|blz|perfeito|com certeza|pode confirmar|pode sim|estarei)\b/.test(t) && !/\b(nao|mas)\b/.test(t)) return "confirmou";
+  if (/^nao( (vou|consigo|posso|da|vai dar)\b.*)?$/.test(t)) return "trocar";
+  return null;
+}
+
 const DIZ_O_PRODUTO = /(?:\bvend(?:o|emos)|\btrabalh(?:o|amos) com|\bfabric(?:o|amos)|\b(?:loja|f[aá]brica|atacado|confec[cç][aã]o)(?: f[ií]sica)? de)\s+([^.,;:!?\n]{3,60})/i;
 const NAO_E_PRODUTO = /^(online|on-line|pel[ao]s?|n[ao]s?|em|por|s[oó]|muito|pouco|bem|mais|tudo|j[aá]|ainda|sim|goi[aâ]nia|an[aá]polis|bairro|rua|shopping)\b/i;
 /** O que o lead vende, quando ele diz com todas as letras ("tenho loja de perfumes") e o modelo não gravou. */

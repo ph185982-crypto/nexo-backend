@@ -175,12 +175,11 @@ test("encerrada pela regra antiga: cortesia ('tá bom', 'amém') fica em silênc
   process.env.OPENAI_API_KEY = "fake-openai-key";
   const { prisma } = await import("@/lib/prisma/client");
   const { processSdrResponse } = await import("@/lib/ai/sdr/agent");
-  const { aplicarPersona } = await import("@/lib/ai/sdr/julia/persona");
   const f = await fixture(prisma, "79", { loja_fisica: "sim", cnpj: "nao tem", status: "morno", etapa: "encerrado_morno", icp: "MORNO", abertura: "outra", segmento: "roupas" });
   const enviados: string[] = [];
   const restaurar = fetchFalso(enviados, () => ({ messages: [], updateSession: {}, action: "continue" }), { n: 0 });
   for (const [i, t] of ["Pra vender no marketplace, a empresa precisa de CNPJ ativo.", "Quando regularizar, me chama aqui."].entries()) {
-    await prisma.whatsappMessage.create({ data: { content: aplicarPersona(t), type: "TEXT", role: "ASSISTANT", sentAt: new Date(Date.now() - 60_000 + i), conversationId: f.conv.id } });
+    await prisma.whatsappMessage.create({ data: { content: t, type: "TEXT", role: "ASSISTANT", sentAt: new Date(Date.now() - 60_000 + i), conversationId: f.conv.id } });
   }
   const antes = await prisma.lead.findUnique({ where: { id: f.lead.id } });
   try {

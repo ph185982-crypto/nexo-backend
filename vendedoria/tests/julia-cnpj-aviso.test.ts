@@ -1,11 +1,11 @@
-// 26/12/2026: CNPJ antes de confirmar a consultoria (nunca trava a marcação) e aviso ao dono em 3 mensagens.
+// 26/12/2026: CNPJ antes de confirmar a consultoria (nunca trava a marcação) e aviso ao dono (resumo + mensagem pronta).
 // Todos os nomes, telefones e CNPJs são inventados.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { SDR_EMPTY_SESSION, type SDRSession } from "@/lib/ai/sdr/types";
 import { turnoJulia, turnoPosPassagem } from "@/lib/ai/sdr/julia/motor";
 import { buscarReceita, cnpjValido, lerNumeroCnpj, lerReceita, negocioDaReceita, pontosDeAtencao } from "@/lib/ai/sdr/julia/cnpj-lead";
-import { avisoCnpjDepois, avisoDaConsultoria, descricaoDaAgenda, nomeDoGrupo } from "@/lib/ai/sdr/julia/aviso";
+import { avisoCnpjDepois, avisoDaConsultoria, descricaoDaAgenda } from "@/lib/ai/sdr/julia/aviso";
 import { partesDoAviso } from "@/lib/whatsapp/aviso-dono-regras";
 import { pareceNomeDePessoa } from "@/lib/ai/sdr/handoff-gate";
 import { deBRT, type Slot } from "@/lib/agenda/slots";
@@ -37,7 +37,7 @@ test("lê e valida o CNPJ, com e sem pontuação, com letras, e separa número e
 test("escolheu o horário e tem CNPJ: pede o número uma vez, antes de confirmar", () => {
   const o = turno(base, "o primeiro");
   assert.equal(o.acao, "pedir_cnpj");
-  assert.match(o.mensagens.join("\n"), /^Perfeito, Marcos![^\n]*\nPra eu confirmar e já passar o seu caso pro consultor, me manda o CNPJ da empresa\?/);
+  assert.match(o.mensagens.join("\n"), /^Perfeito, Marcos![^\n]*\nPra eu confirmar e já passar o seu caso pro Pedro, me manda o CNPJ da empresa\?/);
   assert.equal(o.sessao.horario_escolhido, A.iso);
 });
 
@@ -100,25 +100,25 @@ test("pontos de atenção saem dos dados; MEI não expõe o CPF da razão social
   assert.equal(mei.razao_social, "Marcos Teste"); assert.equal(negocioDaReceita(mei), null);
 });
 
-test("aviso ao dono: 3 mensagens (resumo, nome do grupo, mensagem pronta) com link, empresa e Receita", () => {
-  const lead = { phoneNumber: "5562900001111", profileName: "Marcos" };
+test("aviso ao dono: 2 mensagens (resumo com o link da conversa e mensagem pronta do Pedro), sem grupo", () => {
+  const lead = { phoneNumber: "5562900001111", profileName: "Marcos", conversationId: "conv1" };
   const s = { ...base, empresa: "Bermudas Teste", cnpj_numero: CNPJ, receita: lerReceita(CNPJ, BRUTO)! };
   const meet = "https://meet.google.com/abc-defg-hij";
   const p = partesDoAviso(avisoDaConsultoria(lead, s, new Date(B.iso), meet, { agora: AGORA }));
   if (process.env.JULIA_MOSTRAR) console.log(p.join("\n\n=====\n\n"));
-  assert.equal(p.length, 3);
+  assert.equal(p.length, 2);
+  assert.doesNotMatch(p.join("\n"), /grupo/i);
+  assert.match(p[0], /Mande ainda hoje a mensagem abaixo, nesta conversa:\nhttps:\/\/\S+\/crm\/conversations\?id=conv1$/);
   assert.match(p[0], /CONSULTORIA MARCADA\*\n\*Quarta, 30\/12, às 17h\*/); assert.ok(p[0].includes(meet)); assert.match(p[0], /PARA A REUNIÃO/);
   assert.match(p[0], /Pedro, passando pra você: Marcos, da Bermudas Teste\. Vende bermudas, tem loja ou estoque próprio e fatura 50 a 100 mil por mês/);
   assert.match(p[0], /\*Faturamento: 50 a 100 mil por mês \(600 mil a 1,2 milhão por ano\)\*/);
-  assert.equal(p[1], "Diagnóstico Marcos | Bermudas Teste - 30/12 às 17h Avanteza");
-  assert.ok(p[2].startsWith("Oi, Marcos!") && p[2].includes(meet) && p[2].includes("Quarta, 30/12, às 17h"));
-  assert.doesNotMatch(p[2], /undefined|null|baixada|CNPJ|50 a 100/, "a mensagem para o cliente não leva dado interno");
+  assert.equal(p[1], "Oi, Marcos! Agora é o Pedro mesmo 👋\nSou eu que vou te atender na quarta, 30/12, às 17h, por vídeo. Já vi aqui sobre a Bermudas Teste.\nMe conta: qual produto você mais vende hoje?");
+  assert.doesNotMatch(p[1], /undefined|null|baixada|CNPJ|50 a 100/, "a mensagem para o cliente não leva dado interno");
   assert.doesNotMatch(descricaoDaAgenda(lead, s), /baixada|50 a 100|CNPJ/);
-  assert.ok(nomeDoGrupo({ ...s, empresa: "x".repeat(200) }, null, new Date(B.iso)).length <= 100, "limite do WhatsApp");
   // sem nada além do telefone: não inventa
   const vazio = partesDoAviso(avisoDaConsultoria({ phoneNumber: "5562900001111", profileName: null }, { ...SDR_EMPTY_SESSION }, new Date(B.iso), null));
   assert.match(vazio[0], /Nome não informado/); assert.match(vazio[0], /Sem link ainda/); assert.match(vazio[0], /Faturamento: não informado/);
-  assert.equal(partesDoAviso(avisoCnpjDepois(lead, { ...s, horario_reuniao: B.iso })).length, 2);
+  assert.equal(partesDoAviso(avisoCnpjDepois(lead, { ...s, horario_reuniao: B.iso })).length, 1);
 });
 
 test("nome de loja no perfil não vira nome de pessoa", () => {

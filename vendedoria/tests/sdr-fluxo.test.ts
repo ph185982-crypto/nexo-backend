@@ -180,11 +180,10 @@ test("SDR: lead no ICP que escolheu horário → ligação marcada, card movido,
     assert.equal(ev?.provider, "LOCAL"); // Google não conectado no teste
     assert.ok(enviados.some((m) => m.startsWith("5562955556666: Fechado: ") && m.includes(slot.label)), `confirmação ao lead: ${enviados.join(" | ")}`);
     const dono = enviados.filter((m) => m.startsWith("5562900000001: ")).map((m) => m.slice(15));
-    assert.equal(dono.length, 3, dono.join("\n---\n"));
+    assert.equal(dono.length, 2, dono.join("\n---\n"));
     assert.match(dono[0], /CONSULTORIA MARCADA/); assert.match(dono[0], /Rafael Lima\* \| Rl Autopecas/); assert.match(dono[0], /50 a 100 mil/);
     assert.match(dono[0], /11\.222\.333\/0001-81 \(ativa\)/); assert.match(dono[0], /ME, até R\$ 360 mil/); assert.match(dono[0], /Anapolis\/GO/);
-    assert.match(dono[1], /^Diagnóstico Rafael \| Rl Autopecas - \d\d\/\d\d às \d+h\d* Avanteza$/);
-    assert.match(dono[2], /^Oi, Rafael! Tudo bem\? Aqui é o Pedro/); assert.match(dono[2], /confirmar se esse horário/);
+    assert.match(dono[1], /^Oi, Rafael! Agora é o Pedro mesmo 👋\nSou eu que vou te atender /); assert.match(dono[0], /crm\/conversations\?id=/); assert.doesNotMatch(dono.join("\n"), /grupo/i);
     assert.doesNotMatch(ev?.description ?? "", /50 a 100|CNPJ|Receita/, "o convidado vê a descrição do evento");
   } finally {
     globalThis.fetch = fetchOriginal;
