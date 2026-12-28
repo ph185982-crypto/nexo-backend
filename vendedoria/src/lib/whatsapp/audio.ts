@@ -45,9 +45,12 @@ export async function recuperarAudios(agora: Date = new Date(), orcamentoMs = 30
   });
   // o transcritor próprio tem a vez dele, mesmo no áudio que a reserva (OpenAI sem crédito) já recusou
   const tentativa = transcritorAtivo() ? "audio-proprio-2" : "audio-releitura";
+  const chaves = msgs.map((m) => `${tentativa}:${m.id}`);
+  const feitas = new Set((await prisma.alertaEnviadoMax.findMany({ where: { chave: { in: chaves } }, select: { chave: true } })).map((x) => x.chave));
   let n = 0;
   for (const m of msgs) {
     if (Date.now() > fim) break;
+    if (feitas.has(`${tentativa}:${m.id}`)) continue;
     try { await prisma.alertaEnviadoMax.create({ data: { chave: `${tentativa}:${m.id}` } }); } catch { continue; } // já tentou
     const texto = await transcreverMensagem(m.id, m.mediaUrl!, undefined, m.conversation.provider?.accessToken ?? process.env.META_WHATSAPP_ACCESS_TOKEN);
     if (!audioNaoLido(texto)) n++;
