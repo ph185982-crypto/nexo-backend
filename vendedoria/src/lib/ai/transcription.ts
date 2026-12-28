@@ -39,7 +39,7 @@ export async function transcribeAudio(
 ): Promise<string | null> {
   if (transcritorAtivo()) {
     const texto = await transcreverNoServidor(audioBuffer);
-    if (texto) return texto;
+    if (texto !== null) return texto || null; // ouviu: a reserva só entra se o nosso estiver fora do ar
   }
 
   if (geminiAtivo()) {
