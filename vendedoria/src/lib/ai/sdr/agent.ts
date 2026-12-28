@@ -630,6 +630,7 @@ async function runSdrResponse(
     console.log(`[SDR] ${incomingMessageId} já foi lida junto com outra mensagem — nada a responder`);
     return;
   }
+  const sessaoAntes = session;
   const pendentes = pendentesDoLead(recentMessages, incomingMessageId, session.lidas);
   if (pendentes.length > 1) userMessage = textoDaRajada(pendentes);
   const idsPendentes = new Set(pendentes.map((m) => m.id));
@@ -755,10 +756,10 @@ async function runSdrResponse(
   }
 
   // ── O lead escreveu mais enquanto a IA pensava: descarta esta resposta; a execução da mensagem nova lê tudo junto ──
-  const chegouMais = await prisma.whatsappMessage.count({
+  const chegouMais = async () => (await prisma.whatsappMessage.count({
     where: { conversationId, role: "USER", content: { not: TEXTO_REACAO }, sentAt: { gte: thisMessage?.sentAt ?? now }, id: { notIn: recentMessages.map((m) => m.id) } },
-  }).catch(() => 0);
-  if (chegouMais > 0) {
+  }).catch(() => 0)) > 0;
+  if (await chegouMais()) {
     console.log(`[SDR] Chegou mensagem nova durante a leitura — a próxima execução responde tudo | conv=${conversationId}`);
     return;
   }
@@ -798,7 +799,10 @@ async function runSdrResponse(
   if (mensagens.length && (saida.acao === "perguntar" || saida.acao === "oferecer_horarios")) mensagens = garantirPergunta(mensagens, saida.sessao.ultima_pergunta, jaEnviadas);
   if (!primeira) mensagens = dosarEmojis(mensagens, jaEnviadas);
   await saveSdrSession(conversationId, saida.sessao).catch((e) => console.error("[SDR] Falha ao salvar sessão parcial:", e));
-  await enviarBaloes(conversationId, p, phone, mensagens, incomingMessageId, sandbox, digitandoDesde);
+  if (!(await enviarBaloes(conversationId, p, phone, mensagens, incomingMessageId, sandbox, digitandoDesde, chegouMais))) {
+    await saveSdrSession(conversationId, sessaoAntes).catch(() => {}); // nada saiu: a próxima execução relê tudo do começo
+    return;
+  }
 
   // ── Efeitos no CRM ───────────────────────────────────────────────────────────────────────────────────
   const s = saida.sessao;

@@ -55,7 +55,7 @@ export function perguntaDoTexto(t: string): Pergunta | "horario" | null {
 }
 
 const LOJA_SIM = /(tenho|temos|tem|possuo|minha|nossa)\s+((uma|um|a|o|so|apenas|somente|pouco|ja)\s+)*(loja(?! (online|virtual|n[ao] (insta|shopee|mercado|internet|tik)))|fabrica|confeccao|atacado|distribuidora|estoque|ponto)|loja fisica|loja de rua|fabrica propria|estoque proprio|sou (fabricante|atacadista)|produzo|fabrico|confecciono/;
-const LOJA_NAO = /(nao tenho|nao temos|nao tem|sem) (loja|estoque|fabrica)|so (online|pela internet|no instagram|no insta)|vendo so online|afiliad|dropship|revendo sem estoque|ainda e (uma )?ideia|so a ideia|ainda nao (tenho|comecei)|nenhum dos dois|nao tenho nenhum/;
+const LOJA_NAO = /(nao tenho|nao temos|nao tem|sem) (loja|estoque|fabrica)|(so|somente|apenas) (vendo |vendemos )?(online|pela internet|no instagram|no insta)|vendo so online|afiliad|dropship|revendo sem estoque|ainda e (uma )?ideia|so a ideia|ainda nao (tenho|comecei)|nenhum dos dois|nao tenho nenhum/;
 
 /** Resposta de uma palavra à pergunta da loja: "Loja", "Física", "Fabricante". */
 const LOJA_CURTA = /^((e |so |somente |uma |a )*)(loja( propria| de \w+)?|fisica|fabric\w+|confeccao|atacad\w+|distribuidora|estoque)[\s.!]*$/;
@@ -63,7 +63,7 @@ const COMECANDO = /comecando|(vou|quero|pretendo) comecar|do zero|nunca vendi/;
 
 /** Lê loja/estoque da mensagem: explícito sempre; "sim"/"não" curto só se a pergunta foi essa. */
 export function lerLojaEstoque(mensagem: string, perguntaAnterior?: string | null): { valor: boolean; tipo?: string } | null {
-  const t = sem(mensagem);
+  const t = sem(mensagem).replace(/\bon[- ]line\b/g, "online");
   if (LOJA_NAO.test(t)) return { valor: false };
   if (LOJA_SIM.test(t)) {
     const tipo = /fabrica|fabrico|produzo|confecc/.test(t) ? "fábrica" : /atacad|distribuidora/.test(t) ? "atacado" : /estoque/.test(t) ? "estoque próprio" : "loja física";
@@ -207,6 +207,8 @@ export function limparMensagensDoModelo(msgs: Array<{ text: string }> | undefine
 
 /** O convite da consultoria é do código: o modelo escrevendo junto fazia o lead receber o mesmo texto duas vezes. */
 const CONVITE = /45 minutos|3 a[cç][oõ]es|consultoria gratuita|pelo que voc[eê] me contou/i;
+
+const DUAS_OPCOES = /\bou (voce |vcs? |ja |e |so |ainda )*(vende|revende|esta|vai|compra|online|comecando)/;
 
 /** Tira as frases de pergunta e deixa o resto do texto. */
 const semPergunta = (t: string) => (t.includes("?") ? (t.match(/[^.!?\n]+[.!?]*(?:\s*\p{Emoji_Presentation})?/gu) ?? []).filter((f) => !f.includes("?")).join("").trim() : t);
@@ -360,8 +362,9 @@ export function turnoJulia(e: {
     const q = perguntaDoTexto(t);
     return (q === "loja" && lojaOuEstoque(s) !== null) || (q === "cnpj" && cnpjAtivo(s) !== null) || (q === "faturamento" && s.faturamento_perguntado);
   };
-  // uma pergunta por vez: a de outro assunto sai, o resto da frase fica
-  let msgs = doModelo.map((t) => { const q = perguntaDoTexto(t); return q && q !== proxima ? semPergunta(t) : t; }).filter((t) => t && !respondida(t));
+  // uma pergunta por vez: a de outro assunto sai, o resto da frase fica. "Tem loja ou vende só online?" também sai: o
+  // "não" da resposta ficaria sem sentido, e a do roteiro é de sim ou não
+  let msgs = doModelo.map((t) => { const q = perguntaDoTexto(t); return q && (q !== proxima || DUAS_OPCOES.test(sem(t))) ? semPergunta(t) : t; }).filter((t) => t && !respondida(t));
   const temPergunta = msgs.some((t) => perguntaDoTexto(t) === proxima);
   if (!temPergunta) {
     // tira perguntas fora do roteiro e põe a do roteiro no fim

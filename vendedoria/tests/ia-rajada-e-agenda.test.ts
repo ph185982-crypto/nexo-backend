@@ -60,6 +60,9 @@ test("loja: 'não' solto não apaga 'confecciono'; as perguntas de novo são de 
   assert.equal(turno({ ...o.sessao, ultima_pergunta: "loja" }, "não tenho loja").sessao.loja_fisica, "nao");
   assert.deepEqual(lerLojaEstoque("Temos apenas a fábrica, que despacha"), { valor: true, tipo: "fábrica" });
   assert.equal(lerLojaEstoque("tenho loja online"), null);
+  for (const t of ["So on-line", "só online", "vendo somente on line"]) assert.deepEqual(lerLojaEstoque(t, "loja"), { valor: false }, t);
+  const ou = turno({ ...base, ultima_pergunta: "loja" }, "Bolsas", ["Boa! E você tem loja física com estoque próprio, ou vende só online mesmo?"]);
+  assert.equal(ou.mensagens[0], "Boa!"); assert.doesNotMatch(ou.mensagens.join(" "), /ou vende/);
   for (const t of [...REFORMULADAS.loja!, ...REFORMULADAS.cnpj!]) { assert.doesNotMatch(t, / ou (você|ainda)/, t); assert.ok(perguntaDoTexto(t), t); }
   // quem revende ouve direto se tem estoque, e a mesma pergunta não sai igual duas vezes
   const r = turno({ ...base, ultima_pergunta: "loja" }, "Compro pra revender", ["Entendi!"]);
@@ -138,7 +141,7 @@ test("de ponta a ponta: cinco mensagens juntas ganham UMA resposta, que leu a le
   const conv = await prisma.whatsappConversation.create({ data: { customerWhatsappBusinessId: phone, leadOrigin: "INBOUND", leadId: lead.id, whatsappProviderConfigId: cfg.id, sessaoProspeccao: JSON.parse(JSON.stringify({ sdr: { ...base, abertura: "outra", ultima_pergunta: "loja" } })) } });
   const agente = { id: "a", aiProvider: "OPENAI", aiModel: "gpt-4o" };
   const enviados: string[] = [], lidasPeloModelo: string[] = [];
-  let durante: (() => Promise<void>) | null = null;
+  let durante: (() => Promise<void>) | null = null, noDigitando: (() => Promise<void>) | null = null, digitou = 0;
   const original = globalThis.fetch;
   globalThis.fetch = (async (url: string | URL, init?: RequestInit) => {
     const u = String(url);
@@ -149,7 +152,9 @@ test("de ponta a ponta: cinco mensagens juntas ganham UMA resposta, que leu a le
       return new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify({ messages: [{ text: "Entendi." }], action: "continue" }) } }] }), { status: 200 });
     }
     if (u.includes("graph.facebook.com")) {
-      const corpo = init?.body ? JSON.parse(String(init.body)) as { text?: { body?: string } } : {};
+      const corpo = init?.body ? JSON.parse(String(init.body)) as { text?: { body?: string }; typing_indicator?: unknown } : {};
+      // o 1º "digitando…" é durante a leitura; o 2º já é escrevendo a resposta
+      if (noDigitando && corpo.typing_indicator && ++digitou === 2) { const f = noDigitando; noDigitando = null; await f(); }
       if (corpo.text?.body) enviados.push(corpo.text.body);
       return new Response(JSON.stringify({ messages: [{ id: `wamid.R${Math.random()}` }] }), { status: 200 });
     }
@@ -175,6 +180,16 @@ test("de ponta a ponta: cinco mensagens juntas ganham UMA resposta, que leu a le
     assert.deepEqual(lidasPeloModelo, ["Estou reorganizando", "Estou reorganizando\nmeu CNPJ"]);
     assert.match(enviados.join("\n"), /quanto por mês\?/);
     assert.doesNotMatch(enviados.join("\n"), /CNPJ ativo\?/);
+
+    // ... ou durante o "digitando…": a resposta pela metade não sai e a sessão volta como estava
+    enviados.length = 0;
+    const antes = (await prisma.whatsappConversation.findUnique({ where: { id: conv.id } }))!.sessaoProspeccao;
+    noDigitando = async () => { segunda = await chega("i", "por mês", new Date(Date.now() + 5000)); };
+    await (await chega("h", "uns 15 mil", new Date(Date.now() + 3000)))();
+    assert.deepEqual(enviados, []);
+    assert.deepEqual((await prisma.whatsappConversation.findUnique({ where: { id: conv.id } }))!.sessaoProspeccao, antes);
+    await segunda!();
+    assert.equal(enviados.filter((t) => /consultoria gratuita/.test(t)).length, 1, enviados.join(" | "));
   } finally {
     globalThis.fetch = original;
     await prisma.conversationFollowUp.deleteMany({ where: { conversationId: conv.id } });

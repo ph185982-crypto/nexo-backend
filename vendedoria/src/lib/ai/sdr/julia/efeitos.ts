@@ -43,8 +43,8 @@ export async function reagir(p: Provedor, para: string, messageId: string | unde
   if (await sendWhatsAppReaction(p.businessPhoneNumberId, para, messageId, emoji, p.accessToken ?? undefined)) console.log(`[Júlia] Reagiu com ${emoji}`);
 }
 
-export async function enviarBaloes(conversationId: string, p: Provedor, para: string, textos: string[], citar?: string, sandbox = false, digitandoDesde?: number): Promise<void> {
-  if (sandbox) return;
+export async function enviarBaloes(conversationId: string, p: Provedor, para: string, textos: string[], citar?: string, sandbox = false, digitandoDesde?: number, desistir?: () => Promise<boolean>): Promise<boolean> {
+  if (sandbox) return true;
   for (let i = 0; i < textos.length; i++) {
     if (citar) {
       // respondendo ao lead: "digitando…" antes de cada balão. No 1º, desconta o que ele já viu enquanto o modelo pensava.
@@ -52,6 +52,7 @@ export async function enviarBaloes(conversationId: string, p: Provedor, para: st
       const jaDigitou = i === 0 && digitandoDesde ? Date.now() - digitandoDesde : 0;
       await esperar(Math.max(i === 0 ? 0 : 1200, tempoDeEscrita(textos[i]) - jaDigitou) * ritmo());
     } else if (i > 0) await esperar(1200 * ritmo());
+    if (i === 0 && desistir && (await desistir())) return false; // o lead escreveu mais durante o "digitando…"
     try {
       const wamid = await sendWhatsAppMessage(p.businessPhoneNumberId, para, textos[i], p.accessToken ?? undefined, i === 0 ? citar : undefined);
       await prisma.whatsappMessage.create({ data: { wamid, content: textos[i], type: "TEXT", role: "ASSISTANT", sentAt: new Date(), status: "SENT", conversationId } }).catch(() => {});
@@ -59,6 +60,7 @@ export async function enviarBaloes(conversationId: string, p: Provedor, para: st
       console.error("[Júlia] Falha ao enviar balão:", e instanceof Error ? e.message : e);
     }
   }
+  return true;
 }
 
 /** Guarda os dados da Receita e completa o nome da empresa, se o lead não disse. */
