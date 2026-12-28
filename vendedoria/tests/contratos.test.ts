@@ -16,7 +16,7 @@ import { criarOportunidade } from "@/lib/comercial/funil/mover";
 import { definirTransporteClickSign } from "@/lib/comercial/contratos/clicksign";
 import { definirTransporteCnpj } from "@/lib/comercial/contratos/cnpj";
 import { assinaturaValida } from "@/lib/comercial/contratos/webhook";
-import { camposFaltando, normalizarForm, rotuloPlano, servicosDoContrato, statusDoEnvelope, lerValor } from "@/lib/comercial/contratos/modelo";
+import { camposFaltando, normalizarForm, rotuloPlano, servicosDoContrato, statusDoEnvelope, lerValor, type FormContrato } from "@/lib/comercial/contratos/modelo";
 import { FORM_VAZIO } from "@/components/comercial/contratos/formulario";
 import { clausulasContrato, clienteDoForm, CLAUSULA_REGISTRO, planoPorValor, PLANOS_FORM } from "@/lib/comercial/contratos/pdf";
 import { aoAssinarContrato } from "@/lib/comercial/contratos/automacao";
@@ -177,6 +177,23 @@ test("modelo de contrato traz a cláusula de registro de conversas e reuniões (
     assert.ok(i > titulos.indexOf("Limitação de responsabilidade") && i < titulos.indexOf("Foro e legislação aplicável"));
     assert.match(cls[i].paras!.join(" "), /13\.709\/2018/);
     assert.match(cls[i].paras!.join(" "), /gravar ou transcrever as reuniões/);
+  }
+});
+
+test("rescisão: planos atuais sem saída com aviso de 30 dias; Barbearia e plano antigo mantêm o texto", () => {
+  const rescisao = (extra: Partial<FormContrato>) => {
+    const { cliente, sched, marca } = clienteDoForm({ ...FORM("x"), ...extra });
+    return clausulasContrato(cliente, sched, "1 de dezembro de 2026", marca).find((c) => c.title === "Rescisão")!.paras!;
+  };
+  for (const plano of ["UM_CANAL", "TRES_CANAIS", "COMPLETO"]) {
+    const p = rescisao({ plano });
+    assert.deepEqual(p.map((x) => x.slice(0, 3)), ["9.1", "9.2"], plano);
+    assert.doesNotMatch(p.join(" "), /a qualquer momento|30 \(trinta\)|30 dias|aviso/i, plano);
+  }
+  for (const extra of [{ plano: "GROWTH" }, { modelo: "barbearia" }]) {
+    const p = rescisao(extra);
+    assert.deepEqual(p.map((x) => x.slice(0, 3)), ["9.1", "9.2", "9.3", "9.4"]);
+    assert.match(p[0], /a qualquer momento/);
   }
 });
 
