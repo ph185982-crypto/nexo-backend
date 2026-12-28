@@ -16,6 +16,7 @@ import type { SDRSession } from "../types";
 import { saveSdrSession } from "../session";
 import { proximaPergunta } from "./icp";
 import { planoFollowup, primeiroNome } from "./motor";
+import { disponivelAposNaConversa } from "./tom";
 
 export interface ItemFollowup {
   id: string; conversationId: string; step: number; leadName: string | null; phoneNumber: string; phoneNumberId: string; accessToken: string | null; aiMessageAt: Date;
@@ -30,8 +31,9 @@ export async function followupJulia(fu: ItemFollowup, sessao: SDRSession, ultima
     await prisma.conversationFollowUp.update({ where: { id: fu.id }, data: { status: "DONE" } }).catch(() => {});
     return "encerrado";
   }
-  const slots = proximaPergunta(sessao) === null && fu.step <= 1 && !sessao.auto_resposta
-    ? await buscarSlotsConsultoria(conv.provider.organizationId, agora).catch(() => []) : [];
+  const comHorarios = proximaPergunta(sessao) === null && fu.step <= 1 && !sessao.auto_resposta;
+  const ultimas = comHorarios ? await prisma.whatsappMessage.findMany({ where: { conversationId: fu.conversationId }, orderBy: { sentAt: "desc" }, take: 40, select: { role: true, content: true, sentAt: true } }).catch(() => []) : [];
+  const slots = comHorarios ? await buscarSlotsConsultoria(conv.provider.organizationId, agora, [], disponivelAposNaConversa(ultimas.reverse())).catch(() => []) : [];
   const plano = planoFollowup(sessao, fu.step, slots, conv.lead?.profileName ?? fu.leadName);
   if (plano.acao === "pular") {
     await prisma.conversationFollowUp.update({ where: { id: fu.id }, data: { status: "DONE" } }).catch(() => {});

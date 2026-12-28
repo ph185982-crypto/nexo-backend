@@ -29,6 +29,7 @@ import { MENSAGEM_FALHA_SDR } from "./fallback";
 import { deepseekAtivo, deepseekChat } from "@/lib/ai/deepseek";
 import { ehApenasCortesia, TEXTO_REACAO } from "./cortesia";
 import { comReacao, escolherReacao } from "./julia/reacao";
+import { disponivelAposNaConversa, dosarEmojis, garantirPergunta, lerDisponivelApos } from "./julia/tom";
 import { type SDRSession, type SDRLLMResponse, SDR_EMPTY_SESSION } from "./types";
 import { esperarAudios } from "@/lib/whatsapp/audio";
 import { audioNaoLido, textoDoLead } from "@/lib/whatsapp/audio-regras";
@@ -46,7 +47,7 @@ const HANDOFF_NUMBER = process.env.OWNER_WHATSAPP_NUMBER ?? "5562984465388";
 // o pool de conexões do Supabase (connection_limit=1 por instância, mas em
 // rajada de mensagens muitas instâncias concorrentes = pool cheio) e derrubou
 // o /api/conversations do CRM inteiro. Mantenha esse valor baixo.
-const TEXTO_AUDIO_NAO_LIDO = "Não consegui ouvir seu áudio aqui 😕 Pode me mandar por escrito?";
+const TEXTO_AUDIO_NAO_LIDO = "Não consegui ouvir seu áudio aqui. Pode me mandar por escrito?";
 const DEBOUNCE_MS = Number(process.env.SDR_DEBOUNCE_MS ?? 1200);
 
 // Falha do LLM (sem resposta ou JSON inválido) nunca deve deixar o cliente sem
@@ -637,9 +638,9 @@ async function runSdrResponse(
 
   // ── Histórico (cronológico) ──────────────────────────────────────────────────────────────────────────
   const recentMessages = (await prisma.whatsappMessage.findMany({
-    where: { conversationId }, orderBy: { sentAt: "desc" }, take: 20, select: { id: true, content: true, role: true },
+    where: { conversationId }, orderBy: { sentAt: "desc" }, take: 40, select: { id: true, content: true, role: true, sentAt: true },
   })).reverse();
-  const history = recentMessages.filter((m) => m.id !== incomingMessageId).map((m) => ({ role: (m.role === "USER" ? "user" : "assistant") as "user" | "assistant", content: m.content }));
+  const history = recentMessages.slice(-20).filter((m) => m.id !== incomingMessageId).map((m) => ({ role: (m.role === "USER" ? "user" : "assistant") as "user" | "assistant", content: m.content }));
   const anteriorDoLead = [...recentMessages].reverse().find((m) => m.role === "USER" && m.id !== incomingMessageId)?.content ?? null;
 
   // ── Resposta automática (ex.: "‎Iharla Closet agradece seu contato…"): não responde, pausa 24 h ────────
@@ -692,7 +693,8 @@ async function runSdrResponse(
   if (primeira) {
     saida = turnoAbertura(session, userMessage);
   } else {
-    const slots: Slot[] = await buscarSlotsConsultoria(p.organizationId, now).catch(() => []);
+    const slots: Slot[] = await buscarSlotsConsultoria(p.organizationId, now, [], disponivelAposNaConversa(recentMessages)).catch(() => []);
+    const mudouData = session.ultima_pergunta === "horario" && lerDisponivelApos(userMessage, now) !== null;
     const systemPrompt = buildSdrSystemPrompt(session, lead.profileName, { slots });
     const llmDeadline = Date.now() + 30_000;
     let raw: string | null = null;
@@ -703,7 +705,7 @@ async function runSdrResponse(
     const parsed = raw ? parseSdrResponse(raw) : null;
     sugestaoReacao = parsed?.reacao;
     if (!parsed) console.error(`[Júlia] Modelo sem resposta válida — seguindo com os textos fixos do roteiro | conv=${conversationId}`);
-    const turno = (sessao: SDRSession) => turnoJulia({ sessao, mensagem: userMessage, llm: parsed, slotsLivres: slots, agora: now, nomePerfil: lead.profileName });
+    const turno = (sessao: SDRSession) => turnoJulia({ sessao, mensagem: userMessage, llm: parsed, slotsLivres: slots, agora: now, nomePerfil: lead.profileName, mudouData });
     saida = turno(session);
 
     // O modelo escreveu a despedida (acha que o lead já respondeu tudo), mas o código ainda não sabe loja/estoque ou
@@ -752,10 +754,13 @@ async function runSdrResponse(
     // 28/10) e CONTINUA na conversa: responde a próxima mensagem e o follow-up segue. A IA não passa o lead por ter
     // travado (regra do dono: ela atende todos até a consultoria; caso de 27/12).
     const outra = REFORMULADAS[saida.sessao.ultima_pergunta ?? ""];
-    const candidatas = [...(outra ? [outra] : []), `Só pra confirmar: ${ult.charAt(0).toLowerCase()}${ult.slice(1)}`];
+    const candidatas = [...(outra ?? []), `Só pra confirmar: ${ult.charAt(0).toLowerCase()}${ult.slice(1)}`];
     mensagens = filtrarRepetidas(candidatas.map((text) => ({ text })), jaEnviadas).map((m) => m.text).slice(0, 1);
     if (!mensagens.length) console.warn(`[Júlia] Nada novo a dizer neste turno, segue na conversa | conv=${conversationId}`);
   }
+  // Toda resposta leva ao próximo passo, e emoji é raro (dono, 28/12).
+  if (mensagens.length && (saida.acao === "perguntar" || saida.acao === "oferecer_horarios")) mensagens = garantirPergunta(mensagens, saida.sessao.ultima_pergunta, jaEnviadas);
+  if (!primeira) mensagens = dosarEmojis(mensagens, jaEnviadas);
   await saveSdrSession(conversationId, saida.sessao).catch((e) => console.error("[SDR] Falha ao salvar sessão parcial:", e));
   await enviarBaloes(conversationId, p, phone, mensagens, incomingMessageId, sandbox, digitandoDesde);
 

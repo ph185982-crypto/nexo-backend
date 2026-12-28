@@ -8,7 +8,7 @@ import {
   ABERTURAS, PERGUNTA_CNPJ, PERGUNTA_FATURAMENTO, PERGUNTA_LOJA, PROIBIDO, FATURAMENTO_FUTURO, TEXTO_FATURAMENTO_DE_NOVO, TEXTO_TROCA_SEM_HORARIO, textoPresencaConfirmada,
   TEXTO_FOLLOWUP_2, TEXTO_PRESENCIAL, textoPresencialComHorarios, TEXTO_RECEBI_FOTO, TEXTO_RESPOSTA_AUTOMATICA,
   TEXTO_CNPJ_DEPOIS, TEXTO_CNPJ_INVALIDO, TEXTO_CNPJ_LEMBRETE, TEXTO_CNPJ_PORQUE, TEXTO_NOME_LEMBRETE, TEXTO_NOME_PORQUE, textoNomeRecebido, textoPedirCnpj, textoPedirNome,
-  sem, textoFollowup1, textoFollowup1Pergunta, textoFollowup1Qualificado, textosConfirmacao, textosNovosHorarios, textosRetomarHorarios, textosQualificado,
+  PRECO_INICIAL, perguntouPreco, TEXTOS_PRECO, sem, textoFollowup1, textoFollowup1Pergunta, textoFollowup1Qualificado, textosConfirmacao, textosNovosHorarios, textosRetomarHorarios, textosQualificado,
   tipoDeAbertura, type Abertura,
 } from "./roteiro";
 import { classificar, cnpjAtivo, lerFaixa, lojaOuEstoque, proximaPergunta, simOuNao, type Icp, type Pergunta } from "./icp";
@@ -165,9 +165,9 @@ export function turnoAbertura(sessao: SDRSession, mensagem: string): SaidaTurno 
   return { acao: "abertura", mensagens: [...ABERTURAS[abertura]], sessao: s, icp: classificar(s) };
 }
 
-/** Valor em dinheiro que não seja o case permitido (Lumière: "R$ 1 milhão de faturamento"). Preço nunca sai. */
+/** Valor em dinheiro que não seja o case permitido (Lumière: "R$ 1 milhão de faturamento"). Só sai o preço inicial do roteiro. */
 export function citaPreco(t: string): boolean {
-  const semCase = t.replace(/R\$\s?1 milh[aã]o de faturamento/gi, "");
+  const semCase = t.replace(/R\$\s?1 milh[aã]o de faturamento/gi, "").replaceAll(PRECO_INICIAL, "");
   return /R\$\s?\d|\d[\d.,]*\s?(reais|mil reais)\b|\bpor m[eê]s\b.*\d|\bmensalidade\b.*\d/i.test(semCase);
 }
 
@@ -185,18 +185,21 @@ export function anunciaRota(t: string): boolean {
 /** Pedido de foto dos produtos: o dono tirou do roteiro em 27/12/2026. */
 const PEDE_FOTO = /\b(mand[ae]r?|envi[ae]r?|pass[ae]r?|mostr[ae]r?|tem|teria)\b[^.!?\n]*\b(fotos?|imagens?|imagem)\b/i;
 
+/** Encerrar a conversa ("sem pressa, é só me chamar") ou falar da classificação interna ("fica na faixa 1"). */
+const SOLTA_O_LEAD = /\bsem pressa\b|\b(e so|so|pode) (me )?(chamar|chama)\b|\bfico (a|no) (disposicao|aguardo)\b|\bfaixa \d/;
+
 /** Mensagens do modelo que podem sair: sem Nexo/600, sem pedir foto, sem pergunta de faturamento futuro, sem anunciar rota, no máximo 3. */
 export function limparMensagensDoModelo(msgs: Array<{ text: string }> | undefined): string[] {
   return (msgs ?? [])
     .map((m) => String(m?.text ?? "").replace(/\*\*/g, "").trim())
     .filter((t) => !/^[1-4]\s?\)/.test(t)) // pedaço solto da lista de faturamento, que só o código manda
-    .filter((t) => t && !PROIBIDO.test(t) && !FATURAMENTO_FUTURO.test(t) && !citaPreco(t) && !anunciaRota(t) && !PEDE_FOTO.test(t))
+    .filter((t) => t && !PROIBIDO.test(t) && !FATURAMENTO_FUTURO.test(t) && !citaPreco(t) && !anunciaRota(t) && !PEDE_FOTO.test(t) && !SOLTA_O_LEAD.test(sem(t)))
     .slice(0, 3);
 }
 
 const PERGUNTOU = /\?|^(quanto|como|qual|quais|quem|onde|quando|por ?que|voces|vc|você|e se|tem como|da pra|dá pra)\b/i;
 export function leadFezPergunta(mensagem: string): boolean {
-  return PERGUNTOU.test(mensagem.trim());
+  return PERGUNTOU.test(mensagem.trim()) || perguntouPreco(mensagem);
 }
 
 /**
@@ -211,6 +214,8 @@ export function turnoJulia(e: {
   slotsLivres: Slot[];
   agora?: Date;
   nomePerfil?: string | null;
+  /** O lead acabou de dizer a partir de quando pode (os horários livres já vêm depois dessa data). */
+  mudouData?: boolean;
 }): SaidaTurno {
   const agora = e.agora ?? new Date();
   const s: SDRSession = { ...e.sessao };
@@ -248,7 +253,12 @@ export function turnoJulia(e: {
   if (numero && numero !== "invalido" && !s.cnpj_numero) { s.cnpj_numero = numero; s.cnpj = "tem"; }
 
   // A pergunta de faturamento é do código: se o modelo a repete, some (senão tira o lugar da resposta ao lead).
-  const doModelo = limparMensagensDoModelo(e.llm?.messages).filter((t) => perguntaDoTexto(t) !== "faturamento");
+  let doModelo = limparMensagensDoModelo(e.llm?.messages).filter((t) => perguntaDoTexto(t) !== "faturamento");
+  // Preço: o texto é do código, na 1ª e na 2ª vez que o lead pergunta (depois, o modelo responde com o mesmo valor).
+  if (perguntouPreco(e.mensagem) && (s.preco_dito ?? 0) < TEXTOS_PRECO.length) {
+    doModelo = [TEXTOS_PRECO[s.preco_dito ?? 0]];
+    s.preco_dito = (s.preco_dito ?? 0) + 1;
+  }
 
   // 3) Faturamento ATUAL: só como resposta à pergunta (nunca meta/esperado).
   // (só quando a ÚLTIMA pergunta foi a de faturamento: "às 18h30" na escolha do horário não é faturamento)
@@ -281,8 +291,8 @@ export function turnoJulia(e: {
       s.horario_escolhido = undefined; // quer outro horário: oferece de novo (o CNPJ não é pedido outra vez)
     }
     const oferecidos = s.slots_oferecidos ?? [];
-    let escolhido = escolherSlot(e.mensagem, oferecidos, agora);
-    if (!escolhido && up.horario_escolhido && oferecidos.includes(up.horario_escolhido)) escolhido = up.horario_escolhido;
+    let escolhido = e.mudouData ? null : escolherSlot(e.mensagem, oferecidos, agora);
+    if (!e.mudouData && !escolhido && up.horario_escolhido && oferecidos.includes(up.horario_escolhido)) escolhido = up.horario_escolhido;
     if (escolhido && perguntaAnterior === "horario") return agendar(s, escolhido, icp, e.nomePerfil, agora);
     if (proximaPergunta(s) === "faturamento") {
       return { acao: "perguntar", mensagens: [...(respostaAPergunta.length ? respostaAPergunta : reacao), PERGUNTA_FATURAMENTO].slice(-3), sessao: { ...s, faturamento_perguntado: true, ultima_pergunta: "faturamento", status: "em_qualificacao" }, icp };
@@ -295,7 +305,7 @@ export function turnoJulia(e: {
     // O modelo às vezes também lista os horários: só o código oferece, para não sair a mesma oferta duas vezes.
     const semHorario = (t: string) => !/hor[aá]rio|\b\d{1,2}\s?h(\d{2})?\b|\b\d{1,2}:\d{2}\b/i.test(t);
     const jaEscolhera = perguntaAnterior === "cnpj_numero" || perguntaAnterior === "nome";
-    const quisTrocar = jaEscolhera || pediuTrocarHorario(e.mensagem);
+    const quisTrocar = jaEscolhera || e.mudouData || pediuTrocarHorario(e.mensagem);
     const presencial = /presencial|pessoalmente|ao vivo/.test(sem(e.mensagem));
     // Já ofereceu e o lead falou de outra coisa: responde e lembra os horários com outro texto; na 4ª vez, só responde.
     const vez = perguntaAnterior === "horario" && !quisTrocar ? s.horario_lembrado ?? 0 : 0;

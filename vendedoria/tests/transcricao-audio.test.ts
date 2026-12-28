@@ -95,7 +95,7 @@ test("conversa: áudio transcrito escolhe o horário; não lido pede por escrito
     // não deu para ouvir: pede por escrito, uma vez, e o roteiro fica onde estava
     audio = "falha";
     for (let i = 0; i < 2; i++) { const id = await chega(); await processSdrResponse(conv.id, await transcreverMensagem(id, "MID1", "audio/ogg", "t"), agente, id); }
-    assert.deepEqual(enviados, ["Não consegui ouvir seu áudio aqui 😕 Pode me mandar por escrito?"]);
+    assert.deepEqual(enviados, ["Não consegui ouvir seu áudio aqui. Pode me mandar por escrito?"]);
     assert.equal((await loadSdrSession(conv.id)).ultima_pergunta, "horario");
 
     // ouviu: "pode ser o primeiro" vale como resposta digitada

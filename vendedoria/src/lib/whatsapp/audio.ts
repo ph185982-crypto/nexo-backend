@@ -2,6 +2,7 @@
 // resposta à Meta. A IA espera a transcrição antes de responder.
 import { prisma } from "@/lib/prisma/client";
 import { transcribeAudio } from "@/lib/ai/transcription";
+import { transcritorAtivo } from "@/lib/ai/transcritor/cliente";
 import { AUDIO_FALHOU, AUDIO_PENDENTE, PREFIXO_AUDIO, audioNaoLido } from "./audio-regras";
 import { downloadMedia, getMediaUrl } from "./media";
 
@@ -42,10 +43,12 @@ export async function recuperarAudios(agora: Date = new Date(), orcamentoMs = 30
     orderBy: { sentAt: "desc" }, take: 20,
     select: { id: true, mediaUrl: true, conversation: { select: { provider: { select: { accessToken: true } } } } },
   });
+  // o transcritor próprio tem a vez dele, mesmo no áudio que a reserva (OpenAI sem crédito) já recusou
+  const tentativa = transcritorAtivo() ? "audio-proprio" : "audio-releitura";
   let n = 0;
   for (const m of msgs) {
     if (Date.now() > fim) break;
-    try { await prisma.alertaEnviadoMax.create({ data: { chave: `audio-releitura:${m.id}` } }); } catch { continue; } // já tentou
+    try { await prisma.alertaEnviadoMax.create({ data: { chave: `${tentativa}:${m.id}` } }); } catch { continue; } // já tentou
     const texto = await transcreverMensagem(m.id, m.mediaUrl!, undefined, m.conversation.provider?.accessToken ?? process.env.META_WHATSAPP_ACCESS_TOKEN);
     if (!audioNaoLido(texto)) n++;
   }

@@ -33,6 +33,8 @@ export interface SDRSession {
   /** Último emoji com que a IA reagiu e quantas mensagens do lead vieram depois (julia/reacao.ts). */
   ultima_reacao?: string;
   msgs_desde_reacao?: number;
+  /** Quantas vezes o lead já ouviu o preço inicial. */
+  preco_dito?: number;
   /** Fez uma pergunta em vez de dizer o faturamento: já respondemos e perguntamos de novo (uma vez). */
   faturamento_insistiu?: boolean;
   /** Resposta explícita sobre loja física: "sim" | "nao" | "" (não perguntado). */
