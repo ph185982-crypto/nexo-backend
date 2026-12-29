@@ -27,6 +27,15 @@ test("nenhum fetch(\"/api…\") fora do helper apiUrl", () => {
   assert.match(fs.readFileSync(path.join(SRC, "lib", "graphql", "client.ts"), "utf8"), /uri: \(\) => apiUrl\("\/api\/graphql"\)/, "Apollo também passa pelo helper");
 });
 
+test("foto, vídeo e áudio do cliente também passam pelo apiUrl (dentro da Central o player não tocava, 29/12)", () => {
+  const achados: string[] = [];
+  for (const arq of arquivos(SRC).filter((a) => a.endsWith(".tsx"))) {
+    const fonte = fs.readFileSync(arq, "utf8");
+    for (const m of fonte.matchAll(/(?:\b(?:src|href|poster)=(?:\{\s*)?|\breturn |window\.open\(\s*)["'`]\/api\//g)) if (!fonte.slice(m.index, fonte.indexOf("\n", m.index)).includes("apiUrl(")) achados.push(`${path.relative(process.cwd(), arq)}:${fonte.slice(0, m.index).split("\n").length}`);
+  }
+  assert.deepEqual(achados, []);
+});
+
 test("apiUrl: /api no domínio do Vendedor IA, /comercial/api nas páginas do Comercial", () => {
   assert.equal(apiUrl("/api/graphql", "/crm/conversations"), "/api/graphql");
   assert.equal(apiUrl("/api/comercial/quadro?funilId=1", "/comercial/oportunidades"), "/comercial/api/comercial/quadro?funilId=1");

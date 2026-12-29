@@ -39,6 +39,8 @@ export interface SDRSession {
   faturamento_insistiu?: boolean;
   /** Resposta explícita sobre loja física: "sim" | "nao" | "" (não perguntado). */
   loja_fisica?: "sim" | "nao" | "";
+  /** Vende com estoque? "nao" = quer vender sem (afiliado, dropshipping): fora do perfil, sem consultoria (julia/estoque.ts). */
+  estoque_proprio?: "sim" | "nao" | "duvida";
   /** Início da ligação combinada com o lead (ISO, horário de Brasília convertido). */
   horario_reuniao?: string;
   /** ID do CalendarEvent criado quando a ligação foi marcada. */
@@ -62,7 +64,7 @@ export interface SDRSession {
   adiou?: number;
   /** Quantas vezes seguidas a pergunta atual do roteiro já foi feita (cada vez com outro texto). */
   pergunta_repetida?: number;
-  ultima_pergunta?: "loja" | "cnpj" | "faturamento" | "horario" | "nome" | "cnpj_numero";
+  ultima_pergunta?: "loja" | "estoque" | "cnpj" | "faturamento" | "horario" | "nome" | "cnpj_numero";
   /** Horários oferecidos (ISO), na ordem em que apareceram para o lead. */
   slots_oferecidos?: string[];
   /** Quantas vezes já lembrou os horários porque o lead falou de outra coisa (cada vez com outro texto; depois para de insistir). */

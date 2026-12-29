@@ -1,13 +1,14 @@
 // Perfil do lead no roteiro da Júlia — no código, não no prompt (o modelo só ajuda a ler as respostas).
 //
-// Desde 26/12/2026 (regra do dono) o perfil NÃO encerra ninguém: todos respondem as mesmas perguntas e recebem os
-// horários da consultoria. Ele continua gravado no Lead (icpStatus) para comparar depois quem comprou.
+// Desde 26/12/2026 (regra do dono) o perfil não encerra ninguém: todos respondem as mesmas perguntas e recebem os
+// horários da consultoria. Exceção (dono, 29/12/2026): quem quer vender SEM estoque (./estoque.ts) não marca reunião. Ele continua gravado no Lead (icpStatus) para comparar depois quem comprou.
 //
 //  • QUALIFICADO = tem loja física OU fábrica/atacado com estoque próprio E tem CNPJ ativo. Faturamento não elimina.
 //  • MORNO       = tem loja/estoque, sem CNPJ.
 //  • FORA        = não tem loja nem estoque próprio (começando, afiliado, revenda sem estoque, ideia).
 //  • PENDENTE    = ainda não respondeu o necessário.
 // Faturamento é o ATUAL, por faixa; grava o ponto médio no Lead e a resposta original na sessão.
+import { faltaEstoque, vendeSemEstoque } from "./estoque";
 import { parseFaturamentoMensal } from "../qualificacao";
 import { sem } from "./roteiro";
 import type { SDRSession } from "../types";
@@ -75,6 +76,7 @@ export function cnpjAtivo(s: Pick<SDRSession, "cnpj">): boolean | null {
 }
 
 export function classificar(s: SDRSession): Icp {
+  if (vendeSemEstoque(s)) return "FORA";
   const loja = lojaOuEstoque(s);
   if (loja === false) return "FORA";
   const cnpj = cnpjAtivo(s);
@@ -83,11 +85,12 @@ export function classificar(s: SDRSession): Icp {
   return "PENDENTE";
 }
 
-export type Pergunta = "loja" | "cnpj" | "faturamento";
+export type Pergunta = "loja" | "estoque" | "cnpj" | "faturamento";
 
 /** Próxima pergunta do roteiro (só as que faltam, uma por vez), igual para todos. null = hora de oferecer horário. */
 export function proximaPergunta(s: SDRSession): Pergunta | null {
   if (lojaOuEstoque(s) === null) return "loja";
+  if (faltaEstoque(s)) return "estoque";
   if (cnpjAtivo(s) === null) return "cnpj";
   if (s.faixa_faturamento === undefined && !s.faturamento_perguntado) return "faturamento";
   return null;

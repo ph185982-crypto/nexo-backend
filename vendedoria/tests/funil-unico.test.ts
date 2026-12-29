@@ -409,6 +409,23 @@ test("turnos da IA: abertura → 1ª tentativa; resposta → Qualificação; sem
     assert.match(aviso!.body, /👤 \*Joana\*/);
     assert.match(aviso!.body, /Loja\/estoque: loja física[\s\S]*\*CNPJ:\* não tem/);
 
+    // Quer vender sem estoque (dono, 29/12): explica, vai para Perdido "Fora do perfil", sem horário nem reunião.
+    const afil = await conversa();
+    await afil.diz("Oi, vi o anúncio e quero saber mais");
+    assert.equal((await afil.diz("Não tenho loja física nem estoque")).kanbanColumn.name, "Em qualificação");
+    const la = await afil.diz("Sou apenas afiliada da Shopee");
+    assert.equal(la.kanbanColumn.name, "Perdido");
+    assert.equal(la.motivoEncerramento?.nome, "Fora do perfil (ICP)");
+    const convAfil = (await o.prisma.whatsappConversation.findFirst({ where: { leadId: afil.l.id }, select: { id: true } }))!;
+    const daIA = () => o.prisma.whatsappMessage.findMany({ where: { role: "ASSISTANT", conversationId: convAfil.id }, orderBy: { sentAt: "asc" } });
+    const ditas = await daIA();
+    assert.match(ditas.at(-1)!.content, /Se mais pra frente você montar um estoque/);
+    assert.equal(await o.prisma.calendarEvent.count({ where: { leadId: afil.l.id } }), 0);
+    assert.equal(await o.prisma.conversationFollowUp.count({ where: { conversationId: convAfil.id, status: "ACTIVE" } }), 0, "sem follow-up");
+    await afil.diz("Entendi, vou pensar");
+    assert.equal((await daIA()).length, ditas.length, "não insiste nem repete");
+    assert.equal((await afil.diz("Vou comprar os produtos pra revender")).kanbanColumn.name, "Em qualificação", "com estoque, volta ao roteiro");
+
     const fora = await conversa();
     await fora.diz("Oi, vi o anúncio e quero saber mais");
     const lf = await fora.diz("Não tenho loja nem estoque, estou começando agora do zero");

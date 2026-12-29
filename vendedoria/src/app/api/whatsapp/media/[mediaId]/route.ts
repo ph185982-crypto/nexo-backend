@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma/client";
 import { getMediaUrl } from "@/lib/whatsapp/media";
+import { ehOgg, oggParaWav } from "@/lib/whatsapp/ouvir";
 
 /**
  * GET /api/whatsapp/media/[mediaId]
@@ -12,11 +13,13 @@ import { getMediaUrl } from "@/lib/whatsapp/media";
  * call this proxy from the CRM frontend — it fetches a fresh temp URL
  * from Meta and pipes the bytes back to the browser.
  *
+ * `?formato=wav`: áudio de voz convertido, para o iPhone/Safari que não abre ogg/opus.
+ *
  * The browser receives a 1-hour private cache header so repeated opens
  * of the same conversation don't hammer Meta's API.
  */
 export async function GET(
-  _req: NextRequest,
+  req: NextRequest,
   { params }: { params: Promise<{ mediaId: string }> }
 ) {
   const { mediaId } = await params;
@@ -73,6 +76,16 @@ export async function GET(
       upstream.headers.get("content-type") ?? "application/octet-stream";
     const contentLength = upstream.headers.get("content-length");
 
+    if (req.nextUrl.searchParams.get("formato") === "wav") {
+      const original = new Uint8Array(await upstream.arrayBuffer());
+      const corpo = ehOgg(original) ? await oggParaWav(original) : original;
+      // em stream: resposta inteira de uma vez tem teto de 4,5 MB na Vercel (áudio de mais de 2 min)
+      const stream = new ReadableStream<Uint8Array>({
+        start(c) { for (let i = 0; i < corpo.length; i += 65_536) c.enqueue(corpo.subarray(i, i + 65_536)); c.close(); },
+      });
+      return new NextResponse(stream, { headers: { "Content-Type": corpo === original ? contentType : "audio/wav", "Cache-Control": "private, max-age=3600" } });
+    }
+
     const headers: Record<string, string> = {
       "Content-Type": contentType,
       // Cache privately in browser for 1 hour to avoid repeated Meta API calls
@@ -86,6 +99,8 @@ export async function GET(
     return new NextResponse(upstream.body, { headers });
   } catch (err) {
     console.error(`[MediaProxy] Erro para media_id=${mediaId}:`, err);
+    // a Meta guarda a mídia por 30 dias; depois responde que o objeto não existe
+    if (/does not exist|"code":\s*100\b/.test(String(err))) return NextResponse.json({ error: "Media expired" }, { status: 410 });
     return NextResponse.json({ error: "Internal error" }, { status: 500 });
   }
 }
