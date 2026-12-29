@@ -26,6 +26,7 @@ function resumoSessao(s: SDRSession): string {
     s.segmento && `vende: ${s.segmento}`,
     s.marketplace_atual?.length ? `marketplaces hoje: ${s.marketplace_atual.join(", ")}` : null,
     s.loja_fisica === "sim" ? `loja/estoque próprio: SIM${s.tipo_estoque ? ` (${s.tipo_estoque})` : ""}` : s.loja_fisica === "nao" ? "loja/estoque próprio: NÃO" : null,
+    s.estoque_proprio === "sim" ? "estoque próprio: tem ou pretende ter" : s.estoque_proprio === "nao" ? "quer vender SEM estoque: não é o nosso perfil, não ofereça consultoria" : null,
     s.cnpj && `CNPJ: ${s.cnpj}`,
     s.faixa_faturamento !== undefined ? `faturamento atual: ${ROTULO_FAIXA[s.faixa_faturamento]}` : null,
   ].filter(Boolean);
@@ -49,7 +50,7 @@ ${resumoSessao(session)}
 Perfil: ${icp} (só registro interno: não muda o atendimento e nunca é dito ao lead)${proxima ? ` — a próxima pergunta do roteiro é: "${PERGUNTA_TEXTO[proxima]}"` : ""}
 ${slots.length ? `Horários livres para a consultoria gratuita (use exatamente estes rótulos): ${slots.map((x) => `"${x.label}" [${x.iso}]`).join(" ou ")}` : ""}${session.ultima_pergunta === "cnpj_numero" ? "\nO lead JÁ escolheu o horário e o sistema pediu o CNPJ para agendar. Não ofereça horários nem peça nada: só responda a dúvida dele, se houver." : session.ultima_pergunta === "nome" ? "\nO lead JÁ escolheu o horário e o sistema perguntou o nome dele para agendar. Não ofereça horários nem pergunte nada: leia o nome em updateSession e responda a dúvida dele, se houver." : ""}
 
-O sistema já manda sozinho: a abertura, a pergunta de faturamento, os horários da consultoria, e a confirmação com o link. Todos os leads seguem até os horários, com ou sem CNPJ, loja ou estoque: nunca encerre nem recuse. A SUA parte neste turno:
+O sistema já manda sozinho: a abertura, a pergunta de faturamento, os horários da consultoria, e a confirmação com o link. Todos seguem até os horários, com ou sem CNPJ ou loja: nunca encerre nem recuse. A única exceção é quem quer vender sem estoque, e quem trata disso é o sistema. A SUA parte neste turno:
 1. Reagir ao que o lead disse em UMA frase curta (sem pergunta), ou responder a pergunta dele (PERGUNTAS FREQUENTES).
 2. Se ainda falta algo, fazer só a próxima pergunta do roteiro (acima). Uma por vez.
 3. Ler a resposta do lead e preencher updateSession.
@@ -68,6 +69,7 @@ Retorne APENAS um JSON válido, sem markdown:
     "segmento": "o que vende (ex.: 'moda feminina')",
     "marketplace_atual": ["marketplaces onde já vende, se disse"],
     "loja_fisica": "'sim' se tem loja física OU fábrica/atacado com estoque próprio; 'nao' se não tem nenhum (começando, afiliado, revende sem estoque, só ideia). Só quando o lead responder.",
+    "estoque_proprio": "só na resposta à pergunta do estoque: 'sim' se tem, pretende ter ou compra os produtos; 'nao' se quer vender sem estoque (afiliado, dropshipping, estoque de terceiros). Na dúvida, omita.",
     "tipo_estoque": "'loja física', 'fábrica', 'atacado' ou 'estoque próprio', se disse",
     "cnpj": "'tem' ou 'nao tem', só quando o lead responder",
     "faixa_faturamento": "1, 2, 3 ou 4 conforme a resposta à pergunta de faturamento ATUAL (0 se não quis dizer). Nunca meta, previsão ou esperado.",

@@ -63,7 +63,7 @@ export function resumoDoLead(lead: LeadDoAviso, s: SDRSession, inicio: Date | nu
   const perfil = lead.profileName?.trim();
   const q = inicio ? quando(inicio) : null;
   const loja = lojaOuEstoque(s), cnpj = cnpjAtivo(s);
-  const fora = [loja === false ? "sem loja/estoque" : null, cnpj === false ? "sem CNPJ" : null].filter(Boolean).join(" e ");
+  const fora = [loja === false && s.estoque_proprio !== "sim" ? "sem loja/estoque" : null, cnpj === false ? "sem CNPJ" : null].filter(Boolean).join(" e ");
   const frase = (s.frase_chave || s.problema_principal || "").trim();
   return [
     o.titulo ?? (q ? `${fora ? "📅" : "🔥"} *CONSULTORIA MARCADA*` : "🔥 *LEAD PRONTO: COMBINE O HORÁRIO*"),
@@ -79,7 +79,7 @@ export function resumoDoLead(lead: LeadDoAviso, s: SDRSession, inicio: Date | nu
     "",
     `💰 *Faturamento: ${faturamentoInformado(s.faixa_faturamento) ?? "não informado"}*`,
     `Vende: ${s.segmento?.trim() || "não informado"}`,
-    `Loja/estoque: ${loja === null ? "não informado" : loja ? s.tipo_estoque || "sim" : "não"}`,
+    `Loja/estoque: ${loja === null ? "não informado" : loja ? s.tipo_estoque || "sim" : s.estoque_proprio === "sim" ? "sem loja, mas tem ou vai ter estoque próprio" : "não"}`,
     `Marketplaces hoje: ${s.marketplace_atual?.length ? s.marketplace_atual.join(", ") : "nenhum informado"}`,
     ...(frase ? [`"${frase}"`] : []),
     ...(lead.adHeadline?.trim() || lead.adSourceId ? [`Anúncio: ${lead.adHeadline?.trim() || lead.adSourceId}`] : []),
@@ -95,7 +95,7 @@ function passagem(lead: LeadDoAviso, s: SDRSession): string {
   const quem = nome && negocio ? `${nome}, da ${negocio}` : nome ?? negocio ?? "este lead";
   const fatos = [
     s.segmento?.trim() ? `vende ${s.segmento.trim()}` : null,
-    loja === null ? null : loja ? `tem ${s.tipo_estoque || "loja ou estoque próprio"}` : "ainda não tem loja nem estoque",
+    loja === null ? null : loja ? `tem ${s.tipo_estoque || "loja ou estoque próprio"}` : s.estoque_proprio === "sim" ? "não tem loja, mas tem ou vai ter estoque próprio" : "ainda não tem loja nem estoque",
     fat ? `fatura ${fat}` : null,
     s.marketplace_atual?.length ? `já vende em ${s.marketplace_atual.join(", ")}` : null,
   ].filter(Boolean) as string[];
@@ -152,6 +152,17 @@ export function avisoConfirmacao(lead: LeadDoAviso, s: SDRSession, tipo: "confir
     tipo === "confirmou" ? `✅ *${quemE(lead, s)} CONFIRMOU A CONSULTORIA*` : `🔁 *${quemE(lead, s)} QUER TROCAR O HORÁRIO*`,
     ...quemEQuando(lead, s),
     ...(tipo === "ofereci" ? ["Já ofereci outros horários. Aviso quando a pessoa escolher."] : tipo === "sem_horario" ? ["⚠️ Não achei horário livre na agenda. Perguntei o melhor dia: combine você na conversa."] : []),
+    ...(lead.conversationId ? [`💬 ${linkDaConversa(lead.conversationId)}`] : []),
+  ].join("\n");
+}
+
+/** Só depois de marcar o lead disse que quer vender sem estoque: não é o perfil; quem decide se cancela é o Pedro. */
+export function avisoSemEstoque(lead: LeadDoAviso, s: SDRSession, frase: string): string {
+  return [
+    `⚠️ *${quemE(lead, s)} QUER VENDER SEM ESTOQUE*`,
+    ...quemEQuando(lead, s),
+    `"${frase.trim().slice(0, 160)}"`,
+    "Fora do perfil. A consultoria continua marcada: se não quiser fazer, exclua na Agenda e avise a pessoa.",
     ...(lead.conversationId ? [`💬 ${linkDaConversa(lead.conversationId)}`] : []),
   ].join("\n");
 }

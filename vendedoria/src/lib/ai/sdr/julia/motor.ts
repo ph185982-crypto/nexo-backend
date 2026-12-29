@@ -5,20 +5,21 @@ import { rotuloSlot, type Slot } from "@/lib/agenda/slots";
 import type { SDRSession, SDRLLMResponse } from "../types";
 import { pareceNomeDePessoa } from "../handoff-gate";
 import {
-  ABERTURAS, PERGUNTA_CNPJ, PERGUNTA_FATURAMENTO, PERGUNTA_LOJA, PROIBIDO, REFORMULADAS, TEXTOS_ADIAR, FATURAMENTO_FUTURO, TEXTO_FATURAMENTO_DE_NOVO, TEXTO_TROCA_SEM_HORARIO, textoPresencaConfirmada,
+  ABERTURAS, PERGUNTA_CNPJ, PERGUNTA_ESTOQUE, TEXTOS_SEM_ESTOQUE, textoPrecoSemEstoque, PERGUNTA_FATURAMENTO, PERGUNTA_LOJA, PROIBIDO, REFORMULADAS, TEXTOS_ADIAR, FATURAMENTO_FUTURO, TEXTO_FATURAMENTO_DE_NOVO, TEXTO_TROCA_SEM_HORARIO, textoPresencaConfirmada,
   TEXTO_FOLLOWUP_2, TEXTO_PRESENCIAL, textoPresencialComHorarios, TEXTO_RECEBI_FOTO, TEXTO_RESPOSTA_AUTOMATICA,
   TEXTO_CNPJ_DEPOIS, TEXTO_CNPJ_INVALIDO, TEXTO_CNPJ_LEMBRETE, TEXTO_CNPJ_PORQUE, TEXTO_NOME_LEMBRETE, TEXTO_NOME_PORQUE, textoNomeRecebido, textoPedirCnpj, textoPedirNome,
   PRECO_INICIAL, perguntouPorcentagem, perguntouPreco, TEXTO_SEM_PORCENTAGEM, TEXTOS_PRECO, sem, textoFollowup1, textoFollowup1Pergunta, textoFollowup1Qualificado, textosConfirmacao, textosNovosHorarios, textosRetomarHorarios, textosQualificado,
   tipoDeAbertura, type Abertura,
 } from "./roteiro";
 import { classificar, cnpjAtivo, lerFaixa, lojaOuEstoque, proximaPergunta, simOuNao, type Icp, type Pergunta } from "./icp";
+import { faltaEstoque, lerEstoque, vendeSemEstoque } from "./estoque";
 import { lerNumeroCnpj } from "./cnpj-lead";
 import { querAdiar } from "./preferencia";
 import { lerNome, lerProduto, ehMidia, ehRespostaAutomatica, escolherSlot, extrairEmail, lerConfirmacao, pediuTrocarHorario } from "./sinais";
 
 export type AcaoTurno =
   | "abertura" | "perguntar" | "oferecer_horarios" | "pedir_nome" | "pedir_cnpj" | "marcar_ligacao"
-  | "aguardar" | "silencio" | "auto_resposta_pausa" | "auto_resposta_parar";
+  | "sem_estoque" | "aguardar" | "silencio" | "auto_resposta_pausa" | "auto_resposta_parar";
 
 export interface SaidaTurno {
   acao: AcaoTurno;
@@ -29,7 +30,7 @@ export interface SaidaTurno {
   slotEscolhido?: string;
 }
 
-export const PERGUNTA_TEXTO: Record<Pergunta, string> = { loja: PERGUNTA_LOJA, cnpj: PERGUNTA_CNPJ, faturamento: PERGUNTA_FATURAMENTO };
+export const PERGUNTA_TEXTO: Record<Pergunta, string> = { loja: PERGUNTA_LOJA, estoque: PERGUNTA_ESTOQUE, cnpj: PERGUNTA_CNPJ, faturamento: PERGUNTA_FATURAMENTO };
 
 /** Nome da pessoa: o que ela disse; senão o do perfil, quando é nome de pessoa. */
 export function nomeDaPessoa(s: Pick<SDRSession, "nome" | "perfil_nao_e_nome">, perfil?: string | null): string | null {
@@ -49,13 +50,14 @@ export function perguntaDoTexto(t: string): Pergunta | "horario" | null {
   if (!x.includes("?") && !/1\) ate 20 mil/.test(x)) return null;
   if (/cnpj/.test(x)) return "cnpj";
   if (/fatura/.test(x)) return "faturamento";
+  if (/pretende ter (o |os )?(estoque|produto)|ideia e comprar os produtos/.test(x)) return "estoque";
   if (/loja fisica|estoque proprio|fabrica|atacado|algum dos dois|loja ou estoque|em estoque|tem (uma )?loja/.test(x)) return "loja";
   if (/te ligar|horario|qual fica melhor|fica bom pra voce/.test(x)) return "horario";
   return null;
 }
 
 const LOJA_SIM = /(tenho|temos|tem|possuo|minha|nossa)\s+((uma|um|a|o|so|apenas|somente|pouco|ja)\s+)*(loja(?! (online|virtual|n[ao] (insta|shopee|mercado|internet|tik)))|fabrica|confeccao|atacado|distribuidora|estoque|ponto)|loja fisica|loja de rua|fabrica propria|estoque proprio|sou (fabricante|atacadista)|produzo|fabrico|confecciono/;
-const LOJA_NAO = /(nao tenho|nao temos|nao tem|sem) (loja|estoque|fabrica)|(so|somente|apenas) (vendo |vendemos )?(online|pela internet|no instagram|no insta)|vendo so online|afiliad|dropship|revendo sem estoque|ainda e (uma )?ideia|so a ideia|ainda nao (tenho|comecei)|nenhum dos dois|nao tenho nenhum/;
+const LOJA_NAO = /(nao tenho|nao temos|nao tem|sem) (loja|estoque|fabrica)|(so|somente|apenas) (vendo |vendemos )?(online|pela internet|no instagram|no insta)|vendo so online|ainda e (uma )?ideia|so a ideia|ainda nao (tenho|comecei)|nenhum dos dois|nao tenho nenhum/;
 
 /** Resposta de uma palavra à pergunta da loja: "Loja", "Física", "Fabricante". */
 const LOJA_CURTA = /^((e |so |somente |uma |a )*)(loja( propria| de \w+)?|fisica|fabric\w+|confeccao|atacad\w+|distribuidora|estoque)[\s.!]*$/;
@@ -64,6 +66,10 @@ const COMECANDO = /comecando|(vou|quero|pretendo) comecar|do zero|nunca vendi/;
 /** Lê loja/estoque da mensagem: explícito sempre; "sim"/"não" curto só se a pergunta foi essa. */
 export function lerLojaEstoque(mensagem: string, perguntaAnterior?: string | null): { valor: boolean; tipo?: string } | null {
   const t = sem(mensagem).replace(/\bon[- ]line\b/g, "online");
+  const estoque = lerEstoque(mensagem);
+  if (estoque === "nao") return { valor: false };
+  // "tenho estoque, porém não tenho loja": tem um dos dois
+  if (/(?<!\bnao )(?<!\bnem )\b(tenho|temos|possuo) ((um|o|algum|pouco|meu|ja|bastante|so) )*estoque\b/.test(t)) return { valor: true, tipo: "estoque próprio" };
   if (LOJA_NAO.test(t)) return { valor: false };
   if (LOJA_SIM.test(t)) {
     const tipo = /fabrica|fabrico|produzo|confecc/.test(t) ? "fábrica" : /atacad|distribuidora/.test(t) ? "atacado" : /estoque/.test(t) ? "estoque próprio" : "loja física";
@@ -169,6 +175,7 @@ export function turnoAbertura(sessao: SDRSession, mensagem: string): SaidaTurno 
   const s: SDRSession = { ...sessao, abertura, etapa: "descoberta", status: "em_qualificacao" };
   if (abertura === "tenho_fabrica") { s.loja_fisica = "sim"; s.tem_loja_fisica = true; s.tipo_estoque ||= "confecção ou atacado"; }
   if (abertura === "tenho_loja") { s.loja_fisica = "sim"; s.tem_loja_fisica = true; s.tipo_estoque ||= "loja física"; }
+  if (lerEstoque(mensagem) === "nao" || lerEstoque(mensagem) === "duvida") s.estoque_proprio = "duvida"; // a abertura sai igual; a pergunta do estoque vem depois
   s.ultima_pergunta = abertura === "comecando" || abertura === "outra" ? "loja" : undefined;
   return { acao: "abertura", mensagens: [...ABERTURAS[abertura]], sessao: s, icp: classificar(s) };
 }
@@ -216,6 +223,16 @@ const semPergunta = (t: string) => (t.includes("?") ? (t.match(/[^.!?\n]+[.!?]*(
 const PERGUNTOU = /\?|^(quanto|como|qual|quais|quem|onde|quando|por ?que|voces|vc|você|e se|tem como|da pra|dá pra)\b/i;
 export function leadFezPergunta(mensagem: string): boolean {
   return PERGUNTOU.test(mensagem.trim()) || perguntouPreco(mensagem);
+}
+
+/** Quer vender sem estoque: explica uma vez, sem oferecer horário. Se voltar a escrever, só responde o que ela perguntar. */
+function turnoSemEstoque(s: SDRSession, mensagem: string, llm: SDRLLMResponse | null, jaEraFora: boolean): SaidaTurno {
+  const sessao: SDRSession = { ...s, status: "fora", etapa: "fora_sem_estoque", icp: "FORA", ultima_pergunta: undefined, horario_escolhido: undefined, slots_oferecidos: [] };
+  const mensagens = !jaEraFora ? [...TEXTOS_SEM_ESTOQUE]
+    : !leadFezPergunta(mensagem) ? []
+    : perguntouPreco(mensagem) ? [textoPrecoSemEstoque()]
+    : limparMensagensDoModelo(llm?.messages).filter((t) => !/consultoria|hor[aá]rio/i.test(t)).map(semPergunta).filter(Boolean).slice(0, 2);
+  return { acao: "sem_estoque", mensagens, sessao, icp: "FORA" };
 }
 
 /**
@@ -266,7 +283,15 @@ export function turnoJulia(e: {
   if (soNao) { /* fica como estava */ }
   else if (loja) { s.loja_fisica = loja.valor ? "sim" : "nao"; s.tem_loja_fisica = loja.valor; if (loja.tipo && !s.tipo_estoque) s.tipo_estoque = loja.tipo; }
   else if (lojaOuEstoque(s) === null && (up.loja_fisica === "sim" || up.loja_fisica === "nao")) { s.loja_fisica = up.loja_fisica; s.tem_loja_fisica = up.loja_fisica === "sim"; }
-  const cnpj = lerCnpj(e.mensagem, perguntaAnterior);
+  // Estoque: quem quer vender sem ele não recebe horário (dono, 29/12). Quem já disse ter loja ou estoque ouve a pergunta antes.
+  const jaEraFora = vendeSemEstoque(s);
+  const estoque = lerEstoque(e.mensagem, perguntaAnterior, s.pergunta_repetida ?? 0)
+    ?? (perguntaAnterior === "estoque" && (up.estoque_proprio === "sim" || up.estoque_proprio === "nao") ? up.estoque_proprio : null);
+  const tinhaLoja = e.sessao.loja_fisica === "sim" && perguntaAnterior !== "estoque";
+  if (estoque === "nao" && tinhaLoja) { s.estoque_proprio = "duvida"; s.loja_fisica = "sim"; s.tem_loja_fisica = true; }
+  else if (estoque === "duvida") { if (!jaEraFora) s.estoque_proprio = "duvida"; }
+  else if (estoque) s.estoque_proprio = estoque;
+  const cnpj = lerCnpj(e.mensagem, perguntaAnterior === "estoque" ? null : perguntaAnterior);
   if (cnpj !== null) s.cnpj = cnpj ? "tem" : "nao tem";
   else if (cnpjAtivo(s) === null && typeof up.cnpj === "string" && up.cnpj.trim()) {
     s.cnpj = up.cnpj.trim();
@@ -275,6 +300,8 @@ export function turnoJulia(e: {
 
   const numero = lerNumeroCnpj(e.mensagem);
   if (numero && numero !== "invalido" && !s.cnpj_numero) { s.cnpj_numero = numero; s.cnpj = "tem"; }
+
+  if (vendeSemEstoque(s)) return turnoSemEstoque(s, e.mensagem, e.llm, jaEraFora);
 
   // A pergunta de faturamento é do código: se o modelo a repete, some (senão tira o lugar da resposta ao lead).
   let doModelo = limparMensagensDoModelo(e.llm?.messages).filter((t) => perguntaDoTexto(t) !== "faturamento");
@@ -308,7 +335,7 @@ export function turnoJulia(e: {
 
   // Loja e CNPJ respondidos (sim ou não): o roteiro é o mesmo para todos — faturamento e depois os horários. O perfil
   // não encerra a conversa (regra do dono, 26/12); só quem bate o ICP ganha a marca de qualificado.
-  if (lojaOuEstoque(s) !== null && cnpjAtivo(s) !== null) {
+  if (lojaOuEstoque(s) !== null && cnpjAtivo(s) !== null && !faltaEstoque(s)) {
     const naAgenda = perguntaAnterior === "horario" || perguntaAnterior === "cnpj_numero" || perguntaAnterior === "nome";
     // Prefere marcar depois: nunca confirma por cima nem insiste no horário (28/12). Disse a data? Oferece depois dela.
     const adia = naAgenda && querAdiar(e.mensagem, agora, perguntaAnterior === "horario") && !escolherSlot(e.mensagem, s.slots_oferecidos ?? [], agora);
@@ -360,7 +387,7 @@ export function turnoJulia(e: {
   const vezes = perguntaAnterior === proxima ? s.pergunta_repetida ?? 0 : 0;
   const respondida = (t: string) => {
     const q = perguntaDoTexto(t);
-    return (q === "loja" && lojaOuEstoque(s) !== null) || (q === "cnpj" && cnpjAtivo(s) !== null) || (q === "faturamento" && s.faturamento_perguntado);
+    return (q === "loja" && lojaOuEstoque(s) !== null) || (q === "estoque" && !faltaEstoque(s)) || (q === "cnpj" && cnpjAtivo(s) !== null) || (q === "faturamento" && s.faturamento_perguntado);
   };
   // uma pergunta por vez: a de outro assunto sai, o resto da frase fica. "Tem loja ou vende só online?" também sai: o
   // "não" da resposta ficaria sem sentido, e a do roteiro é de sim ou não
@@ -386,7 +413,7 @@ export function turnoRespostaAutomatica(sessao: SDRSession, mensagem: string, an
   return { acao: "auto_resposta_pausa", mensagens: [], sessao: { ...sessao, auto_resposta: { detectada_em: agora.toISOString() } }, icp };
 }
 
-export type AcaoPosPassagem = "silencio" | "recebi_foto" | "oferecer_novos_horarios" | "remarcar" | "convite_email" | "cnpj_depois" | "nome_depois" | "confirmou" | "trocar_sem_horario";
+export type AcaoPosPassagem = "silencio" | "recebi_foto" | "oferecer_novos_horarios" | "remarcar" | "convite_email" | "cnpj_depois" | "nome_depois" | "confirmou" | "trocar_sem_horario" | "avisar_sem_estoque";
 
 /**
  * Depois da passagem a conversa é do Pedro e a IA fica em silêncio, com exceções: foto (uma vez), e-mail (convite), CNPJ,
@@ -421,6 +448,8 @@ export function turnoPosPassagem(e: { sessao: SDRSession; mensagem: string; slot
     if (nome) return { acao: "nome_depois", mensagens: [textoNomeRecebido(nome.split(" ")[0])], sessao: { ...s, nome, ultima_pergunta: undefined } };
   }
   if (ehMidia(e.mensagem) && !s.foto_respondida) return { acao: "recebi_foto", mensagens: [TEXTO_RECEBI_FOTO], sessao: { ...s, foto_respondida: true } };
+  // Só depois de marcar contou que quer vender sem estoque: o Pedro decide se mantém a consultoria.
+  if (!vendeSemEstoque(s) && lerEstoque(e.mensagem) === "nao") return { acao: "avisar_sem_estoque", mensagens: [], sessao: { ...s, estoque_proprio: "nao" } };
   return { acao: "silencio", mensagens: [], sessao: s };
 }
 

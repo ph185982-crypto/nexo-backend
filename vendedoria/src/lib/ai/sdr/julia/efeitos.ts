@@ -14,7 +14,7 @@ import type { SDRSession } from "../types";
 import { acquireAiLock, releaseAiLock } from "@/lib/ai/conversation-lock";
 import { loadSdrSession, saveSdrSession } from "../session";
 import { dadosParaEventoCrm, sincronizarQualificacaoNoLead } from "../sincronizar-crm";
-import { avisoCnpjDepois, avisoConfirmacao, avisoNomeDepois, avisoDaConsultoria, avisoRemarcada, descricaoDaAgenda, nomeDoNegocio } from "./aviso";
+import { avisoCnpjDepois, avisoConfirmacao, avisoNomeDepois, avisoDaConsultoria, avisoRemarcada, avisoSemEstoque, descricaoDaAgenda, nomeDoNegocio } from "./aviso";
 import { buscarReceita, negocioDaReceita } from "./cnpj-lead";
 import { ehPrioridade } from "./icp";
 import { nomeDaPessoa, primeiroNome, turnoPosPassagem } from "./motor";
@@ -215,6 +215,11 @@ export async function tratarPosPassagem(a: {
   if (emoji) {
     out.sessao = comReacao(out.sessao, emoji);
     await reagir(p, lead.phoneNumber, a.citar, emoji, a.sandbox);
+  }
+  if (out.acao === "avisar_sem_estoque") {
+    await saveSdrSession(conversationId, out.sessao).catch(() => {});
+    if (!a.sandbox) await notificar(avisoSemEstoque(leadAviso, a.sessao, a.mensagem), p, lead.id, conversationId);
+    return;
   }
   if (out.acao === "convite_email") {
     const email = out.email!;

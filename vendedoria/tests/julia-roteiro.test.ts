@@ -101,11 +101,12 @@ test("3. Começando agora, sem loja, sem CNPJ → mesmas perguntas, horários e 
   const r = simular("Cenário 3 — começando", [
     { lead: "Estou começando agora" },
     { lead: "Não tenho nenhum dos dois ainda", llm: llm(["Tranquilo!"]) },
+    { lead: "Pretendo sim" }, // estoque: tem ou pretende ter
     { lead: "Ainda não" },
     { lead: "1" },
     { lead: "Pode ser às 18h30" },
   ]);
-  assert.deepEqual(r.acoes, ["abertura", "perguntar", "perguntar", "oferecer_horarios", "marcar_ligacao"]);
+  assert.deepEqual(r.acoes, ["abertura", "perguntar", "perguntar", "perguntar", "oferecer_horarios", "marcar_ligacao"]);
   assert.doesNotMatch(r.todasDaJulia.join("\n"), RECUSA);
   assert.match(r.todasDaJulia.join("\n"), /olhando o seu caso\. Você sai com um plano de 3 ações/);
   assert.equal(r.sessao.icp, "FORA", "o perfil continua gravado para comparar quem compra");
@@ -128,7 +129,7 @@ test("4. Loja sem CNPJ, com faturamento → horários e consultoria; prioridade 
 });
 
 test("4b. Follow-up de quem não tem CNPJ ou loja: pergunta só o que falta, ou oferece os horários", () => {
-  const base: SDRSession = { ...SDR_EMPTY_SESSION, abertura: "comecando", status: "em_qualificacao", loja_fisica: "nao" };
+  const base: SDRSession = { ...SDR_EMPTY_SESSION, abertura: "comecando", status: "em_qualificacao", loja_fisica: "nao", estoque_proprio: "sim" };
   const f1 = planoFollowup({ ...base, ultima_pergunta: "cnpj" }, 1, SLOTS, "Ana");
   assert.equal(f1.acao, "enviar");
   assert.match(f1.texto!, /só falta me responder:\nE você já tem CNPJ ativo\?/);
@@ -141,8 +142,8 @@ test("4b. Follow-up de quem não tem CNPJ ou loja: pergunta só o que falta, ou 
 
 test("roteiro: nenhuma rota de recusa no texto que vai para o modelo", () => {
   assert.doesNotMatch(ROTEIRO_JULIA, /ROTA (MORNO|FORA)|Se não tiver, encerrar|precisa de CNPJ ativo/);
-  assert.match(ROTEIRO_JULIA, /SEM ELIMINAR NINGUÉM/);
-  assert.match(ROTEIRO_JULIA, /marcar com TODOS/);
+  assert.match(ROTEIRO_JULIA, /Sem CNPJ, sem loja, só online, revendendo, começando ou faturando pouco NÃO elimina/);
+  assert.match(ROTEIRO_JULIA, /Só quem quer vender SEM estoque/);
 });
 
 test("5. Some depois da 1ª pergunta → follow-up em 24 h e 72 h, depois 'Perdido' 24 h após o último (sem resposta)", () => {
@@ -357,5 +358,5 @@ test("conversas encerradas pela regra antiga (Marlene, sem CNPJ; Fora, sem loja)
   assert.equal(a.acao, "perguntar"); assert.equal(a.sessao.ultima_pergunta, "faturamento"); assert.equal(a.sessao.status, "em_qualificacao");
   const fora: SDRSession = { ...SDR_EMPTY_SESSION, abertura: "comecando", loja_fisica: "nao", status: "fora", etapa: "encerrado_fora", icp: "FORA" };
   const b = turnoJulia({ sessao: fora, mensagem: "Quero começar do zero", llm: null, slotsLivres: SLOTS, agora: AGORA });
-  assert.equal(b.acao, "perguntar"); assert.equal(b.sessao.ultima_pergunta, "cnpj");
+  assert.equal(b.acao, "perguntar"); assert.equal(b.sessao.ultima_pergunta, "estoque");
 });

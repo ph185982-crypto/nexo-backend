@@ -785,7 +785,7 @@ async function runSdrResponse(
   const propostas = saida.mensagens;
   let mensagens = filtrarRepetidas(propostas.map((text) => ({ text, delay: 0 })), jaEnviadas).map((m) => m.text);
   // (na espera do nome ou do CNPJ, repetir "fico no aguardo" não é travar: só não manda de novo)
-  if (!mensagens.length && propostas.length && saida.acao !== "pedir_cnpj" && saida.acao !== "pedir_nome" && saida.acao !== "aguardar") {
+  if (!mensagens.length && propostas.length && saida.acao !== "pedir_cnpj" && saida.acao !== "pedir_nome" && saida.acao !== "aguardar" && saida.acao !== "sem_estoque") {
     const ult = propostas[propostas.length - 1];
     // Já disse isso: pergunta de outro jeito. Sem nada novo a dizer, fica quieta neste turno (nunca repete, caso Ana de
     // 28/10) e CONTINUA na conversa: responde a próxima mensagem e o follow-up segue. A IA não passa o lead por ter
@@ -810,6 +810,12 @@ async function runSdrResponse(
     case "pedir_nome":
     case "pedir_cnpj":
       break; // o horário já foi escolhido: sem follow-up; se não responder, o cron confirma sem o nome/CNPJ
+    case "sem_estoque": // quer vender sem estoque: fora do perfil, sem consultoria (dono, 29/12)
+      await encerrarFollowups(conversationId);
+      if (session.etapa !== "fora_sem_estoque") {
+        await moverLeadPorTipo(lead.id, p.organizationId, "FORA_ICP", "Quer vender sem estoque (afiliado ou dropshipping)", undefined, { motivoEncerramento: MOTIVO.FORA_ICP, ator: "AI_AGENT", origem: "IA" });
+      }
+      break;
     case "oferecer_horarios":
       // "Qualificados" continua sendo só de quem tem loja/estoque + CNPJ; os outros recebem os horários em Qualificação.
       if (saida.icp !== "QUALIFICADO") {

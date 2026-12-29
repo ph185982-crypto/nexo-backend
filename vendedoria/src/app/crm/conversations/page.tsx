@@ -9,7 +9,7 @@ import {
   ChevronLeft, ChevronRight, Loader2, Send, Bot, UserCheck,
   AlertTriangle, CheckCheck, Check, Image as ImageIcon,
   Video, ShieldOff, MoreVertical, X, MapPin,
-  Zap, TrendingUp, Info, Smile, Play, Pause,
+  Zap, TrendingUp, Info, Smile,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -22,6 +22,7 @@ import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
+import { AudioPlayer, textoDoAudio } from "@/components/conversas/AudioPlayer";
 import { avisarTelaInteira } from "@/lib/embutido";
 import { apiUrl } from "@/lib/api-url";
 
@@ -100,48 +101,6 @@ const EMOJI_LIST = [
   "💰","💳","📦","🚗","🏠","📱","💻","📷","🎥","🗓️","⏰","🔑",
 ];
 
-// ── Audio player component ────────────────────────────────────────────────────
-function AudioPlayer({ url }: { url: string }) {
-  const audioRef = useRef<HTMLAudioElement>(null);
-  const [playing, setPlaying]   = useState(false);
-  const [progress, setProgress] = useState(0);
-  const [duration, setDuration] = useState(0);
-
-  const toggle = () => {
-    const a = audioRef.current;
-    if (!a) return;
-    if (playing) { a.pause(); setPlaying(false); }
-    else { void a.play().then(() => setPlaying(true)).catch(() => {}); }
-  };
-
-  const fmt = (s: number) => `${Math.floor(s / 60)}:${Math.floor(s % 60).toString().padStart(2, "0")}`;
-
-  return (
-    <div className="flex items-center gap-2 min-w-[180px] max-w-[240px]">
-      <audio
-        ref={audioRef}
-        src={url}
-        onTimeUpdate={() => { const a = audioRef.current; if (a) setProgress(a.currentTime / (a.duration || 1)); }}
-        onLoadedMetadata={() => { const a = audioRef.current; if (a) setDuration(a.duration); }}
-        onEnded={() => setPlaying(false)}
-      />
-      <button
-        type="button"
-        onClick={toggle}
-        className="w-8 h-8 rounded-full bg-primary/20 hover:bg-primary/30 flex items-center justify-center shrink-0 transition-colors"
-      >
-        {playing ? <Pause className="w-3.5 h-3.5 text-primary" /> : <Play className="w-3.5 h-3.5 text-primary ml-0.5" />}
-      </button>
-      <div className="flex-1 flex flex-col gap-1">
-        <div className="w-full h-1 bg-black/10 dark:bg-white/10 rounded-full overflow-hidden">
-          <div className="h-full bg-primary rounded-full transition-all" style={{ width: `${progress * 100}%` }} />
-        </div>
-        <span className="text-[10px] opacity-60">{duration > 0 ? fmt(duration) : "🎙 áudio"}</span>
-      </div>
-    </div>
-  );
-}
-
 // ── Constants ─────────────────────────────────────────────────────────────────
 
 const STATUS_COLORS: Record<string, string> = {
@@ -208,7 +167,7 @@ function avatarColor(name: string): string {
 /** Resolve WhatsApp raw media_id to proxy URL; pass through full URLs (Cloudinary etc.) */
 function resolveMedia(mediaUrl: string): string {
   if (mediaUrl.startsWith("http://") || mediaUrl.startsWith("https://")) return mediaUrl;
-  return `/api/whatsapp/media/${mediaUrl}`;
+  return apiUrl(`/api/whatsapp/media/${mediaUrl}`); // dentro da Central, "/api" é da Central
 }
 
 function ContactCard({ content }: { content: string }) {
@@ -259,7 +218,7 @@ function MessageContent({ msg, onImageClick }: { msg: Message; onImageClick?: (u
     return <span className="flex items-center gap-1.5 italic opacity-80 text-sm"><Video className="w-4 h-4 shrink-0" /> Vídeo</span>;
   }
   if (msg.type === "AUDIO") {
-    if (msg.mediaUrl) return <AudioPlayer url={resolveMedia(msg.mediaUrl)} />;
+    if (msg.mediaUrl) return <AudioPlayer url={resolveMedia(msg.mediaUrl)} texto={textoDoAudio(msg.content)} />;
     return <span className="italic opacity-80 text-sm">🎙 Áudio</span>;
   }
   if (msg.type === "LOCATION") {
