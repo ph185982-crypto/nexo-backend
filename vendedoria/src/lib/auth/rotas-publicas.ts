@@ -47,7 +47,7 @@ export const PAGINAS_PUBLICAS = ["/comercial/p/"] as const;
  * Arquivos estáticos sob /comercial (assetPrefix e cópias de public/, ver src/lib/zona-comercial.ts): sem login,
  * senão a proposta pública (e qualquer página antes do login único) sai sem CSS/JS.
  */
-export const ARQUIVOS_DA_ZONA = /^\/comercial\/(_next\/|fonts\/|icon-\d+\.png$|manifest\.json$|offline\.html$)/;
+export const ARQUIVOS_DA_ZONA = /^\/comercial\/(_next\/|fonts\/|gravador\/|icon-\d+\.png$|manifest\.json$|offline\.html$)/;
 
 export const paginaPublica = (pathname: string) => PAGINAS_PUBLICAS.some((p) => pathname.startsWith(p)) || ARQUIVOS_DA_ZONA.test(pathname);
 

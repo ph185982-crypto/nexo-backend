@@ -657,7 +657,7 @@ async function runSdrResponse(
     await saveSdrSession(conversationId, session).catch(() => {});
     return;
   }
-  const history = recentMessages.slice(-20).filter((m) => !idsPendentes.has(m.id) && m.id !== incomingMessageId).map((m) => ({ role: (m.role === "USER" ? "user" : "assistant") as "user" | "assistant", content: m.content }));
+  const history = recentMessages.slice(-20).filter((m) => !idsPendentes.has(m.id) && m.id !== incomingMessageId).map((m) => ({ role: (m.role === "USER" ? "user" : "assistant") as "user" | "assistant", content: m.role === "USER" ? m.content : textoDoLead(m.content) })); // áudio nosso entra sem o rótulo, senão o modelo o imita
   const anteriorDoLead = [...recentMessages].reverse().find((m) => m.role === "USER" && m.id !== incomingMessageId && !idsPendentes.has(m.id))?.content ?? null;
 
   // ── Resposta automática (ex.: "‎Iharla Closet agradece seu contato…"): não responde, pausa 24 h ────────

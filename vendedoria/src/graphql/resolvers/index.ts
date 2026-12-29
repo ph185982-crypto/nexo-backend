@@ -942,7 +942,7 @@ export const resolvers = {
       // (delivered/read/failed) vai encontrar essa mensagem depois.
       const updated = await prisma.whatsappMessage.update({
         where: { id: message.id },
-        data: { status: finalStatus, ...(wamid ? { id: wamid } : {}) },
+        data: { status: finalStatus, ...(wamid ? { id: wamid, wamid } : {}) },
       });
 
       return updated;
