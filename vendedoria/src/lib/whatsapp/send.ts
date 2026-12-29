@@ -434,6 +434,21 @@ export async function uploadWhatsAppMedia(
   return res.json();
 }
 
+/** Mensagem de voz (com o microfone e o botão de tocar). A mídia precisa ser ogg/opus mono. Devolve o wamid; lança se a Meta recusar. */
+export async function sendWhatsAppVoice(phoneNumberId: string, to: string, mediaId: string, accessToken?: string): Promise<string> {
+  const token = resolveToken(accessToken);
+  if (!token) throw new Error("WhatsApp voice send failed: access token ausente");
+  const res = await fetch(`${BASE_URL}/${phoneNumberId}/messages`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ messaging_product: "whatsapp", recipient_type: "individual", to: normalizeBrazilianNumber(to), type: "audio", audio: { id: mediaId, voice: true } }),
+  });
+  if (!res.ok) throw new Error(`WhatsApp voice send failed (${res.status}): ${await res.text()}`);
+  const id = ((await res.json()) as { messages?: Array<{ id?: string }> }).messages?.[0]?.id;
+  if (!id) throw new Error("WhatsApp voice send failed: resposta sem id");
+  return id;
+}
+
 export async function sendWhatsAppAudioById(
   phoneNumberId: string,
   to: string,

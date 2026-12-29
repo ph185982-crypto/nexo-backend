@@ -26,7 +26,7 @@ export const ALIASES_LEGADOS: ReadonlyArray<{ zona: string; legado: string }> = 
 export const PREFIXO_LEGADO_GENERICO = "/comercial/crm";
 
 /** Arquivos de public/ que também respondem sob /comercial (ícones, manifesto e fontes do PDF do contrato). */
-export const ARQUIVOS_PUBLICOS = ["/fonts", "/icon-192.png", "/icon-512.png", "/manifest.json", "/offline.html"] as const;
+export const ARQUIVOS_PUBLICOS = ["/fonts", "/gravador", "/icon-192.png", "/icon-512.png", "/manifest.json", "/offline.html"] as const;
 
 export const naZona = (pathname: string) => pathname === ZONA || pathname.startsWith(`${ZONA}/`);
 

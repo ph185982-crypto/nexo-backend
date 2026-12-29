@@ -22,6 +22,7 @@ import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
+import { Gravador } from "@/components/conversas/Gravador";
 import { AudioPlayer, textoDoAudio } from "@/components/conversas/AudioPlayer";
 import { avisarTelaInteira } from "@/lib/embutido";
 import { apiUrl } from "@/lib/api-url";
@@ -292,6 +293,7 @@ function ConversationsContent() {
   const [diagResult, setDiagResult]     = useState<Record<string, unknown> | null>(null);
   const [diagLoading, setDiagLoading]   = useState(false);
   const [showEmojiPicker, setShowEmojiPicker] = useState(false);
+  const [gravando, setGravando]               = useState(false);
   const [uploadingMedia, setUploadingMedia]   = useState(false);
   const [lightboxUrl, setLightboxUrl]         = useState<string | null>(null);
   // Mobile: "list" = show conversation list; "chat" = show chat panel
@@ -562,6 +564,12 @@ function ConversationsContent() {
       setMsgInput(content);
     } finally { setSending(false); }
   }, [msgInput, selectedId, sending, sendMessage, fetchMessages]);
+
+  const aoEnviarAudio = useCallback(async () => {
+    if (!selectedId) return;
+    await fetchMessages(selectedId, true);
+    setTimeout(() => messagesEndRef.current?.scrollIntoView({ behavior: "smooth" }), 50);
+  }, [selectedId, fetchMessages]);
 
   // ── File upload (image / video) ───────────────────────────────────────────────
   const handleFileSelected = useCallback(async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -1217,6 +1225,7 @@ function ConversationsContent() {
                   </div>
                 )}
 
+                {!gravando && <>
                 {/* Emoji button */}
                 <button
                   type="button"
@@ -1270,6 +1279,11 @@ function ConversationsContent() {
                     }
                   }}
                 />
+                </>}
+                {/* Campo vazio: microfone. Com texto: enviar. */}
+                {selectedId && (gravando || !msgInput.trim()) && !sending ? (
+                  <Gravador key={selectedId} conversationId={selectedId} desativado={!isHumanControl} aoMudar={setGravando} aoEnviar={aoEnviarAudio} />
+                ) : (
                 <button
                   type="button"
                   aria-label="Enviar mensagem"
@@ -1286,6 +1300,7 @@ function ConversationsContent() {
                     ? <Loader2 className="w-[18px] h-[18px] animate-spin" />
                     : <Send className="w-[18px] h-[18px]" />}
                 </button>
+                )}
               </div>
               {/* Atalhos só fazem sentido com teclado físico */}
               <p className="hidden md:block text-[10px] text-muted-foreground px-3 pb-2">
