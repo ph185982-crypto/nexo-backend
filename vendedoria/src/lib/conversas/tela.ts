@@ -6,6 +6,8 @@ export interface Conversa {
   profileName: string | null;
   lastMessageAt: string | null;
   humanTakeover: boolean;
+  /** Hora da última mensagem do cliente que alguém já viu. */
+  vistoEm: string | null;
   aiLockUntil: string | null;
   etapa: string;
   localizacaoRecebida: boolean;
@@ -60,11 +62,13 @@ export function agrupar(mensagens: Mensagem[], agora: Date): Dia[] {
 /** Quem responde agora. Com o card escalado a IA fica parada, então a resposta é da pessoa. */
 export const quemAtende = (c: Pick<Conversa, "humanTakeover" | "lead">): "ia" | "voce" => (c.humanTakeover || c.lead?.status === "ESCALATED" ? "voce" : "ia");
 
-export const DIAS_ESPERANDO = 7;
-/** O cliente falou por último, a IA não vai responder e a conversa é recente. O filtro do servidor usa a mesma regra. */
-export function esperandoVoce(c: Conversa, agora: Date): boolean {
+export const DIAS_NAO_LIDA = 7;
+/** O cliente falou por último, a IA não vai responder e ninguém abriu desde então. O filtro do servidor usa a mesma regra. */
+export function naoLida(c: Conversa, agora: Date): boolean {
   if (quemAtende(c) !== "voce" || c.lead?.status === "BLOCKED" || c.lead?.status === "CLOSED") return false;
-  return c.messages[0]?.role === "USER" && !!c.lastMessageAt && agora.getTime() - Date.parse(c.lastMessageAt) < DIAS_ESPERANDO * 86_400_000;
+  const ultima = c.messages[0];
+  if (ultima?.role !== "USER" || (c.vistoEm && Date.parse(ultima.sentAt) <= Date.parse(c.vistoEm))) return false;
+  return !!c.lastMessageAt && agora.getTime() - Date.parse(c.lastMessageAt) < DIAS_NAO_LIDA * 86_400_000;
 }
 
 export const iaEscrevendo = (c: Pick<Conversa, "aiLockUntil">, agora: Date) => !!c.aiLockUntil && Date.parse(c.aiLockUntil) > agora.getTime();
@@ -102,5 +106,5 @@ export function telefoneBr(bruto: string): string {
   return local || bruto;
 }
 
-export const FILTROS_PRINCIPAIS = [["all", "Todas"], ["esperando", "Esperando você"], ["ia", "Com a IA"]] as const;
+export const FILTROS_PRINCIPAIS = [["all", "Todas"], ["esperando", "Não lidas"], ["ia", "Com a IA"]] as const;
 export const FILTROS_DO_MENU = [["voce", "Com você"], ["hot", "Quentes"], ["open", "Abertas"], ["escalated", "Escaladas"], ["blocked", "Bloqueadas"], ["closed", "Fechadas"]] as const;

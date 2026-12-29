@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma/client";
-import { idsEsperando } from "@/lib/conversas/esperando";
+import { idsNaoLidas } from "@/lib/conversas/nao-lidas";
 import { requireAdmin } from "@/lib/auth/require-admin";
 import { acionarFollowupsSePreciso } from "@/lib/followup/gatilho";
 
@@ -11,6 +11,7 @@ const CONV_SELECT = {
   lastMessageAt: true,
   isActive: true,
   humanTakeover: true,
+  vistoEm: true,
   aiLockUntil: true,
   etapa: true,
   localizacaoRecebida: true,
@@ -124,14 +125,14 @@ export async function GET(req: NextRequest) {
     return { lastMessageAt: { lt: new Date(Date.now() - hours * 3600 * 1000) } };
   })();
 
-  // "Esperando você": o cliente falou por último e a IA não responde (mesma regra de esperandoVoce, lib/conversas/tela.ts).
+  // "Não lidas": o cliente falou por último, a IA não responde e ninguém abriu ainda (mesma regra de naoLida, lib/conversas/tela.ts).
   // Na primeira página o número também vai para o filtro da tela.
-  const esperandoIds = status === "esperando" || !cursor ? await idsEsperando(providerIds) : [];
-  const esperandoWhere = status === "esperando" ? { id: { in: esperandoIds } } : {};
+  const naoLidasIds = status === "esperando" || !cursor ? await idsNaoLidas(providerIds) : [];
+  const naoLidasWhere = status === "esperando" ? { id: { in: naoLidasIds } } : {};
 
   const conversations = await prisma.whatsappConversation.findMany({
     where: {
-      ...esperandoWhere,
+      ...naoLidasWhere,
       whatsappProviderConfigId: { in: providerIds },
       ...(searchOR ? { OR: searchOR } : {}),
       ...statusWhere,
@@ -149,5 +150,5 @@ export async function GET(req: NextRequest) {
   const items   = hasMore ? conversations.slice(0, take) : conversations;
   const nextCursor = hasMore ? (items[items.length - 1].lastMessageAt?.toISOString() ?? null) : null;
 
-  return NextResponse.json({ conversations: items, nextCursor, hasMore, esperando: cursor ? undefined : esperandoIds.length });
+  return NextResponse.json({ conversations: items, nextCursor, hasMore, esperando: cursor ? undefined : naoLidasIds.length });
 }

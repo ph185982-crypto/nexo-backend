@@ -2,13 +2,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { agrupar, assinatura, esperandoVoce, iniciaisDe, janelaFechada, nomeDaConversa, previa, quandoLista, quemAtende, type Conversa, type Mensagem } from "@/lib/conversas/tela";
+import { agrupar, assinatura, naoLida, iniciaisDe, janelaFechada, nomeDaConversa, previa, quandoLista, quemAtende, type Conversa, type Mensagem } from "@/lib/conversas/tela";
 
 const AGORA = new Date("2026-12-29T18:00:00Z"); // 15:00 em Brasília
 const m = (id: string, role: string, sentAt: string, extra: Partial<Mensagem> = {}): Mensagem => ({ id, role, sentAt, content: "oi", type: "TEXT", ...extra });
 const c = (extra: Partial<Conversa> = {}, status = "OPEN", ultima = "USER"): Conversa => ({
-  id: "c", customerWhatsappBusinessId: "5562900000117", profileName: null, lastMessageAt: "2026-12-29T17:00:00Z", humanTakeover: false, aiLockUntil: null, etapa: "NOVO", localizacaoRecebida: false,
-  lead: { id: "l", profileName: "Dona Teste", phoneNumber: "5562900000117", status }, messages: [{ content: "oi", role: ultima, sentAt: "", type: "TEXT" }], followUp: null, ...extra,
+  id: "c", customerWhatsappBusinessId: "5562900000117", profileName: null, lastMessageAt: "2026-12-29T17:00:00Z", humanTakeover: false, vistoEm: null, aiLockUntil: null, etapa: "NOVO", localizacaoRecebida: false,
+  lead: { id: "l", profileName: "Dona Teste", phoneNumber: "5562900000117", status }, messages: [{ content: "oi", role: ultima, sentAt: "2026-12-29T17:00:00Z", type: "TEXT" }], followUp: null, ...extra,
 });
 
 test("lista: hora hoje, ontem, dia da semana e data, no fuso de Brasília", () => {
@@ -23,15 +23,17 @@ test("conversa: separa por dia e junta mensagens seguidas da mesma pessoa", () =
   assert.deepEqual(dias.map((d) => [d.rotulo, d.blocos.map((b) => b.mensagens.map((x) => x.id).join("+"))]), [["Ontem", ["1", "2+3", "4"]], ["Hoje", ["5"]]]);
 });
 
-test("quem atende: escalado é com a pessoa; esperando você só quando o cliente falou por último e é recente", () => {
+test("quem atende: escalado é com a pessoa; não lida só quando o cliente falou por último, é recente e ninguém abriu", () => {
   assert.equal(quemAtende(c()), "ia");
   assert.equal(quemAtende(c({}, "ESCALATED")), "voce");
-  assert.equal(esperandoVoce(c(), AGORA), false);
-  assert.equal(esperandoVoce(c({ humanTakeover: true }), AGORA), true);
-  assert.equal(esperandoVoce(c({}, "ESCALATED"), AGORA), true);
-  assert.equal(esperandoVoce(c({ humanTakeover: true }, "OPEN", "ASSISTANT"), AGORA), false);
-  assert.equal(esperandoVoce(c({ humanTakeover: true }, "CLOSED"), AGORA), false);
-  assert.equal(esperandoVoce(c({ humanTakeover: true, lastMessageAt: "2026-12-01T00:00:00Z" }), AGORA), false);
+  assert.equal(naoLida(c(), AGORA), false);
+  assert.equal(naoLida(c({ humanTakeover: true }), AGORA), true);
+  assert.equal(naoLida(c({}, "ESCALATED"), AGORA), true);
+  assert.equal(naoLida(c({ humanTakeover: true }, "OPEN", "ASSISTANT"), AGORA), false);
+  assert.equal(naoLida(c({ humanTakeover: true }, "CLOSED"), AGORA), false);
+  assert.equal(naoLida(c({ humanTakeover: true, vistoEm: "2026-12-29T17:00:00.000Z" }), AGORA), false, "abriu, saiu da lista");
+  assert.equal(naoLida(c({ humanTakeover: true, vistoEm: "2026-12-29T16:00:00.000Z" }), AGORA), true, "o cliente escreveu depois");
+  assert.equal(naoLida(c({ humanTakeover: true, lastMessageAt: "2026-12-01T00:00:00Z" }), AGORA), false);
 });
 
 test("janela de 24 h, status que muda sem mensagem nova e textos curtos", () => {
@@ -52,9 +54,9 @@ test("rascunho é por conversa e quem escreve assume antes de a mensagem sair", 
   assert.ok(g.indexOf("await antesDeEnviar()") > 0 && g.indexOf("await antesDeEnviar()") < g.indexOf("await fetch(apiUrl("));
 });
 
-test("filtro 'Esperando você' do servidor segue a mesma regra da tela", { skip: !process.env.DATABASE_URL }, async () => {
+test("filtro 'Não lidas' do servidor segue a mesma regra da tela; abrir tira, mensagem nova devolve", { skip: !process.env.DATABASE_URL }, async () => {
   const { prisma } = await import("@/lib/prisma/client");
-  const { idsEsperando } = await import("@/lib/conversas/esperando");
+  const { idsNaoLidas, marcarVisto } = await import("@/lib/conversas/nao-lidas");
   const k = `e${Date.now()}`;
   const org = await prisma.whatsappBusinessOrganization.create({ data: { name: k, documentId: k, documentType: "CNPJ" } });
   const cfg = await prisma.whatsappProviderConfig.create({ data: { organizationId: org.id, businessPhoneNumberId: `P${k}`, accountName: "t", displayPhoneNumber: "1", accessToken: "token-de-teste" } });
@@ -69,8 +71,19 @@ test("filtro 'Esperando você' do servidor segue a mesma regra da tela", { skip:
   try {
     const sim = [await criar(1, "ESCALATED", true, ["ASSISTANT", "USER"]), await criar(2, "OPEN", true, ["USER"]), await criar(3, "ESCALATED", false, ["USER"])];
     await criar(4, "OPEN", false, ["USER"]); await criar(5, "ESCALATED", true, ["USER", "ASSISTANT"]); await criar(6, "CLOSED", true, ["USER"]); await criar(7, "ESCALATED", true, ["USER"], 9);
-    assert.deepEqual((await idsEsperando([cfg.id])).sort(), sim.sort());
-    assert.deepEqual(await idsEsperando([]), []);
+    assert.deepEqual((await idsNaoLidas([cfg.id])).sort(), sim.sort());
+    assert.deepEqual(await idsNaoLidas([]), []);
+    const [alvo, ...resto] = sim, antes = await prisma.whatsappConversation.findUniqueOrThrow({ where: { id: alvo } });
+    const lida = (await prisma.whatsappMessage.findFirstOrThrow({ where: { conversationId: alvo }, orderBy: { sentAt: "desc" } })).sentAt;
+    await marcarVisto(alvo, lida);
+    assert.deepEqual((await idsNaoLidas([cfg.id])).sort(), [...resto].sort());
+    await marcarVisto(alvo, new Date(lida.getTime() - 60_000)); // outro aparelho atrasado não desfaz
+    assert.equal((await idsNaoLidas([cfg.id])).includes(alvo), false);
+    assert.equal((await prisma.whatsappConversation.findUniqueOrThrow({ where: { id: alvo } })).updatedAt.getTime(), antes.updatedAt.getTime());
+    await prisma.whatsappMessage.create({ data: { conversationId: alvo, content: "voltei", type: "TEXT", role: "USER", sentAt: new Date(lida.getTime() + 500) } });
+    assert.equal((await idsNaoLidas([cfg.id])).includes(alvo), true);
+    await marcarVisto(alvo, new Date()); await marcarVisto(alvo, null);
+    assert.equal((await idsNaoLidas([cfg.id])).includes(alvo), true);
   } finally {
     const daCfg = { whatsappProviderConfigId: cfg.id };
     await prisma.whatsappMessage.deleteMany({ where: { conversation: daCfg } });
