@@ -465,25 +465,25 @@ export default function KanbanPage() {
   return (
     <div className="flex flex-col h-full">
       {/* Header */}
-      <div className="px-6 py-4 bg-card border-b border-border">
-        <div className="flex items-center justify-between gap-4">
+      <div className="px-4 py-3.5 bg-card border-b border-border sm:px-6 sm:py-4">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
           <h1 className="text-xl font-semibold">CRM — Funil de Vendas</h1>
 
-          <div className="flex items-center gap-2">
-            <div className="relative">
+          <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+            <div className="relative basis-full sm:basis-auto">
               <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
               <Input
                 placeholder="Buscar por nome ou telefone..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                className="pl-9 w-64"
+                className="pl-9 w-full sm:w-64"
               />
             </div>
-            <Button variant="outline" size="sm" onClick={() => setFilterOpen(true)}>
+            <Button variant="outline" size="sm" className="max-sm:h-10 max-sm:flex-1" onClick={() => setFilterOpen(true)}>
               <SlidersHorizontal className="w-4 h-4 mr-1.5" />
               Filtros
             </Button>
-            <Button size="sm" onClick={() => setNovaOpen(true)}>
+            <Button size="sm" className="max-sm:h-10 max-sm:flex-1" onClick={() => setNovaOpen(true)}>
               <Plus className="w-4 h-4 mr-1.5" />
               Nova oportunidade
             </Button>
@@ -499,7 +499,7 @@ export default function KanbanPage() {
       ) : (
         <DndContext sensors={sensors} onDragStart={onDragStart} onDragEnd={onDragEnd}>
           <div className="flex-1 overflow-x-auto overflow-y-hidden">
-            <div className="flex gap-4 p-6 h-full min-w-max">
+            <div className="flex gap-3 p-4 h-full min-w-max sm:gap-4 sm:p-6">
               {filteredColumns.map((col) => (
                 <KanbanColumn
                   key={col.id}

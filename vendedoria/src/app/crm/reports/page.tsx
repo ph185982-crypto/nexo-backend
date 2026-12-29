@@ -93,7 +93,7 @@ function BarChart({ data, color = "bg-primary" }: {
             />
             {d.value2 !== undefined && (
               <div
-                className="w-full rounded-t bg-primary transition-all"
+                className="w-full rounded-t bg-laranja transition-all"
                 style={{ height: `${(d.value2 / max) * 100}%` }}
                 title={`Convertidos: ${d.value2}`}
               />
@@ -134,7 +134,7 @@ function MetricCard({
 function TabConversao({ data }: { data: DashboardData }) {
   const { metricas, funil, conversao7d } = data;
   const chart7d = conversao7d.map(d => ({
-    label: new Date(d.date).toLocaleDateString("pt-BR", { weekday: "short" }),
+    label: d.date, // já vem "29/12"
     value: d.leads,
     value2: d.convertidos,
   }));
@@ -169,11 +169,11 @@ function TabConversao({ data }: { data: DashboardData }) {
 
       {/* 7-day chart */}
       <div className="bg-card rounded-lg border p-4">
-        <div className="flex items-center justify-between mb-3">
-          <h3 className="text-sm font-semibold">Leads × Pedidos — últimos 7 dias</h3>
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <h3 className="text-sm font-semibold">Conversas × Pedidos — últimos 7 dias</h3>
           <div className="flex items-center gap-3 text-xs text-muted-foreground">
-            <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-sm bg-primary inline-block" />Leads</span>
-            <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-sm bg-primary inline-block" />Pedidos</span>
+            <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-sm bg-primary inline-block" />Conversas</span>
+            <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-sm bg-laranja inline-block" />Pedidos</span>
           </div>
         </div>
         {chart7d.length > 0
@@ -504,7 +504,7 @@ export default function ReportsPage() {
 
       {/* Tabs */}
       <div className="border-b bg-card flex-shrink-0">
-        <div className="flex px-4">
+        <div className="flex overflow-x-auto px-2 scrollbar-hide sm:px-4">
           {TABS.map(tab => {
             const Icon = tab.icon;
             return (
@@ -512,7 +512,7 @@ export default function ReportsPage() {
                 key={tab.id}
                 onClick={() => setActiveTab(tab.id)}
                 className={cn(
-                  "flex items-center gap-1.5 px-4 py-3 text-sm border-b-2 transition-colors",
+                  "flex flex-none items-center gap-1.5 whitespace-nowrap px-3 py-3 text-sm border-b-2 sm:px-4 transition-colors",
                   activeTab === tab.id
                     ? "border-primary text-primary font-medium"
                     : "border-transparent text-muted-foreground hover:text-foreground"

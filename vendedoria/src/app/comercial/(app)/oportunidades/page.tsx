@@ -94,7 +94,7 @@ function Zona({ etapa, selecionado, onAbrir }: { etapa: EtapaDTO; selecionado: s
 
 function Filtro({ rotulo, valor, onMudar, opcoes }: { rotulo: string; valor: string; onMudar: (v: string) => void; opcoes: Array<readonly [string, string] | string[]> }) {
   return (
-    <label className={`flex items-center gap-1 rounded-full border px-2.5 py-1 ${valor ? "border-primary bg-secondary text-foreground" : "border-border bg-card text-muted-foreground"}`}>
+    <label className={`flex flex-none items-center gap-1 rounded-full border px-3 py-2 sm:px-2.5 sm:py-1 ${valor ? "border-primary bg-secondary text-foreground" : "border-border bg-card text-muted-foreground"}`}>
       <span className="font-semibold">{rotulo}:</span>
       <select value={valor} onChange={(e) => onMudar(e.target.value)} className="max-w-[160px] cursor-pointer bg-transparent font-semibold text-foreground outline-none">
         <option value="">Todos</option>
@@ -165,7 +165,7 @@ export default function OportunidadesPage() {
 }
 
 function Oportunidades() {
-  const [funis, setFunis] = useState<FunilItem[]>([]);
+  const [funis, setFunis] = useState<FunilItem[] | null>(null);
   const [funilId, setFunilId] = useState<string>("");
   const [quadro, setQuadro] = useState<QuadroDTO | null>(null);
   const [erro, setErro] = useState<string | null>(null);
@@ -242,27 +242,27 @@ function Oportunidades() {
   return (
     <div className="flex h-full">
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex items-center gap-3.5 px-6 py-3.5">
-          <button onClick={() => setNova(true)} disabled={!funilId} aria-label="Nova oportunidade" className="grid h-[34px] w-[34px] place-items-center rounded-md bg-primary text-[20px] font-bold leading-none text-primary-foreground disabled:opacity-50">+</button>
+        <header className="flex items-center gap-3.5 px-4 py-3.5 sm:px-6">
+          <button onClick={() => setNova(true)} disabled={!funilId} aria-label="Nova oportunidade" className="grid h-11 w-11 flex-none sm:h-[34px] sm:w-[34px] place-items-center rounded-md bg-primary text-[20px] font-bold leading-none text-primary-foreground disabled:opacity-50">+</button>
           <h1 className="text-[22px] font-extrabold leading-none tracking-tight">Oportunidades</h1>
         </header>
 
-        <div className="mx-6 flex items-center gap-2 rounded-md border border-border bg-card px-3 py-2">
+        <div className="mx-4 flex flex-wrap items-center gap-2 rounded-md border border-border bg-card px-3 py-2 sm:mx-6 sm:flex-nowrap">
           <label className="flex items-center font-titulo text-[13px] font-extrabold">
             <span className="font-extrabold text-foreground" aria-hidden>[</span>
             <select value={funilId} onChange={(e) => { setFunilId(e.target.value); setQuadro(null); }} aria-label="Funil" className="cursor-pointer bg-transparent px-1 uppercase">
-              {funis.map((f) => <option key={f.id} value={f.id}>{f.nome}</option>)}
+              {funis?.map((f) => <option key={f.id} value={f.id}>{f.nome}</option>)}
             </select>
             <span className="font-extrabold text-foreground" aria-hidden>]</span>
           </label>
-          <span className="mx-1 h-5 w-px bg-secondary" aria-hidden />
-          <input value={filtros.q} onChange={(e) => setFiltros({ ...filtros, q: e.target.value })} placeholder="Buscar no funil…" aria-label="Buscar no funil" className="min-w-0 flex-1 bg-transparent px-1 py-1 text-[13px] outline-none" />
-          <div className="flex items-center gap-1" role="group" aria-label="Visualização">
-            {(["quadro", "lista"] as const).map((m) => <button key={m} onClick={() => trocarModo(m)} aria-pressed={modo === m} className={`rounded-md px-2.5 py-1 text-[12px] font-bold ${modo === m ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}>{m === "quadro" ? "Quadro" : "Lista"}</button>)}
+          <span className="mx-1 hidden h-5 w-px bg-secondary sm:block" aria-hidden />
+          <input value={filtros.q} onChange={(e) => setFiltros({ ...filtros, q: e.target.value })} placeholder="Buscar no funil…" aria-label="Buscar no funil" className="order-last min-w-0 basis-full bg-transparent px-1 py-1 text-[13px] outline-none max-sm:border-t max-sm:border-border max-sm:pt-2.5 sm:order-none sm:flex-1 sm:basis-0" />
+          <div className="ml-auto flex items-center gap-1 sm:ml-0" role="group" aria-label="Visualização">
+            {(["quadro", "lista"] as const).map((m) => <button key={m} onClick={() => trocarModo(m)} aria-pressed={modo === m} className={`rounded-md px-2.5 py-2 text-[12px] font-bold sm:py-1 ${modo === m ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}>{m === "quadro" ? "Quadro" : "Lista"}</button>)}
           </div>
-          <button onClick={exportar} disabled={!visivel} title="Exportar o que está na tela (CSV)" className="rounded-md px-2.5 py-1 text-[12px] font-bold text-foreground disabled:opacity-50">Exportar</button>
+          <button onClick={exportar} disabled={!visivel} title="Exportar o que está na tela (CSV)" className="hidden rounded-md px-2.5 py-1 text-[12px] font-bold text-foreground disabled:opacity-50 sm:block">Exportar</button>
         </div>
-        <div className="mx-6 mt-2 flex flex-wrap items-center gap-2 text-[12px]">
+        <div className="mt-2 flex items-center gap-2 overflow-x-auto px-4 text-[12px] scrollbar-hide sm:flex-wrap sm:px-6">
           <Filtro rotulo="Responsável" valor={filtros.responsavel} onMudar={(v) => setFiltros({ ...filtros, responsavel: v })} opcoes={opcoes.responsaveis.map((r) => [r, r])} />
           <Filtro rotulo="Probabilidade" valor={filtros.probabilidade} onMudar={(v) => setFiltros({ ...filtros, probabilidade: v })} opcoes={[...Object.entries(PROBABILIDADE), ["—", "Sem probabilidade"]]} />
           {opcoes.tags.length > 0 && <Filtro rotulo="Tag" valor={filtros.tag} onMudar={(v) => setFiltros({ ...filtros, tag: v })} opcoes={opcoes.tags.map((t) => [t, `#${t}`])} />}
@@ -270,11 +270,11 @@ function Oportunidades() {
           {temFiltro(filtros) && <button onClick={() => setFiltros(SEM_FILTRO)} className="font-bold text-foreground">Limpar filtros</button>}
         </div>
 
-        {erro && <p role="alert" className="mx-6 mt-3 text-[13px] font-semibold text-destructive">{erro}</p>}
+        {erro && <p role="alert" className="mx-4 mt-3 text-[13px] font-semibold text-destructive sm:mx-6">{erro}</p>}
 
-        <div className="flex-1 overflow-auto px-6 pb-6 pt-3.5">
+        <div className="flex-1 overflow-auto px-4 pb-6 pt-3.5 sm:px-6">
           {!quadro || !visivel ? (
-            <p className="text-muted-foreground">{funilId ? "Carregando…" : "Nenhum funil configurado. Rode o seed (npm run db:seed)."}</p>
+            <p className="text-muted-foreground">{funis === null || funilId ? "Carregando…" : "Nenhum funil configurado."}</p>
           ) : modo === "lista" ? (
             <Lista quadro={visivel} selecionado={null} onAbrir={abrir} />
           ) : (

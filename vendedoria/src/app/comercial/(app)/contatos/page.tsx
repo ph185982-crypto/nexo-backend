@@ -35,19 +35,35 @@ export default function ContatosPage() {
   const paginas = dados ? Math.max(1, Math.ceil(dados.total / dados.porPagina)) : 1;
   return (
     <div className="flex h-full flex-col">
-      <header className="flex flex-wrap items-center gap-3 px-6 py-3.5">
-        <button onClick={() => setJanela("novo")} aria-label="Novo contato" className="grid h-[34px] w-[34px] place-items-center rounded-md bg-primary text-[20px] font-bold leading-none text-primary-foreground">+</button>
+      <header className="flex flex-wrap items-center gap-3 px-4 py-3.5 sm:px-6">
+        <button onClick={() => setJanela("novo")} aria-label="Novo contato" className="grid h-11 w-11 flex-none sm:h-[34px] sm:w-[34px] place-items-center rounded-md bg-primary text-[20px] font-bold leading-none text-primary-foreground">+</button>
         <h1 className="text-[22px] font-extrabold leading-none tracking-tight">Contatos</h1>
-        <div className="ml-auto flex flex-wrap items-center gap-2 text-[12px] font-bold text-foreground">
+        <div className="flex w-full items-center gap-1 text-[12px] font-bold text-foreground max-sm:order-last max-sm:-ml-2 sm:ml-auto sm:w-auto [&>button]:px-2 [&>button]:py-2 sm:[&>button]:px-1 sm:[&>button]:py-0">
           <button onClick={() => setJanela("importar")}>Importar</button><button onClick={exportar}>Exportar</button><button onClick={() => setJanela("duplicados")}>Duplicados</button>
         </div>
       </header>
-      <div className="flex flex-wrap items-center gap-2 px-6 pb-3">
+      <div className="flex flex-wrap items-center gap-2 px-4 pb-3 sm:px-6">
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar por nome, telefone ou e-mail" aria-label="Buscar contatos" className="w-full rounded-full border border-border bg-card px-4 py-2 text-[13px] sm:w-80" />
         <select aria-label="Ciclo de vida" value={ciclo} onChange={(e) => { setCiclo(e.target.value); setPagina(1); }} className="rounded-full border border-border bg-card px-3 py-2 text-[13px]"><option value="">Todos os ciclos</option>{CICLOS.map((c) => <option key={c} value={c}>{ROTULO_CICLO[c]}</option>)}</select>
         {aviso && <span role="alert" className="text-[13px] font-semibold text-destructive">{aviso}</span>}
       </div>
-      <div className="mx-6 flex-1 overflow-auto rounded-md border border-border bg-card">
+      {/* Celular: lista, com o que se usa para achar a pessoa. A tabela completa fica nas telas largas. */}
+      <ul className="mx-4 flex-1 overflow-auto rounded-md border border-border bg-card sm:hidden">
+        {dados?.itens.map((c) => (
+          <li key={c.id} className="border-b border-border last:border-0">
+            <Link href={`/comercial/contatos/${c.id}`} className="flex items-center gap-3 px-4 py-3 active:bg-muted">
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-[15px] font-semibold text-foreground">{c.nome}</span>
+                <span className="block truncate text-[13px] text-muted-foreground">{[c.empresa?.nome, c.telefone ?? c.email].filter(Boolean).join(" · ") || "Sem telefone"}</span>
+              </span>
+              <span className="flex-none text-[12px] text-muted-foreground">{ROTULO_CICLO[c.cicloDeVida] ?? c.cicloDeVida}</span>
+            </Link>
+          </li>
+        ))}
+        {dados && dados.itens.length === 0 && <li className="px-4 py-10 text-center text-muted-foreground">Nenhum contato encontrado.</li>}
+        {!dados && <li className="px-4 py-10 text-center text-muted-foreground">Carregando…</li>}
+      </ul>
+      <div className="mx-6 hidden flex-1 overflow-auto rounded-md border border-border bg-card sm:block">
         <table className="w-full min-w-[640px] text-left text-[13px]">
           <thead className="sticky top-0 bg-card text-[11px] uppercase tracking-wide text-muted-foreground"><tr>{["Nome", "Telefone", "E-mail", "Segmento", "Ciclo de vida", "Oport."].map((h) => <th key={h} className="border-b border-border px-4 py-3 font-semibold">{h}</th>)}</tr></thead>
           <tbody>
@@ -63,7 +79,7 @@ export default function ContatosPage() {
           </tbody>
         </table>
       </div>
-      <footer className="flex items-center justify-between px-6 py-3 text-[12px] text-muted-foreground">
+      <footer className="flex items-center justify-between px-4 py-3 sm:px-6 text-[12px] text-muted-foreground">
         <span>{dados ? `${dados.total} contato(s)` : ""}</span>
         <span className="flex items-center gap-3">
           <button disabled={pagina <= 1} onClick={() => setPagina((p) => p - 1)} className="rounded-md border border-border px-3 py-1 disabled:opacity-40">Anterior</button>{pagina} de {paginas}

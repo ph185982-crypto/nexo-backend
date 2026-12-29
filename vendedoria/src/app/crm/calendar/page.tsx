@@ -94,6 +94,8 @@ export default function CalendarPage() {
   const [currentMonth, setCurrentMonth] = useState(today.getMonth());
   const [currentYear, setCurrentYear] = useState(today.getFullYear());
   const [view, setView] = useState<"grid" | "list">("grid");
+  // No celular a lista vem primeiro: o mês inteiro não cabe com os nomes dos eventos.
+  useEffect(() => { if (window.matchMedia("(max-width: 639px)").matches) setView("list"); }, []);
   const [newEventOpen, setNewEventOpen] = useState(false);
 
   // New event form state
@@ -214,14 +216,14 @@ export default function CalendarPage() {
   };
 
   return (
-    <div className="p-6 space-y-6">
+    <div className="p-4 space-y-5 sm:p-6 sm:space-y-6">
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold">Agenda</h1>
           <p className="text-sm text-muted-foreground">Gerencie seus agendamentos</p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {googleStatus && (
             googleStatus.connected ? (
               <span className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-full bg-green-500/10 text-green-700 dark:text-green-400 border border-green-500/20">
@@ -264,7 +266,7 @@ export default function CalendarPage() {
       {/* Calendar Navigation */}
       <Card>
         <CardHeader className="pb-3">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <Button variant="outline" size="icon-sm" onClick={prevMonth}>
                 <ChevronLeft className="w-4 h-4" />
@@ -323,7 +325,7 @@ export default function CalendarPage() {
                     <div
                       key={i}
                       className={cn(
-                        "bg-card min-h-[80px] p-1.5",
+                        "bg-card min-h-[56px] p-1 sm:min-h-[80px] sm:p-1.5",
                         !cell.day && "bg-muted/50"
                       )}
                     >
@@ -342,7 +344,7 @@ export default function CalendarPage() {
                               <div
                                 key={evt.id}
                                 className={cn(
-                                  "text-xs px-1.5 py-0.5 rounded truncate cursor-pointer",
+                                  "cursor-pointer truncate rounded text-xs max-sm:h-1.5 max-sm:text-[0px] sm:px-1.5 sm:py-0.5",
                                   statusColor(evt.status)
                                 )}
                               >

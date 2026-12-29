@@ -202,9 +202,9 @@ export default function CampaignsPage() {
   }));
 
   return (
-    <div className="p-6 space-y-6">
+    <div className="p-4 space-y-5 sm:p-6 sm:space-y-6">
       {/* Header */}
-      <div className="flex items-center justify-between gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 bg-primary/10 rounded-lg flex items-center justify-center">
             <Rocket className="w-5 h-5 text-primary" />
@@ -216,9 +216,9 @@ export default function CampaignsPage() {
             </p>
           </div>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex w-full items-center gap-2 sm:w-auto">
           <Select value={selectedOrgId} onValueChange={setSelectedOrgId}>
-            <SelectTrigger className="w-44 bg-card">
+            <SelectTrigger className="min-w-0 flex-1 bg-card sm:w-44 sm:flex-none">
               <SelectValue placeholder="Organização" />
             </SelectTrigger>
             <SelectContent>
@@ -246,7 +246,7 @@ export default function CampaignsPage() {
           />
         </div>
         <Select value={statusFilter} onValueChange={setStatusFilter}>
-          <SelectTrigger className="w-44 bg-card">
+          <SelectTrigger className="min-w-0 flex-1 bg-card sm:w-44 sm:flex-none">
             <SelectValue placeholder="Todos os Status" />
           </SelectTrigger>
           <SelectContent>

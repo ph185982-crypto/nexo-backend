@@ -31,26 +31,28 @@ export default function AgendaPage() {
 
   return (
     <div className="flex h-full flex-col">
-      <header className="flex items-center gap-3.5 px-6 py-3.5">
-        <button onClick={() => setNovo(true)} aria-label="Novo compromisso" className="grid h-[34px] w-[34px] place-items-center rounded-md bg-primary text-[20px] font-bold leading-none text-primary-foreground">+</button>
+      <header className="flex flex-wrap items-center gap-x-3.5 gap-y-2.5 px-4 py-3.5 sm:px-6">
+        <button onClick={() => setNovo(true)} aria-label="Novo compromisso" className="grid h-11 w-11 flex-none sm:h-[34px] sm:w-[34px] place-items-center rounded-md bg-primary text-[20px] font-bold leading-none text-primary-foreground">+</button>
         <h1 className="text-[22px] font-extrabold leading-none tracking-tight">Agenda</h1>
-        <div className="ml-4 flex items-center gap-2 text-[13px] font-semibold">
-          <button onClick={() => mover(-1)} aria-label="Semana anterior" className="rounded-md border border-border bg-card px-2.5 py-1">‹</button>
-          <button onClick={() => setBase(inicioDaSemana(new Date()))} className="rounded-md border border-border bg-card px-3 py-1">Hoje</button>
-          <button onClick={() => mover(1)} aria-label="Próxima semana" className="rounded-md border border-border bg-card px-2.5 py-1">›</button>
-          <span className="ml-2 text-muted-foreground">{titulo}</span>
+        <div className="order-last flex w-full items-center gap-2 text-[13px] font-semibold sm:order-none sm:ml-4 sm:w-auto">
+          <button onClick={() => mover(-1)} aria-label="Semana anterior" className="rounded-md border border-border bg-card px-3.5 py-2.5 sm:px-2.5 sm:py-1">‹</button>
+          <button onClick={() => setBase(inicioDaSemana(new Date()))} className="rounded-md border border-border bg-card px-3.5 py-2.5 sm:px-3 sm:py-1">Hoje</button>
+          <button onClick={() => mover(1)} aria-label="Próxima semana" className="rounded-md border border-border bg-card px-3.5 py-2.5 sm:px-2.5 sm:py-1">›</button>
+          <span className="ml-auto whitespace-nowrap text-muted-foreground sm:ml-2">{titulo}</span>
         </div>
         <div className="ml-auto flex overflow-hidden rounded-full border border-border bg-card text-[12px] font-semibold">
-          {(["eu", "todos"] as const).map((e) => <button key={e} onClick={() => setEscopo(e)} aria-pressed={escopo === e} className={`px-4 py-1.5 ${escopo === e ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}>{e === "eu" ? "Meus" : "Todos"}</button>)}
+          {(["eu", "todos"] as const).map((e) => <button key={e} onClick={() => setEscopo(e)} aria-pressed={escopo === e} className={`px-4 py-2.5 sm:py-1.5 ${escopo === e ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}>{e === "eu" ? "Meus" : "Todos"}</button>)}
         </div>
       </header>
-      <div className="mx-6 grid flex-1 grid-cols-7 gap-2 overflow-auto pb-6">
+      {/* Celular: um dia embaixo do outro; telas largas: a semana em sete colunas. */}
+      <div className="flex flex-1 flex-col gap-2 overflow-auto px-4 pb-6 sm:mx-6 sm:grid sm:grid-cols-7 sm:px-0">
         {dias.map((d) => {
           const doDia = itens?.filter((c) => new Date(c.inicio).toDateString() === d.toDateString()) ?? [];
           return (
-            <section key={d.toISOString()} aria-label={d.toLocaleDateString("pt-BR", { weekday: "long", day: "numeric" })} className={`min-w-[130px] rounded-md border bg-card p-2 ${d.toDateString() === hoje ? "border-primary" : "border-border"}`}>
-              <h3 className={`mb-2 px-1 text-[12px] font-bold ${d.toDateString() === hoje ? "text-foreground" : ""}`}>{d.toLocaleDateString("pt-BR", { weekday: "short", day: "2-digit" })}</h3>
+            <section key={d.toISOString()} aria-label={d.toLocaleDateString("pt-BR", { weekday: "long", day: "numeric" })} className={`rounded-md border bg-card p-2 sm:min-w-[130px] ${d.toDateString() === hoje ? "border-primary" : "border-border"}`}>
+              <h3 className={`px-1 text-[13px] font-bold sm:mb-2 sm:text-[12px] ${doDia.length ? "mb-2" : ""} ${d.toDateString() === hoje ? "text-foreground" : ""}`}>{d.toLocaleDateString("pt-BR", { weekday: "short", day: "2-digit" })}</h3>
               {itens === null && <p className="px-1 text-[11px] text-muted-foreground">…</p>}
+              {itens !== null && doDia.length === 0 && <p className="px-1 text-[12px] text-muted-foreground sm:hidden">Livre</p>}
               {doDia.map((c) => (
                 <button key={c.id} onClick={() => setAberto(c)} className={`mb-1.5 block w-full rounded-md bg-secondary px-2 py-1.5 text-left ${c.status === "REALIZADO" ? "opacity-60" : ""}`}>
                   <span className="block text-[11px] font-bold text-foreground">{hora(c.inicio)}–{hora(c.fim)}</span>

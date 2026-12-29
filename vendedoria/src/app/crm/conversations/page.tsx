@@ -22,6 +22,7 @@ import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
+import { avisarTelaInteira } from "@/lib/embutido";
 import { apiUrl } from "@/lib/api-url";
 
 // ── GraphQL ───────────────────────────────────────────────────────────────────
@@ -529,8 +530,10 @@ function ConversationsContent() {
 
   // No mobile, dentro do chat a MobileTabBar sai de cena (CSS lê esse atributo)
   useEffect(() => {
-    document.body.dataset.chatOpen = mobilePanel === "chat" ? "true" : "false";
-    return () => { delete document.body.dataset.chatOpen; };
+    const aberto = mobilePanel === "chat";
+    document.body.dataset.chatOpen = aberto ? "true" : "false";
+    avisarTelaInteira(aberto);
+    return () => { delete document.body.dataset.chatOpen; avisarTelaInteira(false); };
   }, [mobilePanel]);
 
   // Swipe da borda esquerda para voltar à lista — gesto padrão do iOS
@@ -763,7 +766,7 @@ function ConversationsContent() {
                 key={v}
                 onClick={() => setStatusFilter(v)}
                 className={cn(
-                  "px-3.5 h-8 shrink-0 rounded-full text-[13px] font-medium transition-colors press-scale",
+                  "px-3.5 h-9 shrink-0 rounded-full text-[13px] font-medium transition-colors press-scale",
                   statusFilter === v
                     ? "bg-primary text-primary-foreground"
                     : "bg-muted text-muted-foreground"
@@ -953,7 +956,7 @@ function ConversationsContent() {
                     {/* Mobile: dropdown */}
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
-                        <Button variant="outline" size="icon" className="h-9 w-9 md:hidden border-orange-200">
+                        <Button variant="outline" size="icon" className="h-10 w-10 md:hidden border-orange-200">
                           <AlertTriangle className="w-4 h-4 text-orange-700 dark:text-orange-400" />
                         </Button>
                       </DropdownMenuTrigger>
@@ -989,7 +992,7 @@ function ConversationsContent() {
                 ) : isHumanControl ? (
                   <>
                     <Button size="icon" variant="outline" onClick={() => handleTakeover(false)} disabled={takingOver}
-                      className="h-9 w-9 md:hidden border-border text-primary">
+                      className="h-10 w-10 md:hidden border-border text-primary">
                       {takingOver ? <Loader2 className="w-4 h-4 animate-spin" /> : <Bot className="w-4 h-4" />}
                     </Button>
                     <div className="hidden md:flex items-center gap-2">
@@ -1007,7 +1010,7 @@ function ConversationsContent() {
                 ) : (
                   <>
                     <Button size="icon" variant="outline" onClick={() => handleTakeover(true)} disabled={takingOver}
-                      className="h-9 w-9 md:hidden border-blue-200 text-blue-700">
+                      className="h-10 w-10 md:hidden border-blue-200 text-blue-700">
                       {takingOver ? <Loader2 className="w-4 h-4 animate-spin" /> : <UserCheck className="w-4 h-4" />}
                     </Button>
                     <div className="hidden md:flex items-center gap-2">
@@ -1037,7 +1040,7 @@ function ConversationsContent() {
                 {/* More options menu */}
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
-                    <Button variant="ghost" size="icon" className="h-8 w-8">
+                    <Button variant="ghost" size="icon" className="h-10 w-10 md:h-8 md:w-8">
                       <MoreVertical className="w-4 h-4" />
                     </Button>
                   </DropdownMenuTrigger>
@@ -1295,7 +1298,7 @@ function ConversationsContent() {
                   placeholder={
                     isHumanControl
                       ? "Mensagem"
-                      : "Assuma o controle para responder"
+                      : "Assuma para responder"
                   }
                   rows={1}
                   // rounded-lg + bg-muted = campo de mensagem padrão do iOS.

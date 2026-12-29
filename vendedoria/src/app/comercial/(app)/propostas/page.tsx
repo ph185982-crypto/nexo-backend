@@ -44,10 +44,10 @@ export default function PropostasPage() {
           <h1 className="text-[20px] font-extrabold">Propostas</h1>
           <p className="text-[12px] text-muted-foreground">Crie e edite pela ficha da oportunidade (aba Propostas).</p>
         </div>
-        <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Filtrar propostas">
+        <div className="scrollbar-hide flex gap-1.5 overflow-x-auto max-sm:-mx-4 max-sm:w-screen max-sm:px-4 sm:flex-wrap" role="tablist" aria-label="Filtrar propostas">
           {FILTROS.map(([v, r]) => (
             <button key={v} role="tab" aria-selected={status === v} onClick={() => setStatus(v)}
-              className={`rounded-full border px-3 py-1 text-[12px] font-semibold ${status === v ? "border-primary bg-secondary text-foreground" : "border-border bg-card text-muted-foreground"}`}>{r}</button>
+              className={`flex-none whitespace-nowrap rounded-full border px-3.5 py-2.5 text-[13px] sm:px-3 sm:py-1 sm:text-[12px] font-semibold ${status === v ? "border-primary bg-secondary text-foreground" : "border-border bg-card text-muted-foreground"}`}>{r}</button>
           ))}
         </div>
       </header>
@@ -76,7 +76,7 @@ export default function PropostasPage() {
                 </div>
                 <Situacao p={p} />
                 {p.status !== "RASCUNHO" && (
-                  <button onClick={() => void copiar(p)} className="rounded-md border border-border px-2.5 py-1 text-[12px] font-semibold hover:border-primary">{copiado === p.id ? "Link copiado" : "Copiar link"}</button>
+                  <button onClick={() => void copiar(p)} className="rounded-md border border-border px-3 py-2.5 text-[12px] sm:px-2.5 sm:py-1 font-semibold hover:border-primary">{copiado === p.id ? "Link copiado" : "Copiar link"}</button>
                 )}
               </li>
             ))}

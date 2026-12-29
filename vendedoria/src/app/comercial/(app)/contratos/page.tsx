@@ -102,10 +102,10 @@ function Contratos() {
         <div className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-3 sm:px-6">
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar por empresa, CNPJ ou representante" aria-label="Buscar contratos"
             className="w-full rounded-md border border-border bg-card px-3 py-2 text-[13px] sm:w-[300px]" />
-          <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Filtrar contratos">
+          <div className="scrollbar-hide flex gap-1.5 overflow-x-auto max-sm:-mx-4 max-sm:w-screen max-sm:px-4 sm:flex-wrap" role="tablist" aria-label="Filtrar contratos">
             {FILTROS.map(([v, r]) => (
               <button key={v} role="tab" aria-selected={status === v} onClick={() => setStatus(v)}
-                className={`rounded-full border px-3 py-1 text-[12px] font-semibold ${status === v ? "border-primary bg-secondary text-foreground" : "border-border bg-card text-muted-foreground"}`}>{r}</button>
+                className={`flex-none whitespace-nowrap rounded-full border px-3.5 py-2.5 text-[13px] sm:px-3 sm:py-1 sm:text-[12px] font-semibold ${status === v ? "border-primary bg-secondary text-foreground" : "border-border bg-card text-muted-foreground"}`}>{r}</button>
             ))}
           </div>
         </div>
