@@ -2,7 +2,7 @@
 // Mensagem de voz na conversa. Grava direto em ogg/opus mono, o único formato que o WhatsApp entrega como áudio de voz
 // (o gravador do iPhone e o do Chrome usam outros). O codificador é um arquivo nosso: public/gravador.
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Loader2, Mic, Send, Trash2 } from "lucide-react";
+import { ArrowUp, Loader2, Mic, Trash2 } from "lucide-react";
 import type Recorder from "opus-recorder";
 import { apiUrl } from "@/lib/api-url";
 import { MAX_SEGUNDOS_VOZ } from "@/lib/whatsapp/voz";
@@ -23,8 +23,8 @@ function motivo(e: unknown): string {
  * Botão do microfone. Enquanto grava, ocupa a linha toda (`aoMudar(true)` esconde os outros botões).
  * Se o envio falhar, o áudio fica guardado para tentar de novo.
  */
-export function Gravador({ conversationId, desativado, aoMudar, aoEnviar }: {
-  conversationId: string; desativado: boolean; aoMudar: (ativo: boolean) => void; aoEnviar: () => void | Promise<void>;
+export function Gravador({ conversationId, antesDeEnviar, aoMudar, aoEnviar }: {
+  conversationId: string; /** Passa a conversa para a pessoa, se ainda estiver com a IA. */ antesDeEnviar: () => Promise<void>; aoMudar: (ativo: boolean) => void; aoEnviar: () => void | Promise<void>;
 }) {
   const [estado, setEstado] = useState<"parado" | "abrindo" | "gravando" | "enviando" | "falhou">("parado");
   const [segundos, setSegundos] = useState(0);
@@ -78,6 +78,7 @@ export function Gravador({ conversationId, desativado, aoMudar, aoEnviar }: {
         void g.close().catch(() => {});
       }
       if (!audio.current) throw new Error("sem áudio");
+      await antesDeEnviar();
       const r = await fetch(apiUrl(`/api/conversations/${conversationId}/audio`), { method: "POST", headers: { "Content-Type": "audio/ogg" }, body: audio.current });
       if (!r.ok) throw new Error(((await r.json().catch(() => null)) as { error?: string } | null)?.error || "Não consegui enviar o áudio.");
       audio.current = null;
@@ -91,7 +92,7 @@ export function Gravador({ conversationId, desativado, aoMudar, aoEnviar }: {
       setEstado(audio.current ? "falhou" : "parado");
       if (!audio.current) largar();
     }
-  }, [conversationId, aoEnviar]);
+  }, [conversationId, antesDeEnviar, aoEnviar]);
 
   useEffect(() => {
     if (estado !== "gravando") return;
@@ -114,10 +115,10 @@ export function Gravador({ conversationId, desativado, aoMudar, aoEnviar }: {
       <button
         type="button"
         onClick={() => void comecar()}
-        disabled={desativado || estado === "abrindo"}
-        title={desativado ? "Toque em Assumir para gravar" : "Gravar áudio"}
+        disabled={estado === "abrindo"}
+        title="Gravar áudio"
         aria-label="Gravar áudio"
-        className="h-10 w-10 shrink-0 rounded-full flex items-center justify-center bg-primary text-primary-foreground transition-all press-scale disabled:opacity-30"
+        className="h-10 w-10 shrink-0 rounded-full flex items-center justify-center text-foreground hover:bg-muted transition-colors press-scale disabled:opacity-40"
       >
         {estado === "abrindo" ? <Loader2 className="w-5 h-5 animate-spin" /> : <Mic className="w-5 h-5" />}
       </button>
@@ -131,14 +132,14 @@ export function Gravador({ conversationId, desativado, aoMudar, aoEnviar }: {
         className="h-10 w-10 shrink-0 rounded-full flex items-center justify-center text-muted-foreground hover:text-foreground press-scale disabled:opacity-30">
         <Trash2 className="w-5 h-5" />
       </button>
-      <div className="flex flex-1 min-w-0 items-center gap-2 h-10 rounded-lg bg-muted px-3.5" aria-live="polite">
+      <div className="flex flex-1 min-w-0 items-center gap-2 h-10 px-1.5" aria-live="polite">
         {estado === "gravando" && <span className="w-2.5 h-2.5 shrink-0 rounded-full bg-destructive animate-pulse" />}
         <span className="tabular-nums text-sm">{fmt(segundos)}</span>
         <span className="text-sm text-muted-foreground truncate">{estado === "gravando" ? "Gravando…" : estado === "enviando" ? "Enviando…" : "Não enviado"}</span>
       </div>
       <button type="button" onClick={() => void enviar()} disabled={estado === "enviando" || (estado === "gravando" && segundos < 1)} aria-label="Enviar áudio" title="Enviar áudio"
-        className="h-10 w-10 shrink-0 rounded-full flex items-center justify-center bg-blue-600 text-primary-foreground press-scale disabled:opacity-30">
-        {estado === "enviando" ? <Loader2 className="w-[18px] h-[18px] animate-spin" /> : <Send className="w-[18px] h-[18px]" />}
+        className="h-10 w-10 shrink-0 rounded-full flex items-center justify-center bg-laranja text-marinho hover:bg-laranja-hover press-scale disabled:opacity-30">
+        {estado === "enviando" ? <Loader2 className="w-[18px] h-[18px] animate-spin" /> : <ArrowUp className="w-5 h-5" strokeWidth={2.5} />}
       </button>
     </div>
   );

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma/client";
+import { idsEsperando } from "@/lib/conversas/esperando";
 import { requireAdmin } from "@/lib/auth/require-admin";
 import { acionarFollowupsSePreciso } from "@/lib/followup/gatilho";
 
@@ -72,6 +73,8 @@ export async function GET(req: NextRequest) {
     status === "escalated" ? { lead: { status: "ESCALATED" } } :
     status === "blocked"   ? { lead: { status: "BLOCKED" } } :
     status === "closed"    ? { lead: { status: "CLOSED" } } :
+    status === "ia"        ? { humanTakeover: false, lead: { status: "OPEN" } } :
+    status === "voce" ? { AND: [{ OR: [{ humanTakeover: true }, { lead: { status: "ESCALATED" } }] }] } :
     status === "hot"       ? {
       OR: [
         { localizacaoRecebida: true },
@@ -121,8 +124,14 @@ export async function GET(req: NextRequest) {
     return { lastMessageAt: { lt: new Date(Date.now() - hours * 3600 * 1000) } };
   })();
 
+  // "Esperando você": o cliente falou por último e a IA não responde (mesma regra de esperandoVoce, lib/conversas/tela.ts).
+  // Na primeira página o número também vai para o filtro da tela.
+  const esperandoIds = status === "esperando" || !cursor ? await idsEsperando(providerIds) : [];
+  const esperandoWhere = status === "esperando" ? { id: { in: esperandoIds } } : {};
+
   const conversations = await prisma.whatsappConversation.findMany({
     where: {
+      ...esperandoWhere,
       whatsappProviderConfigId: { in: providerIds },
       ...(searchOR ? { OR: searchOR } : {}),
       ...statusWhere,
@@ -140,5 +149,5 @@ export async function GET(req: NextRequest) {
   const items   = hasMore ? conversations.slice(0, take) : conversations;
   const nextCursor = hasMore ? (items[items.length - 1].lastMessageAt?.toISOString() ?? null) : null;
 
-  return NextResponse.json({ conversations: items, nextCursor, hasMore });
+  return NextResponse.json({ conversations: items, nextCursor, hasMore, esperando: cursor ? undefined : esperandoIds.length });
 }
