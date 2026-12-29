@@ -27,14 +27,14 @@ export default function EntregasPage() {
   const mrr = itens?.reduce((s, i) => s + i.valorMensal, 0) ?? 0;
   return (
     <div className="flex h-full flex-col">
-      <header className="flex items-center gap-4 px-6 py-3.5">
+      <header className="flex flex-wrap items-center gap-x-4 gap-y-2.5 px-4 py-3.5 sm:px-6">
         <h1 className="text-[22px] font-extrabold leading-none tracking-tight">Entrega</h1>
         {itens && status === "EM_ANDAMENTO" && <span className="text-[13px] text-muted-foreground">{itens.length} cliente(s) · receita mensal <b className="text-foreground">{moeda(mrr)}</b></span>}
-        <div className="ml-auto flex overflow-hidden rounded-full border border-border bg-card text-[12px] font-semibold">
-          {STATUS_ENTREGA.map((s) => <button key={s} onClick={() => setStatus(s)} aria-pressed={status === s} className={`px-3.5 py-1.5 ${status === s ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}>{ROTULO_STATUS_ENTREGA[s]}</button>)}
+        <div className="flex w-full overflow-hidden rounded-full border border-border bg-card text-[12px] font-semibold sm:ml-auto sm:w-auto [&>button]:flex-1 [&>button]:whitespace-nowrap">
+          {STATUS_ENTREGA.map((s) => <button key={s} onClick={() => setStatus(s)} aria-pressed={status === s} className={`px-3 py-2 sm:px-3.5 sm:py-1.5 ${status === s ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}>{ROTULO_STATUS_ENTREGA[s]}</button>)}
         </div>
       </header>
-      <div className="flex-1 overflow-auto px-6 pb-6">
+      <div className="flex-1 overflow-auto px-4 pb-6 sm:px-6">
         {itens === null && <p className="py-10 text-center text-muted-foreground">Carregando…</p>}
         {itens?.length === 0 && <p className="py-10 text-center text-muted-foreground">Nenhuma entrega {ROTULO_STATUS_ENTREGA[status as keyof typeof ROTULO_STATUS_ENTREGA].toLowerCase()}. A entrega abre sozinha quando uma oportunidade é ganha.</p>}
         <ul className="grid grid-cols-1 gap-3 xl:grid-cols-2">

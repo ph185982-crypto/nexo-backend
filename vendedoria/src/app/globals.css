@@ -156,11 +156,6 @@
   ::selection { background: rgba(255, 106, 31, 0.4); color: hsl(var(--foreground)); }
   select option { background: var(--avz-option-bg); color: hsl(var(--foreground)); }
 
-  /* iOS Safari dá zoom automático ao focar campos com fonte < 16px.
-     16px é o mínimo para manter o layout estável ao abrir o teclado. */
-  @supports (-webkit-touch-callout: none) {
-    input, textarea, select { font-size: 16px; }
-  }
 }
 @keyframes orbe-a { to { transform: translate3d(8vmax, 6vmax, 0) scale(1.08); } }
 @keyframes orbe-b { to { transform: translate3d(-7vmax, -5vmax, 0) scale(1.06); } }
@@ -381,3 +376,8 @@
 :root[data-embutido] body::before, :root[data-embutido] body::after { display: none; }
 :root[data-embutido] .shell-body { margin-left: 0 !important; }
 :root[data-embutido] .palco { margin: 0 !important; border-radius: 0 !important; padding-bottom: 0 !important; box-shadow: none !important; border: 0 !important; background: none !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+
+/* iPhone dá zoom sozinho ao tocar num campo com letra menor que 16px. Fora das camadas para vencer text-xs, text-[13px] etc. */
+@media (max-width: 767px) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), textarea, select { font-size: 16px !important; }
+}

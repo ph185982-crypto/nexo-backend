@@ -183,7 +183,7 @@ export default function DisparosPage() {
   return (
     <div className="h-full flex flex-col">
       {/* Header */}
-      <div className="px-6 py-4 border-b flex items-center gap-3 flex-shrink-0">
+      <div className="px-4 py-3.5 sm:px-6 sm:py-4 border-b flex items-center gap-3 flex-shrink-0">
         <Send className="w-5 h-5 text-primary" />
         <h1 className="text-xl font-semibold">Disparos</h1>
         <p className="text-sm text-muted-foreground hidden sm:block">Envie mensagens para múltiplos contatos</p>
@@ -192,9 +192,10 @@ export default function DisparosPage() {
         )}
       </div>
 
-      <div className="flex-1 flex overflow-hidden">
+      {/* Celular: contatos em cima e mensagem embaixo, numa rolagem só. */}
+      <div className="flex-1 flex flex-col overflow-y-auto md:flex-row md:overflow-hidden">
         {/* Left panel: Lead selector */}
-        <div className="flex-1 flex flex-col border-r overflow-hidden min-w-0">
+        <div className="flex flex-col overflow-hidden min-w-0 max-md:max-h-[60vh] max-md:flex-none max-md:border-b md:flex-1 md:border-r">
           {/* Filters */}
           <div className="p-3 border-b flex gap-2 flex-shrink-0">
             <div className="relative flex-1 min-w-0">
@@ -206,12 +207,12 @@ export default function DisparosPage() {
                 onChange={(e) => setSearch(e.target.value)}
               />
             </div>
-            <Select value={filterColumn} onValueChange={setFilterColumn}>
+            <Select value={filterColumn || "todas"} onValueChange={(v) => setFilterColumn(v === "todas" ? "" : v)}>
               <SelectTrigger className="w-36 shrink-0">
                 <SelectValue placeholder="Coluna" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="">Todas as colunas</SelectItem>
+                <SelectItem value="todas">Todas as colunas</SelectItem>
                 {columns.map((c) => (
                   <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
                 ))}
@@ -258,7 +259,7 @@ export default function DisparosPage() {
                     key={lead.id}
                     onClick={() => toggleLead(lead.id)}
                     className={cn(
-                      "flex items-center gap-3 px-3 py-2.5 border-b cursor-pointer hover:bg-muted/40 transition-colors select-none",
+                      "flex items-center gap-3 px-3 py-3 md:py-2.5 border-b cursor-pointer hover:bg-muted/40 transition-colors select-none",
                       selected && "bg-primary/5"
                     )}
                   >
@@ -291,7 +292,7 @@ export default function DisparosPage() {
         </div>
 
         {/* Right panel: Compose + Send */}
-        <div className="w-80 shrink-0 flex flex-col p-4 gap-4 overflow-y-auto border-l">
+        <div className="w-full shrink-0 flex flex-col p-4 gap-4 md:w-80 md:overflow-y-auto md:border-l">
           {/* Org select */}
           <div>
             <label className="text-sm font-medium mb-1.5 block">Organização</label>

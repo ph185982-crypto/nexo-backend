@@ -76,7 +76,7 @@ export async function GET(req: NextRequest) {
     const next = new Date(d); next.setDate(next.getDate() + 1);
     const total = convs.filter((c) => c.lastMessageAt && new Date(c.lastMessageAt) >= d && new Date(c.lastMessageAt) < next).length;
     const ok = convs.filter((c) => c.etapa === "PEDIDO_CONFIRMADO" && c.lastMessageAt && new Date(c.lastMessageAt) >= d && new Date(c.lastMessageAt) < next).length;
-    return { date: d.toLocaleDateString("pt-BR", { day:"2-digit", month:"2-digit" }), taxa: total > 0 ? Math.round((ok/total)*100) : 0 };
+    return { date: d.toLocaleDateString("pt-BR", { day:"2-digit", month:"2-digit" }), leads: total, convertidos: ok, taxa: total > 0 ? Math.round((ok/total)*100) : 0 };
   });
 
   return NextResponse.json({
