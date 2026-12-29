@@ -339,21 +339,12 @@
   .press-scale:active { transform: scale(0.96); opacity: 0.7; }
 }
 
-/* Balões de chat — o wrapper controla largura e padding; aqui só cor, borda e canto.
-   Enviado: areia (claro) / marinho 3 (escuro), opaco. Recebido: vidro forte (legível sobre o fundo da conversa). */
-.msg-bubble-sent {
-  background: hsl(var(--secondary));
-  color: hsl(var(--secondary-foreground));
-  box-shadow: var(--avz-shadow-sm);
-}
-.msg-bubble-received {
-  background: hsl(var(--popover) / var(--popover-a));
-  color: hsl(var(--popover-foreground));
-  border: 1px solid var(--avz-glass-border);
-  box-shadow: var(--avz-shadow-sm);
-}
-/* Fundo da área de conversa: levemente afundado em relação ao vidro. */
-.chat-fundo { background: rgb(var(--avz-tint) / 0.035); }
+/* Balões de chat: quem usa controla largura, padding e canto. Enviado: areia (claro) / marinho 3 (escuro). Recebido: realce leve.
+   Sem sombra nem borda (tela limpa, 29/12/2026). */
+.msg-bubble-sent { background: hsl(var(--secondary)); color: hsl(var(--secondary-foreground)); }
+.msg-bubble-received { background: rgb(var(--avz-tint) / 0.06); color: hsl(var(--popover-foreground)); }
+/* Dia da conversa: fica no topo enquanto se rola. Fundo sólido para o texto que passa por baixo não atrapalhar. */
+.conversa-dia { background: var(--avz-solid); color: hsl(var(--muted-foreground)); border: 1px solid var(--avz-hairline); border-radius: 999px; padding: 3px 12px; font-size: 12px; font-weight: 600; }
 
 /* Kanban */
 .kanban-column { @apply flex flex-col gap-2 min-w-[280px] max-w-[280px]; }
