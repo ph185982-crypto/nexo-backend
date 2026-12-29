@@ -13,7 +13,7 @@ import { Lista } from "@/components/conversas/Lista";
 import { Mensagens } from "@/components/conversas/Mensagens";
 import { useIntervaloVisivel } from "@/hooks/useIntervaloVisivel";
 import { apiUrl } from "@/lib/api-url";
-import { assinatura, janelaFechada, quemAtende, type Conversa, type Mensagem } from "@/lib/conversas/tela";
+import { assinatura, janelaFechada, naoLida, quemAtende, type Conversa, type Mensagem } from "@/lib/conversas/tela";
 import { avisarTelaInteira } from "@/lib/embutido";
 import { cn } from "@/lib/utils";
 
@@ -64,6 +64,7 @@ function Conversas() {
   const [painel, setPainel] = useState<"lista" | "conversa">("lista"); // só no celular
   const [ficha, setFicha] = useState(false);
   const [longe, setLonge] = useState(false);
+  const [celular, setCelular] = useState(false);
 
   const fim = useRef<HTMLDivElement>(null), rolagem = useRef<HTMLDivElement>(null);
   const idAtual = useRef<string | null>(null), marca = useRef(""), primeira = useRef(true), noFim = useRef(true), pedido = useRef(0);
@@ -93,6 +94,11 @@ function Conversas() {
   useEffect(() => { const t = setTimeout(() => setTermo(busca.trim()), 250); return () => clearTimeout(t); }, [busca]);
   // A ficha só abre sozinha onde cabe ao lado da conversa.
   useEffect(() => { setFicha(window.matchMedia("(min-width: 1280px)").matches && localStorage.getItem(CHAVE_FICHA) !== "1"); }, []);
+  useEffect(() => {
+    const q = window.matchMedia("(max-width: 767px)"), ver = () => setCelular(q.matches);
+    ver(); q.addEventListener("change", ver);
+    return () => q.removeEventListener("change", ver);
+  }, []);
   const alternarFicha = useCallback(() => setFicha((v) => { localStorage.setItem(CHAVE_FICHA, v ? "1" : "0"); return !v; }), []);
 
   // ── Lista ─────────────────────────────────────────────────────────────────
@@ -108,7 +114,13 @@ function Conversas() {
       if (!r.ok) return;
       const d = await r.json() as { conversations: Conversa[]; hasMore: boolean; nextCursor: string | null; esperando?: number };
       if (n !== pedido.current) return; // já trocou o filtro ou a busca
-      setConversas((antes) => mais ? [...antes, ...d.conversations] : d.conversations);
+      setConversas((antes) => {
+        if (mais) return [...antes, ...d.conversations];
+        // Em "Não lidas", a que está aberta deixou de contar, mas fica no lugar até a pessoa ir para outra.
+        const i = filtro === "esperando" ? antes.findIndex((c) => c.id === idAtual.current) : -1;
+        if (i < 0 || d.conversations.some((c) => c.id === antes[i].id)) return d.conversations;
+        return [...d.conversations.slice(0, i), antes[i], ...d.conversations.slice(i)];
+      });
       setCursor(d.hasMore ? d.nextCursor : null);
       if (d.esperando != null) setEsperando(d.esperando);
       const aberta = idAtual.current;
@@ -173,6 +185,31 @@ function Conversas() {
     setConversas((l) => l.map((c) => c.id === conv ? muda(c) : c));
     setConversa((c) => c?.id === conv ? muda(c) : c);
   }, []);
+  // ── Lidas ─────────────────────────────────────────────────────────────────
+  // Está na tela: vista até a última mensagem do cliente. No celular, só com a conversa aberta (a lista cobre tudo).
+  const naTela = !celular || painel === "conversa", tratada = useRef<string | null>(null); // uma tentativa por mensagem: se falhar, abrir de novo repete
+  const ultimaDele = useMemo(() => [...mensagens].reverse().find((m) => m.role === "USER")?.sentAt ?? null, [mensagens]);
+  const gravarVisto = useCallback(async (conv: string, ate: string | null) => {
+    aplicar(conv, (c) => ({ ...c, vistoEm: ate }));
+    await fetch(apiUrl(`/api/conversations/${conv}/visto`), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ate }) }).catch(() => {});
+    await buscarLista({ quieto: true });
+  }, [aplicar, buscarLista]);
+  const visto = conversa?.id === id ? conversa?.vistoEm : undefined;
+  useEffect(() => {
+    if (!id || !naTela || !ultimaDele || visto === undefined || tratada.current === id + ultimaDele) return;
+    if (visto && Date.parse(visto) >= Date.parse(ultimaDele)) return;
+    tratada.current = id + ultimaDele;
+    void gravarVisto(id, ultimaDele);
+  }, [id, naTela, ultimaDele, visto, gravarVisto]);
+  const marcarNaoLida = () => {
+    if (!id || !ultimaDele) return;
+    tratada.current = id + ultimaDele; // senão a tela marcaria como lida de novo na mesma hora
+    if (window.innerWidth < 1280) setFicha(false);
+    setPainel("lista");
+    void gravarVisto(id, null);
+  };
+  const visiveis = filtro === "esperando" ? conversas.filter((c) => naoLida(c, new Date()) || (c.id === id && naTela)) : conversas;
+
   const passarParaMim = useCallback(async (conv: string) => {
     await assumir({ variables: { conversationId: conv, takeover: true } });
     aplicar(conv, (c) => ({ ...c, humanTakeover: true }));
@@ -251,9 +288,9 @@ function Conversas() {
       )}
 
       <aside aria-label="Lista de conversas" className={cn("min-h-0 shrink-0 flex-col border-r border-border/70 md:flex md:w-[320px] lg:w-[340px]", painel === "lista" ? "flex w-full" : "hidden")}>
-        <Lista conversas={conversas} selecionada={id} busca={busca} aoBuscar={setBusca} filtro={filtro} aoFiltrar={setFiltro} esperando={esperando}
+        <Lista conversas={visiveis} selecionada={id} busca={busca} aoBuscar={setBusca} filtro={filtro} aoFiltrar={setFiltro} esperando={esperando}
           carregando={carregando} temMais={!!cursor} aoCarregarMais={() => void buscarLista({ mais: cursor })}
-          aoAbrir={(c) => { setId(c.id); setConversa(c); setPainel("conversa"); }}
+          aoAbrir={(c) => { tratada.current = null; if (c.id === id && ultimaDele && naoLida(c, new Date())) void gravarVisto(c.id, ultimaDele); setId(c.id); setConversa(c); setPainel("conversa"); }}
           topo={orgs.length > 1 && (
             <Select value={orgId} onValueChange={setOrgId}>
               <SelectTrigger className="h-10 text-[13px]" aria-label="Empresa"><SelectValue /></SelectTrigger>
@@ -266,7 +303,7 @@ function Conversas() {
         {!aberta ? (
           <div className="flex h-full flex-col items-center justify-center gap-3 px-6 text-center text-muted-foreground">
             {id ? <Loader2 className="h-6 w-6 animate-spin" /> : <><MessageCircle className="h-10 w-10 opacity-25" /><p className="text-[15px] font-semibold text-foreground">Escolha uma conversa</p>
-              <p className="text-sm">{esperando > 0 ? `${esperando} ${esperando === 1 ? "cliente está esperando" : "clientes estão esperando"} você.` : "Ninguém esperando você agora."}</p></>}
+              <p className="text-sm">{esperando > 0 ? `${esperando} ${esperando === 1 ? "conversa não lida" : "conversas não lidas"}.` : "Nenhuma conversa sem ler."}</p></>}
           </div>
         ) : <>
           <Cabecalho conversa={aberta} trocando={trocando} aoTrocar={(p) => void trocar(p)} aoVoltar={() => { setFicha((v) => v && window.innerWidth >= 1280); setPainel("lista"); }} ficha={ficha} aoFicha={alternarFicha} />
@@ -294,7 +331,8 @@ function Conversas() {
       {aberta && ficha && <>
         <button type="button" aria-label="Fechar ficha" onClick={alternarFicha} className="absolute inset-0 z-40 bg-marinho/40 xl:hidden" />
         <aside aria-label="Ficha do cliente" className="absolute inset-y-0 right-0 z-50 w-full max-w-[360px] border-l border-border/70 vidro-forte xl:static xl:z-auto xl:w-[300px] xl:shrink-0 xl:bg-none xl:shadow-none">
-          <Ficha conversa={aberta} aoFechar={alternarFicha} aoRecarregar={() => { primeira.current = true; void buscarMensagens(aberta.id); }} />
+          <Ficha conversa={aberta} aoFechar={alternarFicha} aoRecarregar={() => { primeira.current = true; void buscarMensagens(aberta.id); }}
+            aoNaoLida={quemAtende(aberta) === "voce" && aberta.messages[0]?.role === "USER" ? marcarNaoLida : undefined} />
         </aside>
       </>}
     </div>

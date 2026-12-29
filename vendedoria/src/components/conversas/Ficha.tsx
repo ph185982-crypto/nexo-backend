@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { CalendarClock, Check, Copy, ExternalLink, RefreshCw, Stethoscope, Video, X } from "lucide-react";
+import { CalendarClock, Check, Copy, ExternalLink, MailOpen, RefreshCw, Stethoscope, Video, X } from "lucide-react";
 import { apiUrl } from "@/lib/api-url";
 import { hrefNaZona } from "@/lib/zona-comercial";
 import { formatarCnpj } from "@/lib/ai/sdr/julia/cnpj-lead";
@@ -18,7 +18,7 @@ const Dado = ({ nome, children }: { nome: string; children: React.ReactNode }) =
   <div><dt className="text-[12px] text-muted-foreground">{nome}</dt><dd className="mt-0.5 break-words text-[14px] font-semibold">{children}</dd></div>
 );
 
-export function Ficha({ conversa: c, aoFechar, aoRecarregar }: { conversa: Conversa; aoFechar: () => void; aoRecarregar: () => void }) {
+export function Ficha({ conversa: c, aoFechar, aoRecarregar, aoNaoLida }: { conversa: Conversa; aoFechar: () => void; aoRecarregar: () => void; aoNaoLida?: () => void }) {
   const leadId = c.lead?.id ?? null, caminho = usePathname();
   const [v, setV] = useState<VisaoOportunidade | null>(null);
   const [estado, setEstado] = useState<"carregando" | "pronto" | "erro">("carregando");
@@ -88,6 +88,7 @@ export function Ficha({ conversa: c, aoFechar, aoRecarregar }: { conversa: Conve
 
       <div className="mt-5 px-4">{leadId && <Link href={hrefNaZona(`/comercial/oportunidades/${leadId}`, caminho)} className="flex h-11 items-center justify-center gap-2 rounded-full bg-primary px-4 text-[14px] font-bold text-primary-foreground"><ExternalLink className="h-4 w-4" />Abrir oportunidade</Link>}</div>
       <div className="mt-4 border-t border-border/70 px-3 py-2">
+        {aoNaoLida && <button type="button" className={acao} onClick={aoNaoLida}><MailOpen className="h-4 w-4" />Marcar como não lida</button>}
         <button type="button" className={acao} onClick={aoRecarregar}><RefreshCw className="h-4 w-4" />Recarregar conversa</button>
         <button type="button" className={acao} disabled={diag === "carregando"} onClick={() => void diagnosticar()}><Stethoscope className="h-4 w-4" />{diag === "carregando" ? "Verificando…" : "Diagnóstico da passagem"}</button>
         {diag && diag !== "carregando" && <Diagnostico d={diag} />}

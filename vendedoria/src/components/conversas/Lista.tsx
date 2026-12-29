@@ -1,9 +1,9 @@
 "use client";
-// Lista de conversas: nome, hora e a última mensagem. O ponto laranja é a única marca forte: cliente esperando você.
+// Lista de conversas: nome, hora e a última mensagem. O ponto laranja é a única marca forte: mensagem que ninguém leu.
 import { Check, ListFilter, Loader2, MessageCircle, Search, X } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
-import { FILTROS_DO_MENU, FILTROS_PRINCIPAIS, esperandoVoce, iaEscrevendo, nomeDaConversa, previa, quandoLista, type Conversa } from "@/lib/conversas/tela";
+import { FILTROS_DO_MENU, FILTROS_PRINCIPAIS, naoLida, iaEscrevendo, nomeDaConversa, previa, quandoLista, type Conversa } from "@/lib/conversas/tela";
 import { Avatar } from "./Avatar";
 
 export function Lista({ conversas, selecionada, aoAbrir, busca, aoBuscar, filtro, aoFiltrar, esperando, carregando, temMais, aoCarregarMais, topo }: {
@@ -64,11 +64,11 @@ export function Lista({ conversas, selecionada, aoAbrir, busca, aoBuscar, filtro
         {!conversas.length && !carregando && (
           <div className="flex flex-col items-center gap-2 px-6 py-16 text-center text-muted-foreground">
             <MessageCircle className="h-8 w-8 opacity-30" />
-            <p className="text-sm">{filtro === "esperando" ? "Ninguém esperando você. Tudo em dia." : busca ? "Nada encontrado." : "Nenhuma conversa aqui."}</p>
+            <p className="text-sm">{filtro === "esperando" ? "Nenhuma conversa sem ler. Tudo em dia." : busca ? "Nada encontrado." : "Nenhuma conversa aqui."}</p>
           </div>
         )}
         {conversas.map((c) => {
-          const ultima = c.messages[0], espera = esperandoVoce(c, agora), escrevendo = iaEscrevendo(c, agora), aberta = c.id === selecionada;
+          const ultima = c.messages[0], espera = naoLida(c, agora), escrevendo = iaEscrevendo(c, agora), aberta = c.id === selecionada;
           return (
             <button key={c.id} type="button" onClick={() => aoAbrir(c)} aria-current={aberta || undefined}
               className={cn("flex w-full items-center gap-3 rounded-xl px-2.5 py-2.5 text-left transition-colors", aberta ? "bg-muted" : "hover:bg-muted/50")}>
@@ -83,7 +83,7 @@ export function Lista({ conversas, selecionada, aoAbrir, busca, aoBuscar, filtro
                     {ultima?.role === "ASSISTANT" && <Check className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-label="Enviada por nós" />}
                     <span className={cn("min-w-0 flex-1 truncate text-[13px]", espera ? "text-foreground" : "text-muted-foreground")}>{previa(ultima)}</span>
                   </>}
-                  {espera && <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-laranja" role="img" aria-label="Esperando você" />}
+                  {espera && <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-laranja" role="img" aria-label="Não lida" />}
                 </span>
               </span>
             </button>
