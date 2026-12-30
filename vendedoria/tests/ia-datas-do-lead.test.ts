@@ -68,7 +68,8 @@ test("depois de marcada: a troca segue a data pedida; com o Pedro na conversa a 
   const audio = "[Áudio transcrito]: Oi Pedro, pode, o horário de movimento começa às 11, se fosse mais tarde um pouquinho seria melhor, não posso deixar o cliente sem atendimento";
   for (const s of [marcada, { ...marcada, etapa: "remarcando" as const }]) for (const m of [audio, "às 14h", "segunda às 9h", "outro dia", "[Imagem recebida]"]) assert.equal(pos(s, m, { pedroNaConversa: true }).acao, "silencio", m);
   assert.equal(pos({ ...marcada, confirmacao_pedida_em: AGORA.toISOString() }, "1", { pedroNaConversa: true }).acao, "confirmou");
-  assert.equal(pos({ ...marcada, confirmacao_pedida_em: AGORA.toISOString() }, "2", { pedroNaConversa: true }).acao, "oferecer_novos_horarios");
+  assert.equal(pos({ ...marcada, confirmacao_pedida_em: AGORA.toISOString() }, "2", { pedroNaConversa: true }).acao, "trocar_sem_horario", "com o Pedro na conversa, a IA não oferece horário");
+  assert.equal(pos({ ...marcada, etapa: "remarcando" as const, slots_oferecidos: ["2027-01-04T12:00:00.000Z"] }, "1", { pedroNaConversa: true }).acao, "silencio");
 });
 
 test("de ponta a ponta: réveillon, data lida pelo modelo, troca depois de marcada e o silêncio quando o Pedro fala", { skip: !temBanco, timeout: 60_000 }, async () => {

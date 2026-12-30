@@ -12,6 +12,7 @@ import { deBRT, horaBRT, partesBRT, rotuloSlot } from "@/lib/agenda/slots";
 import { acquireAiLock, releaseAiLock } from "@/lib/ai/conversation-lock";
 import { loadSdrSession, saveSdrSession } from "../session";
 import { linkDaConversa } from "./aviso";
+import { pessoaNaConversa } from "./efeitos";
 import { ROTULO_FAIXA } from "./icp";
 import { primeiroNome } from "./motor";
 import { textoConfirmarPresenca, textoLembreteConsultoria, textoLembreteLead } from "./roteiro";
@@ -47,7 +48,10 @@ export async function enviarLembretesLigacao(agora: Date = new Date()): Promise<
     const recemMarcada = consultoria && e.startTime.getTime() - e.createdAt.getTime() < 70 * 60_000;
     let avisoLead: string | null = null;
 
-    if (!recemMarcada && (await marcar(`lembrete-lead:${e.id}`))) {
+    // Pedro na conversa (falou depois de marcar): a IA não manda o lembrete; o aviso de 1 h lembra que é com ele.
+    const comPedro = await pessoaNaConversa(conv.id, agora, e.createdAt);
+    if (comPedro) avisoLead = "✋ Você está nessa conversa, então a IA não mandou lembrete ao cliente. Se precisar, mande o link você.";
+    else if (!recemMarcada && (await marcar(`lembrete-lead:${e.id}`))) {
       const ultima = await prisma.whatsappMessage.findFirst({ where: { conversationId: conv.id, role: "USER" }, orderBy: { sentAt: "desc" }, select: { sentAt: true } });
       const texto = consultoria ? textoLembreteConsultoria(nome, hora, meet) : textoLembreteLead(nome, hora);
       const template = (consultoria ? process.env.LEMBRETE_CONSULTORIA_TEMPLATE_NAME : process.env.LEMBRETE_TEMPLATE_NAME)?.trim();
@@ -131,6 +135,7 @@ export async function pedirConfirmacoes(agora: Date = new Date()): Promise<numbe
     const ultima = await prisma.whatsappMessage.findFirst({ where: { conversationId: conv.id, role: "USER" }, orderBy: { sentAt: "desc" }, select: { sentAt: true } });
     const quando = momentoDaConfirmacao(e.startTime, e.createdAt, ultima?.sentAt ?? null);
     if (!quando || agora < quando || !dentroDaJanela(ultima?.sentAt ?? null, agora)) continue;
+    if (await pessoaNaConversa(conv.id, agora, e.createdAt)) continue; // o Pedro já fala com ele: nada automático
     if (!(await acquireAiLock(conv.id))) continue;
     try {
       const s = await loadSdrSession(conv.id);

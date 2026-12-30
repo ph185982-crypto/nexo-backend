@@ -20,7 +20,7 @@ test("pede a confirmação uma vez, na hora certa; 1 confirma e avisa o Pedro; 2
     return new Response("{}", { status: 401 });
   }) as typeof fetch;
   const { prisma } = await import("@/lib/prisma/client");
-  const { pedirConfirmacoes } = await import("@/lib/ai/sdr/julia/lembretes");
+  const { enviarLembretesLigacao, pedirConfirmacoes } = await import("@/lib/ai/sdr/julia/lembretes");
   const { tratarPosPassagem } = await import("@/lib/ai/sdr/julia/efeitos");
   const { saveSdrSession, loadSdrSession } = await import("@/lib/ai/sdr/session");
   const { TITULO_CONSULTORIA } = await import("@/lib/agenda/reuniao");
@@ -69,9 +69,29 @@ test("pede a confirmação uma vez, na hora certa; 1 confirma e avisa o Pedro; 2
     assert.equal((await loadSdrSession(conv.id)).slots_oferecidos?.length, 2);
     assert.ok(enviados.some((m) => !m.startsWith(tel) && /Lucia Teste QUER TROCAR O HORÁRIO/.test(m)));
     assert.doesNotMatch(enviados.join("\n"), /grupo/i);
+
+    // 30/12: o Pedro falou com o cliente depois de marcar. Nem confirmação, nem lembrete, nem resposta: só o aviso ao Pedro.
+    const calado = aoLead().length, reagiu = reacoes.length;
+    await prisma.whatsappConversation.update({ where: { id: conv.id }, data: { humanTakeover: true } });
+    await prisma.alertaEnviadoMax.deleteMany({ where: { chave: `confirmar-lead:${ev.id}` } });
+    await prisma.whatsappMessage.create({ data: { id: `wamid.PEDRO${Date.now()}`, content: "oi, tudo bem?", type: "TEXT", role: "ASSISTANT", sentAt: new Date(criada.getTime() + 60_000), status: "SENT", conversationId: conv.id } });
+    await prisma.whatsappMessage.create({ data: { content: "da IA, depois", type: "TEXT", role: "ASSISTANT", sentAt: new Date(criada.getTime() + 120_000), status: "SENT", conversationId: conv.id } });
+    await saveSdrSession(conv.id, { ...sessao, reuniao_evento_id: ev.id });
+    assert.equal(await pedirConfirmacoes(manha), 0, "Pedro na conversa: não pede confirmação");
+    assert.deepEqual(await enviarLembretesLigacao(new Date(inicio.getTime() - 50 * 60_000)), { lead: 0, pedro: 1 });
+    assert.match(enviados.at(-1)!, /Você está nessa conversa, então a IA não mandou lembrete/);
+    for (const [r, aviso] of [["1", /CONFIRMOU A CONSULTORIA/], ["2", /QUER TROCAR O HORÁRIO[\s\S]*a IA não respondeu/]] as const) {
+      await saveSdrSession(conv.id, { ...sessao, reuniao_evento_id: ev.id, confirmacao_pedida_em: new Date(Date.now() + 1000).toISOString() });
+      await responder(r); assert.match(enviados.at(-1)!, aviso);
+    }
+    assert.equal(aoLead().length, calado, "nada para o cliente"); assert.equal(reacoes.length, reagiu);
+    // chave de volta para "IA" (o lead já não está escalado): ela volta a atender
+    await prisma.whatsappConversation.update({ where: { id: conv.id }, data: { humanTakeover: false } });
+    await saveSdrSession(conv.id, { ...sessao, reuniao_evento_id: ev.id });
+    assert.equal(await pedirConfirmacoes(manha), 1);
   } finally {
     globalThis.fetch = original;
-    await prisma.alertaEnviadoMax.deleteMany({ where: { chave: { in: ids.map((i) => `confirmar-lead:${i}`) } } });
+    await prisma.alertaEnviadoMax.deleteMany({ where: { chave: { in: ids.flatMap((i) => [`confirmar-lead:${i}`, `lembrete-lead:${i}`, `lembrete-pedro:${i}`]) } } });
     await prisma.calendarEvent.deleteMany({ where: { organizationId: org.id } });
     await prisma.leadTag.deleteMany({ where: { leadId: lead.id } });
     await prisma.whatsappMessage.deleteMany({ where: { conversationId: conv.id } });

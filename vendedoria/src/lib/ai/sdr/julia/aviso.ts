@@ -147,11 +147,11 @@ export function avisoCnpjDepois(lead: LeadDoAviso, s: SDRSession): string {
 }
 
 /** Resposta ao pedido de confirmação: confirmou, ou quer trocar (com ou sem horário livre para oferecer). */
-export function avisoConfirmacao(lead: LeadDoAviso, s: SDRSession, tipo: "confirmou" | "ofereci" | "sem_horario"): string {
+export function avisoConfirmacao(lead: LeadDoAviso, s: SDRSession, tipo: "confirmou" | "ofereci" | "sem_horario" | "com_voce"): string {
   return [
     tipo === "confirmou" ? `✅ *${quemE(lead, s)} CONFIRMOU A CONSULTORIA*` : `🔁 *${quemE(lead, s)} QUER TROCAR O HORÁRIO*`,
     ...quemEQuando(lead, s),
-    ...(tipo === "ofereci" ? ["Já ofereci outros horários. Aviso quando a pessoa escolher."] : tipo === "sem_horario" ? ["⚠️ Não achei horário livre na agenda. Perguntei o melhor dia: combine você na conversa."] : []),
+    ...(tipo === "ofereci" ? ["Já ofereci outros horários. Aviso quando a pessoa escolher."] : tipo === "sem_horario" ? ["⚠️ Não achei horário livre na agenda. Perguntei o melhor dia: combine você na conversa."] : tipo === "com_voce" ? ["Você está nessa conversa, então a IA não respondeu. Combine o novo horário por lá."] : []),
     ...(lead.conversationId ? [`💬 ${linkDaConversa(lead.conversationId)}`] : []),
   ].join("\n");
 }
