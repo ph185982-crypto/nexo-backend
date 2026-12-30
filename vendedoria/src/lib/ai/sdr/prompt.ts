@@ -74,6 +74,8 @@ Retorne APENAS um JSON válido, sem markdown:
     "cnpj": "'tem' ou 'nao tem', só quando o lead responder",
     "faixa_faturamento": "1, 2, 3 ou 4 conforme a resposta à pergunta de faturamento ATUAL (0 se não quis dizer). Nunca meta, previsão ou esperado.",
     "horario_escolhido": "o ISO [entre colchetes] do horário que o lead escolheu, só se ele escolheu um dos oferecidos",
+    "disponivel_apos": "AAAA-MM-DD: só se o lead disse que pode ou prefere A PARTIR de um momento, com qualquer palavra ('depois do Réveillon', 'quando eu voltar dia 8', 'só na outra semana'). Converta para a data, contando de hoje. Se ele escolheu um horário oferecido ou não falou de data, omita",
+    "prefere_depois": "true se ele não quer marcar agora e não disse para quando ('esse fim de ano está corrido', 'vou ver aqui e te falo'). Senão, omita",
     "frase_chave": "o trecho mais importante que o lead disse sobre o negócio (até 120 caracteres)"
   },
   "action": "continue"

@@ -60,6 +60,8 @@ export interface SDRSession {
   lidas?: string[];
   /** Quando o lead pode ou não pode fazer a consultoria, nas palavras dele (julia/preferencia.ts). */
   preferencia_agenda?: import("./julia/preferencia").PreferenciaAgenda;
+  /** A partir de quando ele pode (ISO): "depois do Réveillon", "chego dia 8". "" = voltou atrás. */
+  disponivel_apos?: string;
   /** Quantas vezes seguidas ele disse que prefere marcar depois. */
   adiou?: number;
   /** Quantas vezes seguidas a pergunta atual do roteiro já foi feita (cada vez com outro texto). */

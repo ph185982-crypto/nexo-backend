@@ -18,7 +18,9 @@ import { avisoCnpjDepois, avisoConfirmacao, avisoNomeDepois, avisoDaConsultoria,
 import { buscarReceita, negocioDaReceita } from "./cnpj-lead";
 import { ehPrioridade } from "./icp";
 import { nomeDaPessoa, primeiroNome, turnoPosPassagem } from "./motor";
+import { juntarPreferencia, lerPreferencia, serve } from "./preferencia";
 import { lerConfirmacao } from "./sinais";
+import { lerQuando } from "./tom";
 import { comReacao, escolherReacao, ritmo, tempoDeEscrita } from "./reacao";
 import { LEGENDA_VIDEO, textoNomeDepois, linhaConsultoria, textoConviteEmail, textosConfirmacao, textosHorarioOcupado, textosSemHorario } from "./roteiro";
 
@@ -190,6 +192,19 @@ export async function efetivarPassagem(a: {
  * Depois da passagem: só responde foto (uma vez), e-mail (convite do Google Agenda), a confirmação da consultoria (1/2) e
  * troca de horário. Fora isso, a conversa é do Pedro e a IA fica em silêncio.
  */
+/**
+ * O Pedro (ou o time) já está falando com o cliente: a conversa é dele e a IA não se mete (dono, 30/12: ele combinava o
+ * horário por áudio e a IA ofereceu outras datas no meio). O que uma pessoa manda, pelo painel ou pelo aplicativo, é
+ * gravado com o id da Meta ("wamid…"); o que a IA manda ganha id próprio.
+ */
+export async function pessoaNaConversa(conversationId: string, agora: Date = new Date()): Promise<boolean> {
+  const nossas = await prisma.whatsappMessage.findMany({
+    where: { conversationId, role: "ASSISTANT" }, orderBy: { sentAt: "desc" }, take: 15, select: { id: true, sentAt: true },
+  }).catch(() => []);
+  // a última é dele (sem prazo) ou ele falou nas últimas 24 h
+  return nossas.some((m, i) => m.id.startsWith("wamid") && (i === 0 || agora.getTime() - m.sentAt.getTime() < 24 * 3_600_000));
+}
+
 export async function tratarPosPassagem(a: {
   conversationId: string; sessao: SDRSession; mensagem: string; lead: LeadRef; provedor: Provedor; citar?: string; sandbox?: boolean;
 }): Promise<void> {
@@ -199,13 +214,25 @@ export async function tratarPosPassagem(a: {
   const faleiDepois = pedidoEm ? (await prisma.whatsappMessage.count({ where: { conversationId, role: "ASSISTANT", sentAt: { gt: new Date(pedidoEm.getTime() + 5000) } } }).catch(() => 1)) > 0 : false;
   const querTrocar = pedidoEm !== null && lerConfirmacao(a.mensagem, faleiDepois) === "trocar";
   const precisaAgenda = querTrocar || a.sessao.etapa === "remarcando" || /hor|remarc|reagend|outro dia|n[aã]o (vou )?(consigo|posso|d[aá])|adiar|mudar|trocar/i.test(a.mensagem);
-  const slots = precisaAgenda ? await buscarSlotsConsultoria(p.organizationId, new Date(), a.sessao.horario_reuniao ? [a.sessao.horario_reuniao] : []).catch(() => []) : [];
-  const out = turnoPosPassagem({ sessao: a.sessao, mensagem: a.mensagem, slotsLivres: slots, faleiDepois });
+  // Os horários oferecidos seguem a data que ele pediu ("semana que vem" recebia "hoje às 16h", 29/12).
+  const agora = new Date(), remarcando = a.sessao.etapa === "remarcando";
+  const quando = lerQuando(a.mensagem, agora), dita = lerPreferencia(a.mensagem, agora);
+  const preferencia = juntarPreferencia(remarcando && !quando ? a.sessao.preferencia_agenda : undefined, dita);
+  const apos = quando?.apos ?? (remarcando && !dita?.data && a.sessao.disponivel_apos ? new Date(a.sessao.disponivel_apos) : null);
+  const slots = precisaAgenda ? await buscarSlotsConsultoria(p.organizationId, agora, a.sessao.horario_reuniao ? [a.sessao.horario_reuniao] : [], apos, preferencia).catch(() => []) : [];
+  const pedroNaConversa = await pessoaNaConversa(conversationId, agora);
+  const out = turnoPosPassagem({
+    sessao: a.sessao, mensagem: a.mensagem, slotsLivres: slots, faleiDepois, quando: quando?.frase, pediuData: Boolean(quando || dita),
+    pedroNaConversa,
+    semVaga: dita !== null && slots.length > 0 && !serve(slots[0].iso, preferencia),
+  });
+  if (out.acao === "oferecer_novos_horarios") out.sessao = { ...out.sessao, disponivel_apos: apos?.toISOString() ?? "", preferencia_agenda: preferencia };
   const leadAviso = { ...lead, conversationId };
 
   // Reação: confirmou, mandou o que faltava ou uma foto → 👍; agradeceu e a IA não tem o que dizer → ❤️, uma vez.
   const marco = ["confirmou", "convite_email", "cnpj_depois", "nome_depois"].includes(out.acao) ? "recebido" as const : null;
   const emoji = marco || out.acao === "silencio" ? escolherReacao({ mensagem: a.mensagem, marco, sessao: a.sessao }) : null;
+  if (out.acao === "silencio" && pedroNaConversa) return;
   if (out.acao === "silencio") {
     if (!emoji || a.sessao.ultima_reacao === emoji) return;
     await saveSdrSession(conversationId, comReacao(out.sessao, emoji)).catch(() => {});

@@ -2,7 +2,7 @@
 // marcada na terça; "vou te procurar depois do ano novo" confirmou o horário do dia seguinte. Funções puras.
 import { partesBRT } from "@/lib/agenda/slots";
 import { sem } from "./roteiro";
-import { lerDisponivelApos } from "./tom";
+import { dizAPartirDe, lerDisponivelApos } from "./tom";
 
 const DIAS = ["domingo", "segunda", "terca", "quarta", "quinta", "sexta", "sabado"];
 
@@ -41,13 +41,14 @@ export function lerPreferencia(mensagem: string, agora: Date): PreferenciaAgenda
   for (const t of trechos(mensagem).podem) {
     if (t.split(/\s+/).length > 6 && !ESCOLHENDO.test(t)) continue; // conta uma história, não escolhe um dia
     const h = partesBRT(agora);
+    const aPartir = dizAPartirDe(t); // "volto dia 8", "depois de quarta": é a partir de quando, não o dia escolhido
     const data = t.match(/\b(\d{1,2}) ?\/ ?(\d{1,2})\b/) ?? t.match(/\bdia (\d{1,2})\b/);
-    if (data && !/depois|apos|antes|ate/.test(t)) {
+    if (data && !aPartir && !/\b(depois|apos|antes|ate)( d[eo])?( o)?( dia)? \d/.test(t)) {
       const dia = Number(data[1]), mes = data[2] ? Number(data[2]) : dia < h.dia ? (h.mes % 12) + 1 : h.mes;
       if (dia >= 1 && dia <= 31 && mes >= 1 && mes <= 12) p.data = mmdd(mes, dia);
     } else if (/\bhoje\b/.test(t)) p.data = mmdd(h.mes, h.dia);
     else if (/\bamanha\b/.test(t)) { const a = partesBRT(new Date(agora.getTime() + 86_400_000)); p.data = mmdd(a.mes, a.dia); }
-    else { const [d] = diasCitados(t, agora); if (d !== undefined) p.dia = d; }
+    else if (!aPartir) { const [d] = diasCitados(t, agora); if (d !== undefined) p.dia = d; }
     const hora = t.match(/\b(\d{1,2}) ?(?:h|:|horas?\b)/) ?? t.match(/\bas (\d{1,2})\b/);
     if (hora && Number(hora[1]) <= 23) p.hora = Number(hora[1]) < 7 ? Number(hora[1]) + 12 : Number(hora[1]);
     if (/\b(de|da|pela|a|na|parte da) manha\b|^manha$/.test(t)) p.periodo = "manha";
@@ -84,7 +85,8 @@ export function serve(iso: string, p: PreferenciaAgenda | undefined): boolean {
 /** Também servem para o CNPJ ou o nome ("não tenho aqui, depois te falo"): só valem quando a pergunta foi o horário. */
 const ADIA_LEVE = /\bdepois (eu )?(te|lhe) (falo|digo|respondo|confirmo)\b|\bte (falo|digo|confirmo) (depois|mais tarde|amanha|outro dia)\b|\b(agora|no momento|esses dias) (eu )?nao (posso|consigo|da|vai dar|tenho como|tenho tempo)\b/;
 const ADIA = new RegExp([
-  /\b(vou|irei|eu|depois|ai) (entr\w*|volt\w*|retorn\w*) (em|a entrar em|o) conta(c)?to\b/, /\bentrarei em conta(c)?to\b/, /\b(eu )?volto a (falar|chamar|entrar)\b/,
+  /\b(vou|irei|eu|depois|ai) (entr\w*|volt\w*|retorn\w*) (em|a entrar em|o) conta(c)?to\b/, /\bentrarei em conta(c)?to\b/, /\b(eu )?volto (a )?(te |lhe )?(falar|chamar|entrar|procurar)\b/, /\b(assim que|quando) (eu )?(chegar|voltar|retornar|puder)\b/, /\bte dou (um |uma )?(retorno|posicao|resposta)\b/,
+  /\b(e|depois|ai) (eu )?falo com (voces?|vcs?)\b/,
   /\bvou (te|lhe|voltar a te) (procura\w*|chama\w*|avisa\w*|retorna\w*|liga\w*)\b/, /\bte (procuro|chamo|aviso|retorno)\b/,
   /\b(melhor )?deixa(r)? (pra|para) (depois|la|outr)/, /\bdeixa(r)? passa(r)?\b/, /\bvou (pensar|ver direitinho|me organizar)\b/,
   /\bvou (ver|falar|conversar|combinar) com (a |o )?(minha|meu)\b(?! contador)/,

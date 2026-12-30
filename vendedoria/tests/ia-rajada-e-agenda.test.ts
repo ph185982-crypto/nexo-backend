@@ -104,7 +104,7 @@ test("dia em que não pode não é escolha; o dia pedido é procurado", () => {
 test("prefere deixar para depois: nunca confirma por cima nem insiste no mesmo horário", () => {
   const esperandoCnpj: SDRSession = { ...pronta, horario_escolhido: TER.iso, cnpj_pedido_em: AGORA.toISOString(), ultima_pergunta: "cnpj_numero" };
   const festas = "Vou te procura depois do ano novo e melhor deixa passa essa festas blz";
-  assert.equal(lerDisponivelApos(festas, AGORA)?.toISOString(), deBRT(2027, 1, 2, 0).toISOString());
+  assert.equal(lerDisponivelApos(festas, AGORA)?.toISOString(), deBRT(2027, 1, 4, 0).toISOString(), "02/01 é sábado: segunda");
   const o = turno(esperandoCnpj, festas, [], {}, { mudouData: true, slotsLivres: [{ iso: deBRT(2027, 1, 4, 9).toISOString(), label: "segunda (04/01) às 9h" } as Slot] });
   assert.equal(o.acao, "oferecer_horarios"); assert.equal(o.sessao.horario_escolhido, undefined); assert.match(o.mensagens[0], /04\/01/);
   // de novo, sem data: aceita e espera
