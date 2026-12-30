@@ -1,3 +1,4 @@
+import { AppVivo } from "@/components/AppVivo";
 import type { Metadata, Viewport } from "next";
 import { Plus_Jakarta_Sans } from "next/font/google";
 import "@/styles/avanteza-tokens.css"; // cópia do kit Avanteza (tokens do vidro, claro e escuro)
@@ -14,6 +15,8 @@ export const metadata: Metadata = {
   title: "Vendedor IA · Avanteza",
   description: "Gerencie seus leads e automatize suas vendas via WhatsApp com IA",
   manifest: ativo("/manifest.json"), // /comercial/… responde nos dois domínios (src/lib/zona-comercial.ts)
+  // O iPhone transformava número, data e endereço em link sozinho e abria uma janela ao tocar ou segurar (30/12/2026).
+  formatDetection: { telephone: false, date: false, address: false, email: false },
   appleWebApp: {
     capable: true,
     statusBarStyle: "black-translucent",
@@ -69,6 +72,7 @@ if ('serviceWorker' in navigator && !/^\\/comercial(\\/|$)/.test(location.pathna
       <body className="antialiased">
         <ApolloProvider>{children}</ApolloProvider>
         <InstallBanner />
+        <AppVivo />
       </body>
     </html>
   );
