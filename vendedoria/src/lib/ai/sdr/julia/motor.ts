@@ -430,9 +430,12 @@ export function turnoPosPassagem(e: { sessao: SDRSession; mensagem: string; slot
   if (email && s.reuniao_evento_id && s.email_convite !== email) return { acao: "convite_email", mensagens: [], sessao: { ...s, email_convite: email }, email };
   const cnpj = s.cnpj_numero ? null : lerNumeroCnpj(e.mensagem);
   if (cnpj && cnpj !== "invalido") return { acao: "cnpj_depois", mensagens: [TEXTO_CNPJ_DEPOIS], sessao: { ...s, cnpj_numero: cnpj, cnpj: "tem" } };
-  // O Pedro está falando com ele agora: a troca é com o Pedro. A IA só atende quem respondeu "1" ou "2" (30/12).
-  const soNumero = /^\s*[12]\s*$/.test(e.mensagem);
-  if (e.pedroNaConversa && !soNumero) return { acao: "silencio", mensagens: [], sessao: s };
+  // O Pedro está falando com ele: a troca é com o Pedro. A IA só anota o "1" ou "2" da confirmação e avisa (30/12).
+  if (e.pedroNaConversa) {
+    const r = s.confirmacao_pedida_em && s.etapa === "ligacao_marcada" && /^\s*[12]\s*$/.test(e.mensagem) ? lerConfirmacao(e.mensagem, true) : null;
+    if (r === "trocar") return { acao: "trocar_sem_horario", mensagens: [], sessao: { ...s, confirmacao_pedida_em: undefined } };
+    if (r !== "confirmou") return { acao: "silencio", mensagens: [], sessao: s };
+  }
   if (s.etapa === "remarcando") {
     const escolhido = escolherSlot(e.mensagem, s.slots_oferecidos ?? [], e.agora);
     if (escolhido) return { acao: "remarcar", mensagens: [], sessao: { ...s, horario_reuniao: escolhido, etapa: "ligacao_marcada" }, slotEscolhido: escolhido };

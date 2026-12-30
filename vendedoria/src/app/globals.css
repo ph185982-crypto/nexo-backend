@@ -302,7 +302,7 @@
   .scrollbar-hide::-webkit-scrollbar { display: none; }
 
   /* ── Safe areas (iPhone notch / home indicator) ── */
-  .safe-area-bottom { padding-bottom: env(safe-area-inset-bottom, 0px); }
+  .safe-area-bottom { padding-bottom: max(8px, calc(env(safe-area-inset-bottom, 0px) - 8px)); }
   .safe-area-top    { padding-top: env(safe-area-inset-top, 0px); }
   .safe-area-x {
     padding-left: env(safe-area-inset-left, 0px);

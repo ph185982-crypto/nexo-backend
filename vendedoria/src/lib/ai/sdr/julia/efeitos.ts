@@ -193,16 +193,20 @@ export async function efetivarPassagem(a: {
  * troca de horário. Fora isso, a conversa é do Pedro e a IA fica em silêncio.
  */
 /**
- * O Pedro (ou o time) já está falando com o cliente: a conversa é dele e a IA não se mete (dono, 30/12: ele combinava o
- * horário por áudio e a IA ofereceu outras datas no meio). O que uma pessoa manda, pelo painel ou pelo aplicativo, é
- * gravado com o id da Meta ("wamid…"); o que a IA manda ganha id próprio.
+ * O Pedro (ou o time) já está falando com o cliente: a conversa é dele e a IA não manda nada (dono, 30/12: ele combinava o
+ * horário por áudio e a IA ofereceu outras datas no meio; depois ainda pediu confirmação). O que uma pessoa manda, pelo
+ * painel ou pelo aplicativo, é gravado com o id da Meta ("wamid…"); o que a IA manda ganha id próprio. Vale enquanto a
+ * última mensagem nossa for de uma pessoa, por 24 h depois de ela falar e, nos envios automáticos, `desde` a marcação.
+ * Chave devolvida para "IA" na tela (mesma regra de `quemAtende`): a IA volta a atender.
  */
-export async function pessoaNaConversa(conversationId: string, agora: Date = new Date()): Promise<boolean> {
-  const nossas = await prisma.whatsappMessage.findMany({
-    where: { conversationId, role: "ASSISTANT" }, orderBy: { sentAt: "desc" }, take: 15, select: { id: true, sentAt: true },
-  }).catch(() => []);
-  // a última é dele (sem prazo) ou ele falou nas últimas 24 h
-  return nossas.some((m, i) => m.id.startsWith("wamid") && (i === 0 || agora.getTime() - m.sentAt.getTime() < 24 * 3_600_000));
+export async function pessoaNaConversa(conversationId: string, agora: Date = new Date(), desde?: Date): Promise<boolean> {
+  const c = await prisma.whatsappConversation.findUnique({ where: { id: conversationId }, select: { humanTakeover: true, lead: { select: { status: true } } } }).catch(() => null);
+  if (c && !c.humanTakeover && c.lead?.status !== "ESCALATED") return false;
+  const limite = Math.min(agora.getTime() - 24 * 3_600_000, desde?.getTime() ?? Infinity);
+  const [ultima, dePessoa] = await Promise.all([{}, { id: { startsWith: "wamid" } }].map((x) => prisma.whatsappMessage.findFirst({
+    where: { conversationId, role: "ASSISTANT", ...x }, orderBy: { sentAt: "desc" }, select: { id: true, sentAt: true },
+  })));
+  return Boolean(dePessoa && (ultima?.id === dePessoa.id || dePessoa.sentAt.getTime() > limite));
 }
 
 export async function tratarPosPassagem(a: {
@@ -221,6 +225,8 @@ export async function tratarPosPassagem(a: {
   const apos = quando?.apos ?? (remarcando && !dita?.data && a.sessao.disponivel_apos ? new Date(a.sessao.disponivel_apos) : null);
   const slots = precisaAgenda ? await buscarSlotsConsultoria(p.organizationId, agora, a.sessao.horario_reuniao ? [a.sessao.horario_reuniao] : [], apos, preferencia).catch(() => []) : [];
   const pedroNaConversa = await pessoaNaConversa(conversationId, agora);
+  // Com o Pedro na conversa a IA guarda o que chegou e avisa o Pedro, mas não escreve nem reage.
+  const falar = async (textos: string[]) => { if (!pedroNaConversa) await enviarBaloes(conversationId, p, lead.phoneNumber, textos, a.citar, a.sandbox); };
   const out = turnoPosPassagem({
     sessao: a.sessao, mensagem: a.mensagem, slotsLivres: slots, faleiDepois, quando: quando?.frase, pediuData: Boolean(quando || dita),
     pedroNaConversa,
@@ -231,8 +237,7 @@ export async function tratarPosPassagem(a: {
 
   // Reação: confirmou, mandou o que faltava ou uma foto → 👍; agradeceu e a IA não tem o que dizer → ❤️, uma vez.
   const marco = ["confirmou", "convite_email", "cnpj_depois", "nome_depois"].includes(out.acao) ? "recebido" as const : null;
-  const emoji = marco || out.acao === "silencio" ? escolherReacao({ mensagem: a.mensagem, marco, sessao: a.sessao }) : null;
-  if (out.acao === "silencio" && pedroNaConversa) return;
+  const emoji = pedroNaConversa ? null : marco || out.acao === "silencio" ? escolherReacao({ mensagem: a.mensagem, marco, sessao: a.sessao }) : null;
   if (out.acao === "silencio") {
     if (!emoji || a.sessao.ultima_reacao === emoji) return;
     await saveSdrSession(conversationId, comReacao(out.sessao, emoji)).catch(() => {});
@@ -252,12 +257,12 @@ export async function tratarPosPassagem(a: {
     const email = out.email!;
     await prisma.lead.update({ where: { id: lead.id }, data: { email } }).catch(() => {});
     const enviado = a.sandbox ? true : await convidarParaConsultoria(a.sessao.reuniao_evento_id!, email).catch(() => false);
-    await enviarBaloes(conversationId, p, lead.phoneNumber, [textoConviteEmail(email, enviado)], a.citar, a.sandbox);
+    await falar([textoConviteEmail(email, enviado)]);
     await saveSdrSession(conversationId, out.sessao).catch(() => {});
     return;
   }
   if (out.acao === "cnpj_depois") {
-    await enviarBaloes(conversationId, p, lead.phoneNumber, out.mensagens, a.citar, a.sandbox);
+    await falar(out.mensagens);
     const s = comReceita(out.sessao, await buscarReceita(out.sessao.cnpj_numero!).catch(() => null));
     await saveSdrSession(conversationId, s).catch(() => {});
     await sincronizarQualificacaoNoLead(lead.id, s).catch(() => {});
@@ -267,7 +272,7 @@ export async function tratarPosPassagem(a: {
   if (out.acao === "nome_depois") {
     const s = out.sessao;
     await saveSdrSession(conversationId, s).catch(() => {});
-    await enviarBaloes(conversationId, p, lead.phoneNumber, out.mensagens, a.citar, a.sandbox);
+    await falar(out.mensagens);
     await sincronizarQualificacaoNoLead(lead.id, s).catch(() => {}); // grava o nome no lead
     const e = s.reuniao_evento_id ? await prisma.calendarEvent.findFirst({ where: { id: s.reuniao_evento_id, leadId: lead.id }, select: { id: true } }).catch(() => null) : null;
     if (e) await prisma.calendarEvent.update({ where: { id: e.id }, data: { title: `${TITULO_CONSULTORIA} – ${s.nome}` } }).catch((x) => console.error("[Júlia] Nome não entrou no compromisso:", x));
@@ -277,15 +282,15 @@ export async function tratarPosPassagem(a: {
   if (out.acao === "recebi_foto") {
     // várias fotos chegam juntas (um webhook por foto): só a primeira execução responde
     try { await prisma.alertaEnviadoMax.create({ data: { chave: `julia-recebi-foto:${conversationId}` } }); } catch { return; }
-    await enviarBaloes(conversationId, p, lead.phoneNumber, out.mensagens, a.citar, a.sandbox);
+    await falar(out.mensagens);
     await saveSdrSession(conversationId, out.sessao).catch(() => {});
     return;
   }
   if (out.acao === "confirmou" || out.acao === "trocar_sem_horario" || out.acao === "oferecer_novos_horarios") {
     await saveSdrSession(conversationId, out.sessao).catch(() => {});
-    await enviarBaloes(conversationId, p, lead.phoneNumber, out.mensagens, a.citar, a.sandbox);
+    await falar(out.mensagens);
     if (!a.sandbox && (out.acao !== "oferecer_novos_horarios" || querTrocar)) {
-      await notificar(avisoConfirmacao(leadAviso, a.sessao, out.acao === "confirmou" ? "confirmou" : out.acao === "trocar_sem_horario" ? "sem_horario" : "ofereci"), p, lead.id, conversationId);
+      await notificar(avisoConfirmacao(leadAviso, a.sessao, out.acao === "confirmou" ? "confirmou" : pedroNaConversa ? "com_voce" : out.acao === "trocar_sem_horario" ? "sem_horario" : "ofereci"), p, lead.id, conversationId);
     }
     return;
   }
@@ -294,7 +299,7 @@ export async function tratarPosPassagem(a: {
   if (!(await slotLivre(p.organizationId, inicio, a.sessao.reuniao_evento_id))) {
     const novos = await buscarSlotsConsultoria(p.organizationId, new Date(), a.sessao.horario_reuniao ? [a.sessao.horario_reuniao] : []).catch(() => []);
     if (novos.length) {
-      await enviarBaloes(conversationId, p, lead.phoneNumber, textosHorarioOcupado(novos[0].label, novos[1]?.label ?? null), a.citar, a.sandbox);
+      await falar(textosHorarioOcupado(novos[0].label, novos[1]?.label ?? null));
       await saveSdrSession(conversationId, { ...a.sessao, slots_oferecidos: novos.map((x) => x.iso), etapa: "remarcando" }).catch(() => {});
     }
     return;
@@ -308,7 +313,7 @@ export async function tratarPosPassagem(a: {
   const s: SDRSession = { ...out.sessao, reuniao_evento_id: r?.eventoId ?? a.sessao.reuniao_evento_id, horario_reuniao: inicio.toISOString(), etapa: "ligacao_marcada", confirmacao_pedida_em: undefined, presenca_confirmada_em: undefined };
   await saveSdrSession(conversationId, s).catch(() => {});
   await prisma.lead.update({ where: { id: lead.id }, data: { reuniaoEm: inicio } }).catch(() => {});
-  await enviarBaloes(conversationId, p, lead.phoneNumber, [linhaConsultoria(rotulo, r?.meetLink ?? null)], a.citar, a.sandbox);
+  await falar([linhaConsultoria(rotulo, r?.meetLink ?? null)]);
   if (r) await emitirEventoCrm({ tipo: "reuniao.agendada", leadId: lead.id, reuniaoEm: inicio.toISOString(), dados: dadosParaEventoCrm(s) });
   if (!a.sandbox) await notificar(avisoRemarcada(leadAviso, s, inicio, r?.meetLink ?? null), p, lead.id, conversationId);
 }
@@ -328,7 +333,7 @@ export async function pedirNomesPendentes(agora: Date = new Date()): Promise<num
       if (!s.pedir_nome_depois) continue;
       const inicio = s.horario_reuniao ? new Date(s.horario_reuniao) : null;
       const ultima = await prisma.whatsappMessage.findFirst({ where: { conversationId: c.id, role: "USER" }, orderBy: { sentAt: "desc" }, select: { sentAt: true } });
-      const cabe = c.lead.status !== "BLOCKED" && s.etapa === "ligacao_marcada" && !pareceNomeDePessoa(s.nome) && inicio !== null && inicio > agora && dentroDaJanela(ultima?.sentAt ?? null, agora);
+      const cabe = c.lead.status !== "BLOCKED" && s.etapa === "ligacao_marcada" && !pareceNomeDePessoa(s.nome) && inicio !== null && inicio > agora && dentroDaJanela(ultima?.sentAt ?? null, agora) && !(await pessoaNaConversa(c.id, agora));
       // baixa o pedido ANTES de enviar: nunca pergunta duas vezes
       await saveSdrSession(c.id, { ...s, pedir_nome_depois: undefined, ...(cabe ? { ultima_pergunta: "nome" as const, nome_pedido_em: agora.toISOString() } : {}) });
       if (!cabe) continue;
