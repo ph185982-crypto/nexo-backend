@@ -5,6 +5,8 @@ import { ALIASES_LEGADOS, ARQUIVOS_PUBLICOS, PREFIXO_LEGADO_GENERICO, ZONA } fro
 const isVercel = !!process.env.VERCEL;
 
 const nextConfig: NextConfig = {
+  // Versão deste deploy, gravada no build: o app aberto no celular compara e se atualiza (src/lib/app-vivo.ts).
+  env: { NEXT_PUBLIC_VERSAO: process.env.VERCEL_DEPLOYMENT_ID || process.env.VERCEL_GIT_COMMIT_SHA || "" },
   ...(isVercel ? {} : { output: "standalone" }),
 
   // Endereço único (app.avanteza.com.br/comercial/*, reescrita na Central — ver src/lib/zona-comercial.ts).

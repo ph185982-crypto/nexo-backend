@@ -126,7 +126,7 @@ export function Gravador({ conversationId, antesDeEnviar, aoMudar, aoEnviar }: {
   );
 
   return (
-    <div className="flex flex-1 items-center gap-2 min-w-0">
+    <div data-gravando className="flex flex-1 items-center gap-2 min-w-0">
       {aviso}
       <button type="button" onClick={descartar} disabled={estado === "enviando"} aria-label="Descartar áudio" title="Descartar"
         className="h-10 w-10 shrink-0 rounded-full flex items-center justify-center text-muted-foreground hover:text-foreground press-scale disabled:opacity-30">
