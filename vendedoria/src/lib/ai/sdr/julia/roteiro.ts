@@ -89,6 +89,7 @@ DEPOIS DAS PERGUNTAS (para todos os que seguem)
 1. "Perfeito, [nome]. Pelo que você me contou, dá pra fazer uma consultoria gratuita com o Pedro: 45 minutos por vídeo, olhando a sua loja. Você sai com um plano de 3 ações pra vender mais nos marketplaces nos próximos 30 dias, sem vender no prejuízo." (Quem não tem loja ouve "olhando o seu caso".)
 2. "Tenho [HORÁRIO 1] ou [HORÁRIO 2]. Qual fica melhor pra você?"
    (Use exatamente os 2 horários que o sistema oferecer: o mais próximo e outro em outro dia. Não ofereça nem confirme um horário que o sistema não mandou. Nunca pergunte "qual o melhor dia".)
+   (Se a pessoa pedir outra data, "depois do Réveillon", "semana que vem", "dia 5", o sistema procura horários daquela data e oferece. Nunca volte às datas que ela não quis.)
 3. Depois da escolha, só para quem tem CNPJ e ainda não mandou o número: o sistema pede o CNPJ para confirmar e passar o caso ao Pedro. Pede uma vez. Se a pessoa não quiser ou não tiver à mão, a consultoria é confirmada do mesmo jeito.
 4. Confirmação: "Fechado: [dia] às [hora], consultoria por vídeo 🎥" + o link do Google Meet.
 5. "Quem vai te atender é o Pedro, fundador da Avanteza. Ele vai falar com você por aqui mesmo 🙂"
@@ -182,11 +183,16 @@ export function textosQualificado(nome: string | null, horario1: string, horario
 }
 
 /** Lead pediu para trocar o horário (antes ou depois da passagem): os 2 próximos livres. */
-export function textosNovosHorarios(horario1: string, horario2: string | null, semVaga = false): string[] {
-  return [`${semVaga ? "Nesse dia e horário eu não tenho vaga." : "Sem problema!"} ${opcoes(horario1, horario2, "Qual fica melhor?")}`];
+/** `quando`: o que ele pediu ("depois do Réveillon"), dito de volta para ele saber que foi entendido. */
+export function textosNovosHorarios(horario1: string, horario2: string | null, semVaga = false, quando?: string): string[] {
+  return [`${semVaga ? "Nesse dia e horário eu não tenho vaga." : quando ? `Combinado, ${quando} então!` : "Sem problema!"} ${opcoes(horario1, horario2, "Qual fica melhor?")}`];
 }
-/** O lead falou de outra coisa em vez de escolher: lembra as opções, com outro texto a cada vez, sempre com uma pergunta (dono, 28/12). */
-export function textosRetomarHorarios(horario1: string, horario2: string | null, vez = 0): string[] {
+/**
+ * O lead falou de outra coisa em vez de escolher: lembra as opções, com outro texto a cada vez, sempre com uma pergunta (dono, 28/12).
+ * `mesmos`: os horários são os que ele acabou de ler. Repetir as datas entrega que é um robô (dono, 30/12): só pergunta.
+ */
+export function textosRetomarHorarios(horario1: string, horario2: string | null, vez = 0, mesmos = false): string[] {
+  if (vez === 0 && mesmos) return [`E sobre a consultoria: ${horario2 ? "algum desses dois horários dá certo" : "esse horário dá certo"} pra você, ou prefere outra data?`];
   if (vez === 0) return [`Pra gente marcar a consultoria: ${opcoes(horario1, horario2, "Qual fica melhor?").replace(/^T/, "t")}`];
   if (vez === 1) return [`${horario2 ? `Consegue ${horario1} ou ${horario2}` : `Consegue ${horario1}`}? Se não der, me fala o dia e o período que eu vejo outro 🙂`];
   const mais = [...REFORMULADAS.horario!, ...(horario2 ? [`${horario1.charAt(0).toUpperCase()}${horario1.slice(1)} ou ${horario2}: qual dos dois eu deixo reservado pra você?`] : [])];

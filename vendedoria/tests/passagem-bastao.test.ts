@@ -29,7 +29,7 @@ test("'estou começando' responde a pergunta da loja; quem disse que tem loja co
   assert.equal(lerLojaEstoque("Estou começando agora", "cnpj"), null);
 });
 
-test("escolha do horário: a oferta sai uma vez e só é 'Sem problema!' quando o lead pediu troca", () => {
+test("escolha do horário: as datas que ele acabou de ler não se repetem e só é 'Sem problema!' quando o lead pediu troca", () => {
   const slots = [["2031-03-12T12:00:00.000Z", "quarta (12/03) às 9h"], ["2031-03-13T18:00:00.000Z", "quinta (13/03) às 15h"]].map(([iso, label]) => ({ iso, label, inicio: new Date(iso), fim: new Date(new Date(iso).getTime() + 45 * 60_000) }));
   const sessao: SDRSession = { ...SDR_EMPTY_SESSION, mode: "SDR", loja_fisica: "sim", tem_loja_fisica: true, cnpj: "tem", faturamento_perguntado: true, faixa_faturamento: 1, ultima_pergunta: "horario", slots_oferecidos: slots.map((s) => s.iso) };
   const turno = (mensagem: string, textos: string[]) => turnoJulia({
@@ -38,11 +38,11 @@ test("escolha do horário: a oferta sai uma vez e só é 'Sem problema!' quando 
   const oferta = (m: string[]) => m.filter((t) => /9h/.test(t)).length;
 
   const pergunta = turno("Como funciona?", ["A consultoria é por vídeo, com um consultor nosso.", "Sobre os horários, tenho quarta às 9h ou quinta às 15h."]);
-  assert.equal(oferta(pergunta), 1, pergunta.join(" | "));
+  assert.equal(oferta(pergunta), 0, pergunta.join(" | ")); assert.match(pergunta.at(-1)!, /prefere outra data\?$/);
   assert.match(pergunta[0], /por vídeo/);
   const outra = turno("Quero aprender a calcular meu lucro", ["Isso entra na consultoria."]);
   assert.doesNotMatch(outra.join(" "), /Sem problema/);
-  assert.equal(oferta(outra), 1);
+  assert.equal(oferta(outra), 0);
   assert.match(outra[0], /entra na consultoria/);
   assert.match(turno("Não consigo nesse horário", []).join(" "), /Sem problema!/);
 });

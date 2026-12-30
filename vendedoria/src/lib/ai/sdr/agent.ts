@@ -29,10 +29,10 @@ import { MENSAGEM_FALHA_SDR } from "./fallback";
 import { deepseekAtivo, deepseekChat } from "@/lib/ai/deepseek";
 import { ehApenasCortesia, TEXTO_REACAO } from "./cortesia";
 import { jaRespondida, marcarLidas, pendentesDoLead, textoDaRajada } from "./julia/rajada";
-import { juntarPreferencia, lerPreferencia, serve } from "./julia/preferencia";
+import { juntarPreferencia, lerPreferencia, querAdiar, serve } from "./julia/preferencia";
 import { escolherSlot } from "./julia/sinais";
 import { comReacao, escolherReacao } from "./julia/reacao";
-import { disponivelAposNaConversa, dosarEmojis, garantirPergunta, lerDisponivelApos } from "./julia/tom";
+import { dosarEmojis, garantirPergunta, lerQuando, quandoDoModelo, restricaoDeData } from "./julia/tom";
 import { type SDRSession, type SDRLLMResponse, SDR_EMPTY_SESSION } from "./types";
 import { esperarAudios } from "@/lib/whatsapp/audio";
 import { audioNaoLido, textoDoLead } from "@/lib/whatsapp/audio-regras";
@@ -714,14 +714,24 @@ async function runSdrResponse(
     // Quando ele pode: "terça vou trabalhar", "quinta de manhã", "depois do ano novo" mudam os horários oferecidos.
     const noHorario = session.ultima_pergunta === "horario";
     const naAgenda = noHorario || ((session.ultima_pergunta === "cnpj_numero" || session.ultima_pergunta === "nome") && !/\bcnpj\b|\b(mando|envio)\b/i.test(userMessage));
-    const apos = naAgenda ? lerDisponivelApos(userMessage, now) : null;
+    let quando = naAgenda ? lerQuando(userMessage, now) : null;
+    const apos = quando?.apos ?? null;
     const escolheu = escolherSlot(userMessage, session.slots_oferecidos ?? [], now);
     const dita = naAgenda && !escolheu ? lerPreferencia(userMessage, now) : null;
     const nova = noHorario ? dita : dita?.evitar ? { evitar: dita.evitar } : null;
     const marcado = session.horario_escolhido;
-    const mudouData = noHorario ? apos !== null || nova !== null : Boolean(marcado) && ((apos !== null && new Date(marcado!) < apos) || !serve(marcado!, nova ?? undefined));
+    // "vou viajar sexta, quando voltar eu chamo": disse um dia que não pode, mas quer deixar para depois
+    const soAdia = nova !== null && !apos && Object.keys(nova).every((k) => k === "evitar") && querAdiar(userMessage, now);
+    const restricao = restricaoDeData(session, recentMessages.filter((m) => !idsPendentes.has(m.id)));
+    let mudouData = noHorario ? (apos !== null && apos.getTime() !== restricao?.getTime()) || (nova !== null && !soAdia) : Boolean(marcado) && ((apos !== null && new Date(marcado!) < apos) || !serve(marcado!, nova ?? undefined));
     if (nova) session = { ...session, preferencia_agenda: juntarPreferencia(session.preferencia_agenda, nova) };
-    const slots: Slot[] = await buscarSlotsConsultoria(p.organizationId, now, [], disponivelAposNaConversa(recentMessages) ?? apos, session.preferencia_agenda).catch(() => []);
+    // Disse o dia ("dia 3", "amanhã") ou "essa semana": vale mais do que o "só depois de…" que tinha dito antes.
+    const voltouAtras = !apos && noHorario && (nova?.data !== undefined || /\b(essa|esta) semana\b/i.test(userMessage)) && !/\bn[aã]o\b/i.test(userMessage);
+    const aPartirDe = apos ?? (voltouAtras ? null : restricao);
+    if (apos || voltouAtras) session = { ...session, disponivel_apos: apos?.toISOString() ?? "" };
+    // Pediu outra data sem escolher o dia: o dia preferido antes não prende mais a busca.
+    if (apos && !nova && session.preferencia_agenda) session = { ...session, preferencia_agenda: { ...session.preferencia_agenda, dia: undefined, data: undefined, hora: undefined } };
+    let slots: Slot[] = await buscarSlotsConsultoria(p.organizationId, now, [], aPartirDe, session.preferencia_agenda).catch(() => []);
     const semVaga = nova !== null && slots.length > 0 && !serve(slots[0].iso, session.preferencia_agenda);
     const systemPrompt = buildSdrSystemPrompt(session, lead.profileName, { slots });
     const llmDeadline = Date.now() + 30_000;
@@ -732,8 +742,20 @@ async function runSdrResponse(
     }
     const parsed = raw ? parseSdrResponse(raw) : null;
     sugestaoReacao = parsed?.reacao;
+    // Falou a data de um jeito que o código não conhece: vale a leitura do modelo, com os horários daquela data (dono, 30/12).
+    if (noHorario && !escolheu && !mudouData && !quando && !parsed?.updateSession?.horario_escolhido) {
+      const lido = quandoDoModelo(parsed?.updateSession?.disponivel_apos, now);
+      if (lido && lido.apos.getTime() !== restricao?.getTime()) {
+        const novos = await buscarSlotsConsultoria(p.organizationId, now, [], lido.apos, session.preferencia_agenda).catch(() => [] as Slot[]);
+        if (novos.some((x) => !(session.slots_oferecidos ?? []).includes(x.iso))) {
+          slots = novos; quando = lido; mudouData = true;
+          session = { ...session, disponivel_apos: lido.apos.toISOString() };
+          console.log(`[Júlia] Data lida pelo modelo: ${lido.frase} | conv=${conversationId}`);
+        }
+      }
+    }
     if (!parsed) console.error(`[Júlia] Modelo sem resposta válida — seguindo com os textos fixos do roteiro | conv=${conversationId}`);
-    const turno = (sessao: SDRSession) => turnoJulia({ sessao, mensagem: userMessage, llm: parsed, slotsLivres: slots, agora: now, nomePerfil: lead.profileName, mudouData, semVaga });
+    const turno = (sessao: SDRSession) => turnoJulia({ sessao, mensagem: userMessage, llm: parsed, slotsLivres: slots, agora: now, nomePerfil: lead.profileName, mudouData, semVaga, quando: quando?.frase });
     saida = turno(session);
 
     // O modelo escreveu a despedida (acha que o lead já respondeu tudo), mas o código ainda não sabe loja/estoque ou

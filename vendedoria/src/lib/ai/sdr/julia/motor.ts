@@ -220,7 +220,7 @@ const DUAS_OPCOES = /\bou (voce |vcs? |ja |e |so |ainda )*(vende|revende|esta|va
 /** Tira as frases de pergunta e deixa o resto do texto. */
 const semPergunta = (t: string) => (t.includes("?") ? (t.match(/[^.!?\n]+[.!?]*(?:\s*\p{Emoji_Presentation})?/gu) ?? []).filter((f) => !f.includes("?")).join("").trim() : t);
 
-const PERGUNTOU = /\?|^(quanto|como|qual|quais|quem|onde|quando|por ?que|voces|vc|você|e se|tem como|da pra|dá pra)\b/i;
+const PERGUNTOU = /\?|\bexplica\w*\b|\bcomo assim\b|\bn[aã]o entendi\b|\b(saber|entender) (mais|melhor)\b|^(quanto|como|qual|quais|quem|onde|quando|por ?que|voces|vc|você|e se|tem como|da pra|dá pra)\b/i;
 export function leadFezPergunta(mensagem: string): boolean {
   return PERGUNTOU.test(mensagem.trim()) || perguntouPreco(mensagem);
 }
@@ -251,11 +251,13 @@ export function turnoJulia(e: {
   mudouData?: boolean;
   /** O dia ou período que ele pediu não tem vaga: os horários são os mais próximos. */
   semVaga?: boolean;
+  /** Como ele disse a data ("depois do Réveillon"), para a IA responder com as palavras dele. */
+  quando?: string;
 }): SaidaTurno {
   const agora = e.agora ?? new Date();
   const s: SDRSession = { ...e.sessao };
   const perguntaAnterior = s.ultima_pergunta ?? null;
-  const up = (e.llm?.updateSession ?? {}) as Partial<SDRSession> & { horario_escolhido?: string; faixa_faturamento?: number; perfil_e_nome?: string };
+  const up = (e.llm?.updateSession ?? {}) as Partial<SDRSession> & { horario_escolhido?: string; faixa_faturamento?: number; perfil_e_nome?: string; prefere_depois?: unknown };
 
   // 1) O que o modelo leu (campos descritivos) — só preenche o que ainda está vazio, menos loja/CNPJ/faixa (abaixo).
   if (up.perfil_e_nome === "nao") s.perfil_nao_e_nome = true;
@@ -338,8 +340,10 @@ export function turnoJulia(e: {
   if (lojaOuEstoque(s) !== null && cnpjAtivo(s) !== null && !faltaEstoque(s)) {
     const naAgenda = perguntaAnterior === "horario" || perguntaAnterior === "cnpj_numero" || perguntaAnterior === "nome";
     // Prefere marcar depois: nunca confirma por cima nem insiste no horário (28/12). Disse a data? Oferece depois dela.
-    const adia = naAgenda && querAdiar(e.mensagem, agora, perguntaAnterior === "horario") && !escolherSlot(e.mensagem, s.slots_oferecidos ?? [], agora);
-    if (adia && (!e.mudouData || s.adiou)) {
+    // (o modelo ajuda quando o jeito de falar é novo: "esse fim de ano tá corrido")
+    const modeloDizQueAdia = perguntaAnterior === "horario" && String(up.prefere_depois) === "true" && !up.horario_escolhido && !leadFezPergunta(e.mensagem);
+    const adia = naAgenda && (querAdiar(e.mensagem, agora, perguntaAnterior === "horario") || modeloDizQueAdia) && !escolherSlot(e.mensagem, s.slots_oferecidos ?? [], agora);
+    if (adia && !e.mudouData) {
       const vez = s.adiou ?? 0;
       const texto = TEXTOS_ADIAR[vez];
       return { acao: "aguardar", mensagens: [...respostaAPergunta.filter((t) => !t.includes("?")).slice(0, 1), ...(texto ? [texto] : [])], sessao: { ...s, horario_escolhido: undefined, adiou: vez + 1, ultima_pergunta: "horario" }, icp };
@@ -373,7 +377,7 @@ export function turnoJulia(e: {
     const semConvite = (t: string) => respostaAPergunta.length > 0 || !CONVITE.test(t);
     const msgs = perguntaAnterior === "horario" || jaEscolhera
       ? [...(presencial ? [TEXTO_PRESENCIAL] : (respostaAPergunta.length ? respostaAPergunta : quisTrocar ? [] : reacao).filter((t) => semHorario(t) && semConvite(t))),
-        ...(quisTrocar ? textosNovosHorarios(a.label, b?.label ?? null, e.semVaga) : textosRetomarHorarios(a.label, b?.label ?? null, vez))]
+        ...(quisTrocar ? textosNovosHorarios(a.label, b?.label ?? null, e.semVaga, e.quando) : textosRetomarHorarios(a.label, b?.label ?? null, vez, oferecidos.join() === [a.iso, ...(b ? [b.iso] : [])].join()))]
       : [...respostaAPergunta.filter((t) => semHorario(t) && !CONVITE.test(t) && !t.includes("?")).slice(0, 1), ...textosQualificado(nome, a.label, b?.label ?? null, lojaOuEstoque(s) === true)];
     return {
       acao: "oferecer_horarios", mensagens: msgs.slice(-3),
@@ -418,14 +422,17 @@ export type AcaoPosPassagem = "silencio" | "recebi_foto" | "oferecer_novos_horar
 /**
  * Depois da passagem a conversa é do Pedro e a IA fica em silêncio, com exceções: foto (uma vez), e-mail (convite), CNPJ,
  * a resposta ao pedido de confirmação (1/2), troca de horário e o nome, se ela perguntou. `faleiDepois`: já saiu outra
- * mensagem nossa depois do pedido de confirmação.
+ * mensagem nossa depois do pedido de confirmação. `pediuData`/`quando`: disse quando pode; os horários já vêm de acordo.
  */
-export function turnoPosPassagem(e: { sessao: SDRSession; mensagem: string; slotsLivres: Slot[]; agora?: Date; faleiDepois?: boolean }): { acao: AcaoPosPassagem; mensagens: string[]; sessao: SDRSession; slotEscolhido?: string; email?: string } {
+export function turnoPosPassagem(e: { sessao: SDRSession; mensagem: string; slotsLivres: Slot[]; agora?: Date; faleiDepois?: boolean; pedroNaConversa?: boolean; pediuData?: boolean; quando?: string; semVaga?: boolean }): { acao: AcaoPosPassagem; mensagens: string[]; sessao: SDRSession; slotEscolhido?: string; email?: string } {
   const s = { ...e.sessao };
   const email = extrairEmail(e.mensagem);
   if (email && s.reuniao_evento_id && s.email_convite !== email) return { acao: "convite_email", mensagens: [], sessao: { ...s, email_convite: email }, email };
   const cnpj = s.cnpj_numero ? null : lerNumeroCnpj(e.mensagem);
   if (cnpj && cnpj !== "invalido") return { acao: "cnpj_depois", mensagens: [TEXTO_CNPJ_DEPOIS], sessao: { ...s, cnpj_numero: cnpj, cnpj: "tem" } };
+  // O Pedro está falando com ele agora: a troca é com o Pedro. A IA só atende quem respondeu "1" ou "2" (30/12).
+  const soNumero = /^\s*[12]\s*$/.test(e.mensagem);
+  if (e.pedroNaConversa && !soNumero) return { acao: "silencio", mensagens: [], sessao: s };
   if (s.etapa === "remarcando") {
     const escolhido = escolherSlot(e.mensagem, s.slots_oferecidos ?? [], e.agora);
     if (escolhido) return { acao: "remarcar", mensagens: [], sessao: { ...s, horario_reuniao: escolhido, etapa: "ligacao_marcada" }, slotEscolhido: escolhido };
@@ -435,11 +442,11 @@ export function turnoPosPassagem(e: { sessao: SDRSession; mensagem: string; slot
     const agora = e.agora ?? new Date();
     return { acao: "confirmou", mensagens: [textoPresencaConfirmada(rotuloSlot(new Date(s.horario_reuniao), agora))], sessao: { ...s, confirmacao_pedida_em: undefined, presenca_confirmada_em: agora.toISOString() } };
   }
-  if (resposta === "trocar" || pediuTrocarHorario(e.mensagem)) {
+  if (resposta === "trocar" || pediuTrocarHorario(e.mensagem) || (s.etapa === "remarcando" && e.pediuData)) {
     const atual = s.horario_reuniao;
     const livres = e.slotsLivres.filter((x) => x.iso !== atual).slice(0, 2);
     if (livres.length) {
-      return { acao: "oferecer_novos_horarios", mensagens: textosNovosHorarios(livres[0].label, livres[1]?.label ?? null), sessao: { ...s, etapa: "remarcando", slots_oferecidos: livres.map((x) => x.iso), confirmacao_pedida_em: undefined, presenca_confirmada_em: undefined } };
+      return { acao: "oferecer_novos_horarios", mensagens: textosNovosHorarios(livres[0].label, livres[1]?.label ?? null, e.semVaga, e.quando), sessao: { ...s, etapa: "remarcando", slots_oferecidos: livres.map((x) => x.iso), confirmacao_pedida_em: undefined, presenca_confirmada_em: undefined } };
     }
     if (resposta === "trocar") return { acao: "trocar_sem_horario", mensagens: [TEXTO_TROCA_SEM_HORARIO], sessao: { ...s, confirmacao_pedida_em: undefined } };
   }

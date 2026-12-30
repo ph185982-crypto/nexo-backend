@@ -57,7 +57,7 @@ test("emoji: no máximo 1 a cada 5 mensagens, sem quebrar o texto", () => {
 
 test("'só depois do dia 06': a oferta e o lembrete do dia seguinte respeitam a data", () => {
   const dia = (d: Date | null) => d && new Date(d.getTime() - 3 * 3_600_000).toISOString().slice(0, 10);
-  const casos: Array<[string, string | null]> = [["Vou viajar  só  depois do dia 06", "2027-01-07"], ["a partir do dia 10/01", "2027-01-10"], ["só volto no dia 5 de janeiro", "2027-01-05"], ["só posso depois do dia 29", "2026-12-30"], ["semana que vem", "2026-12-28"], ["só ano que vem", "2027-01-02"], ["dia 30 às 14h", null], ["pode ser quarta", null], ["comecei no dia 5", null]];
+  const casos: Array<[string, string | null]> = [["Vou viajar  só  depois do dia 06", "2027-01-07"], ["a partir do dia 10/01", "2027-01-10"], ["só volto no dia 5 de janeiro", "2027-01-05"], ["só posso depois do dia 29", "2026-12-30"], ["semana que vem", "2026-12-28"], ["só ano que vem", "2027-01-04"], ["dia 30 às 14h", null], ["pode ser quarta", null], ["comecei no dia 5", null]];
   for (const [m, esperado] of casos) assert.equal(dia(lerDisponivelApos(m, AGORA)), esperado, m);
   const apos = lerDisponivelApos("Vou viajar só depois do dia 06", AGORA)!;
   const novos = gerarSlotsConsultoria({ agora: AGORA, apos });
